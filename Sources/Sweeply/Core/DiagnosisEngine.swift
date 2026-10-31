@@ -98,7 +98,9 @@ enum DiagnosisEngine {
         if let measured = evidence.performance {
             if measured.isSufficient && measured.isFresh(at: now), let cpu = measured.averageCPU {
                 facts.append("القياس القصير سجّل متوسط معالج \(Int((cpu * 100).rounded())) في المية؛ ده قياس وقتي مش اختبار شامل.")
-                if measured.samples.compactMap(\.thermal).contains(where: { $0 >= 2 }) {
+                facts.append(contentsOf: measured.evidenceFacts)
+                limitations.append(contentsOf: measured.evidenceLimitations)
+                if (measured.worstThermalState ?? -1) >= 2 {
                     facts.append("النظام أبلغ عن حالة حرارة مرتفعة أثناء القياس؛ ده مؤشر للمراجعة، مش قراءة درجة حرارة أو إثبات لعطل.")
                 }
             } else { limitations.append("قياس الحمل ناقص أو قديم؛ أعده أثناء ظهور المشكلة قبل تقييم الحالة الحالية.") }
@@ -114,7 +116,20 @@ enum DiagnosisEngine {
         case .slowdown:
             title = "نقيس الحمل قبل اقتراح تنظيف"
             limitations.append("القياس القصير متاح تحت؛ اعمله أثناء ظهور البطء. مساحة الكاش أو الذاكرة المستخدمة لوحدها مش دليل على السبب.")
-            steps = [.init(action: .monitor, reason: evidence.performance.map { $0.isSufficient && $0.isFresh(at: now) } == true ? "راجع العمليات أثناء ظهور البطء وقارن بقياس تاني بعد خطوة مناسبة؛ القياس الحالي موجود فوق." : "ابدأ القياس القصير فوق أثناء ظهور البطء، وبعده راجع العمليات بدل افتراض إن التنظيف هو الحل."),
+            let measured = evidence.performance.flatMap { $0.isSufficient && $0.isFresh(at: now) ? $0 : nil }
+            let reason: String
+            if let measured, let pressure = measured.worstPressure, pressure >= .warning {
+                reason = "وصل تنبيه ضغط ذاكرة. راجع الذاكرة والعمليات في مراقب النشاط، واحفظ شغلك قبل إغلاق برنامج مش محتاجه؛ مش هنفضّي الذاكرة تلقائيًا."
+            } else if let measured, (measured.worstThermalState ?? -1) >= 2 {
+                reason = "النظام أبلغ عن حالة حرارة مرتفعة. راجع التهوية والمهام الثقيلة وكرر القياس؛ التنبيه مش إثبات لعطل في الجهاز، والتنظيف مش حل تلقائي ليه."
+            } else if measured?.sustainedHighCPU == true {
+                reason = "الحمل مرتفع خلال معظم القياس. راجع العمليات المقاسة والمهام الجارية؛ اسم العملية وحده مش كفاية لإيقافها."
+            } else if measured != nil {
+                reason = "القياس مش بيؤكد حمل معالج مرتفع مستمر؛ كرره أثناء ظهور البطء وراجع حدود بيانات الذاكرة والعمليات."
+            } else {
+                reason = "ابدأ القياس أثناء ظهور البطء، وبعده راجع العمليات بدل افتراض إن التنظيف هو الحل."
+            }
+            steps = [.init(action: .monitor, reason: reason),
                      .init(action: .startup, reason: "راجع البرامج والخدمات اللي بتبدأ تلقائيًا؛ من غير إيقاف عشوائي."),
                      .init(action: .folderSizes, reason: "راجع المساحة لو الديسك قريب من الامتلاء؛ التنظيف مش حل مضمون لكل بطء.")]
         case .startup:
