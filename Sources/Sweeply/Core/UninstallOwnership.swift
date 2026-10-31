@@ -7,7 +7,7 @@ struct InstalledApplication: Sendable {
     let version: String
     let snapshot: FileSnapshot
     let infoSnapshot: FileSnapshot
-    var canRemove = true // Canonical targets discovered only through aliases are ownership evidence, not removal candidates.
+    var canRemove = true // Alias-only and deeply nested apps contribute ownership, not removal candidates.
 }
 
 struct ApplicationInventory: Sendable {
@@ -92,7 +92,7 @@ struct ApplicationInventory: Sendable {
                     do {
                         let child = try FileSnapshot.read(url)
                         if child.isSymbolicLink { inspectAlias(url, identity: child) }
-                        else if url.pathExtension.lowercased() == "app" { inspect(url, removable: true) }
+                        else if url.pathExtension.lowercased() == "app" { inspect(url, removable: depth <= 1) }
                         else if child.isDirectory { pending.append((url, depth + 1, false)) }
                     } catch { gap(url, .unreadable, error: error) }
                 }

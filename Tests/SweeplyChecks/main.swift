@@ -284,7 +284,8 @@ final class SafetyChecks {
         expectEqual(inventory.apps.contains { $0.url.path == other.url.path }, true)
         expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
         expectEqual(FileActionValidator.reason(data, selection: [data])?.contains("تطبيق تاني"), true)
-        expectEqual(AppUninstaller.listApps(roots: [apps]).count, 2)
+        expectEqual(AppUninstaller.listApps(roots: [apps]).count, 1)
+        expectEqual(inventory.apps.first { $0.url.path == other.url.path }?.canRemove, false)
     }
 
     func testApplicationAliasesAreOwnershipOnlyAndDeduplicated() throws {
