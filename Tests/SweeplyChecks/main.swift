@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 final class SafetyChecks {
     private var root: URL!
@@ -76,6 +77,133 @@ final class SafetyChecks {
         let context = ScanContext()
         _ = SpaceScanner.scan(fixture, context: context)
         expectEqual(context.snapshot.issues.contains { $0.kind == .permission }, true)
+    }
+
+    private func performance(_ cpus: [Double?], pressure: MemoryPressureObservation? = nil,
+                             swap: [Int64?]? = nil, interval: Double = 2, at: Date = Date()) -> PerformanceReport {
+        .init(capturedAt: at, samples: cpus.enumerated().map { index, cpu in
+            .init(uptime: 100 + Double(index) * interval, cpu: cpu, compressedBytes: 9_000_000,
+                  swapBytes: swap?[index], pressure: pressure, thermal: 0)
+        })
+    }
+
+    func testCPUWeightsIntervalsAndRejectsInvalidTimeline() {
+        let times = [100.0, 104, 105, 106, 107, 108, 112]
+        let cpu: [Double?] = [nil, 1, 0, 0, 0, 0, 1]
+        let samples = zip(times, cpu).map { time, value in
+            PerformanceSample(uptime: time, cpu: value, compressedBytes: nil, swapBytes: nil, thermal: nil)
+        }
+        let report = PerformanceReport(capturedAt: Date(), samples: samples)
+        expectEqual(report.isSufficient, true)
+        expectEqual(abs((report.averageCPU ?? 0) - 2.0 / 3.0) < 0.0001, true)
+        var reversed = samples
+        reversed.swapAt(2, 3)
+        let invalid = PerformanceReport(capturedAt: Date(), samples: reversed)
+        expectEqual(invalid.isSufficient, false)
+        expectNil(invalid.averageCPU)
+    }
+
+    func testProcessRankingRequiresCoverageAndExplainsPartialVisibility() {
+        var samples = (0..<7).map { index in
+            PerformanceSample(uptime: 100 + Double(index) * 2, cpu: index == 0 ? nil : 0.3,
+                              compressedBytes: nil, swapBytes: nil, thermal: nil)
+        }
+        let stable = PerformanceProcessUsage(identity: "stable", pid: 1, name: "Fixture\nName", cpuCores: 0.5)
+        let burst = PerformanceProcessUsage(identity: "burst", pid: 2, name: "Burst", cpuCores: 2)
+        for index in 1...6 { samples[index].processes = [stable] }
+        samples[1].processes.append(burst)
+        samples[2].processReadFailures = 1
+        let report = PerformanceReport(capturedAt: Date(), samples: samples)
+        expectEqual(report.topProcesses.count, 1)
+        expectEqual(report.topProcesses.first?.pid, 1)
+        expectEqual(report.evidenceFacts.contains { $0.contains("FixtureName") }, true)
+        expectEqual(report.evidenceFacts.contains { $0.contains("Burst") }, false)
+        expectEqual(report.evidenceLimitations.contains { $0.contains("جزئية") }, true)
+    }
+
+    func testSustainedLoadIsNotInferredFromOneSpikeOrRAMSize() {
+        let spike = performance([nil, 0.1, 0.1, 0.1, 0.1, 0.1, 1])
+        expectEqual(spike.sustainedHighCPU, false)
+        expectEqual(spike.summary.contains("مؤقت"), true)
+        expectNil(spike.worstPressure)
+        expectEqual(spike.summary.contains("غير معروف"), true)
+        let sustained = performance([nil, 0.9, 0.9, 0.9, 0.9, 0.9, 0.1])
+        expectEqual(sustained.sustainedHighCPU, true)
+        expectEqual(sustained.summary.contains("معظم"), true)
+        expectEqual(spike.evidenceLimitations.contains { $0.contains("غير معروفة") }, true)
+    }
+
+    func testPressureEventsAreExplicitAndExpireWithoutInventingNormal() {
+        let observer = PerformanceMemoryPressure(observeSystem: false)
+        expectNil(observer.observation(at: 100))
+        observer.record([.normal, .warning, .critical], at: 100)
+        expectEqual(observer.observation(at: 101)?.level, .critical)
+        observer.record(.normal, at: 99) // Out-of-order events cannot overwrite a newer observation.
+        expectEqual(observer.observation(at: 101)?.level, .critical)
+        observer.record(.normal, at: 102)
+        expectEqual(observer.observation(at: 103)?.level, .normal)
+        expectNil(observer.observation(at: 101))
+        expectNil(observer.observation(at: 163))
+        observer.record([], at: 164)
+        expectNil(observer.observation(at: 164))
+        expectNil(MemoryPressureLevel.from([]))
+    }
+
+    func testStaleAndFuturePressureDoesNotDriveAdvice() {
+        let cpu: [Double?] = [nil, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+        let stale = performance(cpu, pressure: .init(level: .critical, uptime: 1))
+        let future = performance(cpu, pressure: .init(level: .critical, uptime: 200))
+        expectNil(stale.worstPressure); expectNil(future.worstPressure)
+        let now = Date()
+        let pressure = performance(cpu, pressure: .init(level: .warning, uptime: 100), at: now)
+        let evidence = DiagnosticEvidence(diskTotal: 100, diskFree: 50, cleanupState: .notScanned,
+            cleanupBytes: 0, scannedAt: nil, performance: pressure)
+        let plan = DiagnosisEngine.plan(goal: .slowdown, evidence: evidence, now: now)
+        expectEqual(plan.steps.first?.action, .monitor)
+        expectEqual(plan.steps.first?.reason.contains("تنبيه ضغط ذاكرة"), true)
+        expectEqual(plan.steps.contains { $0.action == .cleanup }, false)
+        let oldPlan = DiagnosisEngine.plan(goal: .slowdown, evidence: evidence, now: now.addingTimeInterval(301))
+        expectEqual(oldPlan.steps.first?.reason.contains("تنبيه ضغط ذاكرة"), false)
+    }
+
+    func testProcessIntervalsRejectPIDReuseResetsAndImpossibleDeltas() {
+        func counter(_ seconds: Double, start: UInt64 = 1) -> PerformanceProcessCounter {
+            .init(pid: 42, startSeconds: start, startMicroseconds: 0, name: "Fixture", cpuSeconds: seconds)
+        }
+        let before = PerformanceProcessSnapshot(uptime: 10, counters: [counter(5)], unreadable: 0, truncated: false)
+        func after(_ counter: PerformanceProcessCounter, uptime: Double = 12) -> PerformanceProcessSnapshot {
+            .init(uptime: uptime, counters: [counter], unreadable: 0, truncated: false)
+        }
+        let usage = PerformanceProcessSnapshot.usages(before: before, after: after(counter(7.5)), cpuCount: 4)
+        expectEqual(usage.first?.cpuCores, 1.25)
+        expectEqual(PerformanceProcessSnapshot.usages(before: before, after: after(counter(8, start: 2)), cpuCount: 4).count, 0)
+        expectEqual(PerformanceProcessSnapshot.usages(before: before, after: after(counter(4)), cpuCount: 4).count, 0)
+        expectEqual(PerformanceProcessSnapshot.usages(before: before, after: after(counter(100)), cpuCount: 4).count, 0)
+        expectEqual(PerformanceProcessSnapshot.usages(before: before, after: after(counter(6), uptime: 20), cpuCount: 4).count, 0)
+        expectEqual(PerformanceProcessSnapshot.usages(before: before, after: after(counter(.nan)), cpuCount: 4).count, 0)
+    }
+
+    func testSwapGrowthIsAByteDifferenceAndMissingEndpointsStayUnknown() {
+        let cpu: [Double?] = [nil, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+        expectEqual(performance(cpu, swap: [100, 110, 120, 130, 140, 150, 200]).swapGrowth, 100)
+        expectEqual(performance(cpu, swap: [200, 200, 200, 200, 200, 200, 100]).swapGrowth, -100)
+        expectNil(performance(cpu, swap: [nil, 110, 120, 130, 140, 150, 200]).swapGrowth)
+        expectNil(performance(cpu, swap: [-1, 110, 120, 130, 140, 150, 200]).swapGrowth)
+        expectNil(performance(cpu).worstPressure)
+    }
+
+    func testLongerCaptureCoverageAndMatchedComparisonDurations() {
+        let now = Date()
+        let cpu: [Double?] = [nil] + Array(repeating: 0.2, count: 15)
+        let longer = performance(cpu, at: now)
+        expectEqual(longer.isSufficient, true)
+        let shorter = performance([nil, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2], at: now.addingTimeInterval(-40))
+        expectEqual(PerformanceReport.comparison(before: shorter, after: longer, now: now).contains("نفس مدة"), true)
+        let sparse = performance([nil] + Array(repeating: nil, count: 10) + Array(repeating: 0.9, count: 5))
+        expectEqual(sparse.isSufficient, false)
+        let excess = performance([nil] + Array(repeating: 0.1, count: 100))
+        expectEqual(excess.isSufficient, false)
+        expectNil(excess.averageCPU)
     }
 
     func testPerformanceEvidenceRejectsIncompleteStaleAndReversedComparisons() {
@@ -497,6 +625,14 @@ var cases: [(String, () throws -> Void)] = [
     ("Excluded subtree pruning across scanners", checks.testTraversalPrunesExcludedSubtreesAndExplicitRoots),
     ("Launch discovery errors, exclusions and Trash early cancellation", checks.testLaunchDiscoveryReportsMalformedPlistsAndHonorsExclusions),
     ("Space/app cancellation and space read errors", checks.testSpaceScanCancellationAndPermissionReports),
+    ("Time-weighted CPU and invalid timeline rejection", checks.testCPUWeightsIntervalsAndRejectsInvalidTimeline),
+    ("Process coverage, name safety and partial visibility", checks.testProcessRankingRequiresCoverageAndExplainsPartialVisibility),
+    ("Sustained CPU versus spikes and unknown memory pressure", checks.testSustainedLoadIsNotInferredFromOneSpikeOrRAMSize),
+    ("Explicit pressure transitions, expiry and ordering", checks.testPressureEventsAreExplicitAndExpireWithoutInventingNormal),
+    ("Stale/future pressure cannot drive advice", checks.testStaleAndFuturePressureDoesNotDriveAdvice),
+    ("PID reuse, CPU counter resets and impossible deltas", checks.testProcessIntervalsRejectPIDReuseResetsAndImpossibleDeltas),
+    ("Swap growth semantics and missing data", checks.testSwapGrowthIsAByteDifferenceAndMissingEndpointsStayUnknown),
+    ("Long capture coverage and comparison window matching", checks.testLongerCaptureCoverageAndMatchedComparisonDurations),
     ("Performance comparison validity and freshness", checks.testPerformanceEvidenceRejectsIncompleteStaleAndReversedComparisons),
     ("Live sampler availability and warm-up", checks.testLivePerformanceSamplerStartsWithoutInventingCPU),
     ("System and home path boundaries", checks.testSystemAndHomePrefixBoundaries),
@@ -664,7 +800,42 @@ func testPerformanceCaptureCancellation() async {
     expectNil(capture.report)
     print("PASS Capture cancellation discards partial samples and permits restart")
 }
+@MainActor
+func testLivePerformanceMeasurements() async {
+    func processCPUTime() -> Double {
+        var value = timespec()
+        guard clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &value) == 0 else { return .nan }
+        return Double(value.tv_sec) + Double(value.tv_nsec) / 1_000_000_000
+    }
+    let pid = getpid()
+    let first = PerformanceProcesses.snapshot().counters.first { $0.pid == pid }
+    let clockBefore = processCPUTime()
+    var checksum = 0.0
+    for index in 1...3_000_000 { checksum += sin(Double(index)) }
+    let clockElapsed = processCPUTime() - clockBefore
+    let last = PerformanceProcesses.snapshot().counters.first { $0.pid == pid }
+    expectEqual(checksum.isFinite, true)
+    if let first, let last, clockElapsed > 0.01 {
+        let ratio = (last.cpuSeconds - first.cpuSeconds) / clockElapsed
+        expectEqual((0.75...1.5).contains(ratio), true)
+        print("PASS Live process CPU agrees with the process CPU clock (ratio \(String(format: "%.3f", ratio)))")
+    } else { failures += 1; print("FAIL Live own-process counters unavailable") }
+    let capture = PerformanceCapture()
+    capture.start()
+    let deadline = ProcessInfo.processInfo.systemUptime + 22
+    while capture.running && ProcessInfo.processInfo.systemUptime < deadline {
+        try? await Task.sleep(for: .milliseconds(100))
+    }
+    expectEqual(capture.running, false)
+    expectEqual(capture.sampleCount, 7)
+    expectEqual(capture.report?.isSufficient, true)
+    capture.keepBaseline()
+    expectEqual(capture.baseline?.capturedAt, capture.report?.capturedAt)
+    print("PASS Live 12-second actor-based capture completes with valid samples")
+}
+let livePerformance = ProcessInfo.processInfo.environment["SWEEPLY_TEST_LIVE_PERFORMANCE"] == "1"
+if livePerformance { await testLivePerformanceMeasurements() }
 await testPerformanceCaptureCancellation()
 await testCoordinator()
-print("\(cases.count + 9) checks, \(failures) failures")
+print("\(cases.count + 9 + (livePerformance ? 2 : 0)) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)
