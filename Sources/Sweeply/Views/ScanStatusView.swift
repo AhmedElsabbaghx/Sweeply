@@ -15,7 +15,6 @@ struct ScanStatusView<Value>: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title).font(.headline)
                         Text(subtitle).font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 12)
                     if scan.isRunning {
@@ -69,11 +68,12 @@ struct ScanStatusView<Value>: View {
                     }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
             .padding(16)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.25)))
             .padding(.horizontal, 20).padding(.vertical, 12)
+            // Fills before sibling lists without a fixed height, which inflates the split view's fitting size.
+            .layoutPriority(1)
         }
     }
 
