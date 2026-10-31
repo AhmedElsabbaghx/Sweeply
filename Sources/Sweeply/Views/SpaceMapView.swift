@@ -6,6 +6,8 @@ struct SpaceMapView: View {
     let entries: [SpaceEntry]
     @Binding var focusedID: String?
     @Binding var reviewed: Set<String>
+    /// Set by the parent after a user action, because the map is rebuilt by every scan and mode switch.
+    @Binding var claimFocus: Bool
     let locked: Bool
     let onOpen: (URL) -> Void
     let onShowList: () -> Void
@@ -21,6 +23,9 @@ struct SpaceMapView: View {
     private var byID: [String: SpaceEntry] { Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
     private var focused: SpaceEntry? { focusedID.flatMap { byID[$0] } }
     private var ordered: [SpaceEntry] { entries.sorted { $0.size > $1.size } }
+    private static let folderFill = Color(red: 0.06, green: 0.38, blue: 0.60)
+    private static let fileFill = Color(red: 0.62, green: 0.40, blue: 0.20)
+    private static let groupFill = Color(white: 0.38)
 
     var body: some View {
         let plan = self.plan
@@ -32,9 +37,17 @@ struct SpaceMapView: View {
                     treemap(plan)
                 }
                 unplacedNote(plan)
-                legend
+                legend(plan)
             }
             .padding(12)
+            .overlay {
+                // The container takes focus before any tile is selected, so it needs its own visible state.
+                if keyboardFocused {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 2).padding(4)
+                        .accessibilityHidden(true)
+                }
+            }
             Divider()
             preview.frame(width: 236)
         }
@@ -42,6 +55,11 @@ struct SpaceMapView: View {
         .focused($keyboardFocused)
         .focusEffectDisabled()
         .onKeyPress(keys: [.upArrow, .leftArrow, .downArrow, .rightArrow, .return, .space], action: handleKey)
+        .onAppear {
+            guard claimFocus else { return }
+            claimFocus = false
+            keyboardFocused = true
+        }
     }
 
     // MARK: - Map
@@ -71,12 +89,8 @@ struct SpaceMapView: View {
         let isProtected = !SafetyGuard.canTrash(entry.url)
         let isReviewed = reviewed.contains(entry.id)
         return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill(entry).gradient)
-            if !entry.complete {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(.orange, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
-            }
-            if rect.width >= 56, rect.height >= 30 {
+            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill(entry))
+            if rect.width >= 44, rect.height >= 30 {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 3) {
                         if isProtected { Image(systemName: "lock.fill").accessibilityHidden(true) }
@@ -96,6 +110,11 @@ struct SpaceMapView: View {
             if isFocused {
                 RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.primary, lineWidth: 3)
             }
+            // Drawn last so a selected tile still shows that its measurement is partial.
+            if !entry.complete {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(.orange, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+            }
         }
         .padding(1)
         .frame(width: max(rect.width, 1), height: max(rect.height, 1))
@@ -108,14 +127,23 @@ struct SpaceMapView: View {
         .accessibilityValue(accessibilityValue(entry, isProtected: isProtected, isReviewed: isReviewed))
         .accessibilityAddTraits(isFocused ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { keyboardFocused = true; focusedID = entry.id }
-        .accessibilityAction(named: "افتح الفولدر") { if entry.isDirectory, !locked { onOpen(entry.url) } }
+        .accessibilityActions {
+            if entry.isDirectory {
+                if !locked { Button("افتح الفولدر") { onOpen(entry.url) } }
+            } else {
+                Button("معاينة سريعة") { onQuickLook(entry.url) }
+            }
+        }
     }
 
     private func groupTile(_ plan: SpaceTreemap.Plan, rect: CGRect) -> some View {
         let title = "\(plan.groupedCount) عنصر أصغر"
+        // Arrows also walk the items inside the group; they have no tile of their own to highlight.
+        let holdsFocus = focused.map { entry in entry.size > 0 && !plan.visible.contains { $0.id == entry.id } } ?? false
         return Button(action: onShowList) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.gray.opacity(0.55))
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Self.groupFill)
+                if holdsFocus { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.primary, lineWidth: 3) }
                 if rect.width >= 40, rect.height >= 16 {
                     Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(rect.height >= 30 ? 2 : 1).multilineTextAlignment(.center).padding(.horizontal, 3)
                 }
@@ -146,13 +174,13 @@ struct SpaceMapView: View {
     }
 
     private func fill(_ entry: SpaceEntry) -> Color {
-        entry.isDirectory ? Pane.spaceLens.tint : Color(red: 0.62, green: 0.40, blue: 0.20)
+        entry.isDirectory ? Self.folderFill : Self.fileFill
     }
 
     private func accessibilityValue(_ entry: SpaceEntry, isProtected: Bool, isReviewed: Bool) -> String {
         var parts = [entry.size.bytes, entry.isDirectory ? "فولدر" : "ملف"]
-        if !entry.complete { parts.append("حجم جزئي") }
-        if isProtected { parts.append("محمي") }
+        if !entry.complete { parts.append("حجم جزئي، مش متاح للنقل") }
+        if isProtected { parts.append("محمي من النقل") }
         if isReviewed { parts.append("مضاف للمراجعة") }
         return parts.joined(separator: "، ")
     }
@@ -164,7 +192,7 @@ struct SpaceMapView: View {
             HStack(spacing: 6) {
                 if unreadable > 0 {
                     Label("\(unreadable) عنصر مقدرناش نقيسه ومش ظاهر على الخريطة", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange).lineLimit(1)
+                        .foregroundStyle(Theme.warningText).lineLimit(1)
                 }
                 if empty > 0 { Text("\(empty) عنصر حجمه صفر").foregroundStyle(.secondary).lineLimit(1) }
                 Button("اعرض في القايمة", action: onShowList).buttonStyle(.link)
@@ -173,16 +201,20 @@ struct SpaceMapView: View {
         }
     }
 
-    private var legend: some View {
+    private func legend(_ plan: SpaceTreemap.Plan) -> some View {
         HStack(spacing: 12) {
-            swatch(Pane.spaceLens.tint, "فولدر")
-            swatch(Color(red: 0.62, green: 0.40, blue: 0.20), "ملف")
-            Label("جزئي", systemImage: "square.dashed").foregroundStyle(.orange)
+            swatch(Self.folderFill, "فولدر")
+            swatch(Self.fileFill, "ملف")
+            Label("جزئي", systemImage: "square.dashed").foregroundStyle(Theme.warningText)
             Label("محمي", systemImage: "lock.fill").foregroundStyle(.secondary)
+            // A narrow group tile has no room for its own label.
+            if plan.groupedCount > 0 { swatch(Self.groupFill, "\(plan.groupedCount) عنصر صغير متجمعين") }
             Spacer(minLength: 0)
         }
         .font(.caption2)
         .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("مفتاح الخريطة: فولدر، ملف، جزئي، محمي" + (plan.groupedCount > 0 ? "، \(plan.groupedCount) عنصر صغير متجمعين" : ""))
     }
 
     private func swatch(_ color: Color, _ title: String) -> some View {
@@ -211,7 +243,9 @@ struct SpaceMapView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("مجموع المقاس هنا").font(.caption).foregroundStyle(.secondary)
             Text(measuredTotal.bytes).font(.title3.bold()).monospacedDigit()
-            Text("\(entries.count) عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر.")
+            Text(measuredTotal > 0
+                 ? "\(entries.count) عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر."
+                 : "\(entries.count) عنصر مباشر حجمهم المقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرضهم كلهم.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -237,7 +271,7 @@ struct SpaceMapView: View {
             }
             if !entry.complete {
                 Label("القياس جزئي؛ الحجم الفعلي ممكن يكون أكبر، والعنصر مش متاح للنقل.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Theme.warningText)
             } else if let reason = SafetyGuard.reason(entry.url) {
                 Label(reason, systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
             }
@@ -280,10 +314,12 @@ struct SpaceMapView: View {
     private func moveFocus(by step: Int) {
         let list = ordered
         guard !list.isEmpty else { return }
-        guard let current = list.firstIndex(where: { $0.id == focusedID }) else {
-            focusedID = list.first?.id
-            return
-        }
-        focusedID = list[min(max(current + step, 0), list.count - 1)].id
+        let target = list.firstIndex(where: { $0.id == focusedID }).map { min(max($0 + step, 0), list.count - 1) } ?? 0
+        guard list[target].id != focusedID else { return }
+        focusedID = list[target].id
+        // Keyboard focus stays on the map container, so a screen reader isn't told the selection moved.
+        let entry = list[target]
+        let value = accessibilityValue(entry, isProtected: !SafetyGuard.canTrash(entry.url), isReviewed: reviewed.contains(entry.id))
+        AccessibilityNotification.Announcement(entry.url.lastPathComponent + "، " + value).post()
     }
 }
