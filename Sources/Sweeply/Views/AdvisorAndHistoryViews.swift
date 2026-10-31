@@ -130,8 +130,9 @@ struct CleanupHistoryView: View {
                     .disabled(loading || restoring)
             }
             Text("السجل بيعرض عمليات التطبيق من وقت تفعيل الميزة. الاسترجاع للعناصر المؤكدة اللي لسه في السلة؛ لو الاسم موجود هنحافظ على النسختين باسم مختلف.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
+                .layoutPriority(1)
             if listing.unreadableCount > 0 {
                 Label("فيه \(listing.unreadableCount) سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).padding(.horizontal, 20).padding(.bottom, 10)

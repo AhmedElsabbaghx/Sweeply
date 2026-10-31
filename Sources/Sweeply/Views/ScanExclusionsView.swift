@@ -8,7 +8,7 @@ struct ScanExclusionsView: View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("المسارات دي ومحتوياتها بتتخطى الفحص، ونقل أي مجلد يحتوي عليها بيتمنع كمان. تغييرها يحتاج فحص جديد. الاستثناءات ما بتمنحش صلاحيات قراءة.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(.secondary)
                 if !exclusions.paths.isEmpty {
                 ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -30,7 +30,7 @@ struct ScanExclusionsView: View {
                 }
             }.padding(.top, 10)
         } label: { Label("استثناءات الفحص: \(exclusions.paths.count)", systemImage: "line.3.horizontal.decrease.circle") }
-            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 20).padding(.vertical, 10)
+            .layoutPriority(1)
     }
 }
