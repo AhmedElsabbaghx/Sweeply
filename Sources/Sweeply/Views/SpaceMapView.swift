@@ -260,6 +260,8 @@ struct SpaceMapView: View {
     // MARK: - Keyboard
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        // Leave VoiceOver and system/application shortcuts to their own handlers.
+        guard press.modifiers.intersection([.control, .option, .command]).isEmpty else { return .ignored }
         switch press.key {
         case .upArrow, .leftArrow: moveFocus(by: -1)
         case .downArrow, .rightArrow: moveFocus(by: 1)
