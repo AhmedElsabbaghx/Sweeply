@@ -87,6 +87,54 @@ final class SafetyChecks {
         })
     }
 
+    func testLowerCPUDoesNotHideWorsePressureOrHeat() {
+        let now = Date()
+        var before = performance([nil, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8],
+                                 pressure: .init(level: .normal, uptime: 100), at: now.addingTimeInterval(-30)).samples
+        var after = performance([nil, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2],
+                                pressure: .init(level: .critical, uptime: 100), at: now).samples
+        before = before.map { .init(uptime: $0.uptime, cpu: $0.cpu, compressedBytes: nil, swapBytes: 100,
+                                     pressure: $0.pressure, thermal: 0) }
+        after = after.map { .init(uptime: $0.uptime, cpu: $0.cpu, compressedBytes: nil, swapBytes: 300,
+                                   pressure: $0.pressure, thermal: 2) }
+        let comparison = PerformanceReport.comparison(before: .init(capturedAt: now.addingTimeInterval(-30), samples: before),
+            after: .init(capturedAt: now, samples: after), now: now)
+        expectEqual(comparison.contains("حمل المعالج أقل"), true)
+        expectEqual(comparison.contains("ضغط ذاكرة زادت"), true)
+        expectEqual(comparison.contains("الحرارة اللي أبلغ عنها النظام أعلى"), true)
+        expectEqual(comparison.contains("مش تحسن عام"), true)
+        expectEqual(comparison.contains("التبديل المستخدم أعلى"), true)
+    }
+
+    func testComparisonKeepsMissingMemoryPressureUnknown() {
+        let now = Date()
+        let before = performance([nil, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8], at: now.addingTimeInterval(-30))
+        let after = performance([nil, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2], pressure: .init(level: .normal, uptime: 100), at: now)
+        let comparison = PerformanceReport.comparison(before: before, after: after, now: now)
+        expectEqual(comparison.contains("ضغط الذاكرة غير معروف"), true)
+        expectEqual(comparison.contains("إشارة ضغط ذاكرة أقل"), false)
+    }
+
+    func testThermalAdviceNeedsValidFreshEvidence() {
+        let now = Date()
+        let base = performance([nil, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2], at: now)
+        func measured(_ thermal: Int?) -> PerformanceReport {
+            .init(capturedAt: now, samples: base.samples.map {
+                .init(uptime: $0.uptime, cpu: $0.cpu, compressedBytes: nil, swapBytes: nil, thermal: thermal)
+            })
+        }
+        func plan(_ report: PerformanceReport, at date: Date) -> DiagnosticPlan {
+            DiagnosisEngine.plan(goal: .slowdown, evidence: .init(diskTotal: 100, diskFree: 50,
+                cleanupState: .notScanned, cleanupBytes: 0, scannedAt: nil, performance: report), now: date)
+        }
+        expectNil(measured(999).worstThermalState)
+        expectNil(measured(nil).worstThermalState)
+        expectEqual(plan(measured(2), at: now).steps.first?.reason.contains("حالة حرارة مرتفعة"), true)
+        expectEqual(plan(measured(999), at: now).steps.first?.reason.contains("حالة حرارة مرتفعة"), false)
+        expectEqual(plan(measured(2), at: now.addingTimeInterval(301)).steps.first?.reason.contains("حالة حرارة مرتفعة"), false)
+        expectEqual(measured(2).summary.contains("حالة حرارة مرتفعة"), true)
+    }
+
     func testCPUWeightsIntervalsAndRejectsInvalidTimeline() {
         let times = [100.0, 104, 105, 106, 107, 108, 112]
         let cpu: [Double?] = [nil, 1, 0, 0, 0, 0, 1]
@@ -229,7 +277,7 @@ final class SafetyChecks {
         expectEqual(report(.nan, now).averageCPU, nil)
         expectEqual(report(1.1, now).averageCPU, nil)
         expectEqual(before.summary.contains("مرتفع"), true)
-        expectEqual(PerformanceReport.comparison(before: before, after: after, now: now).contains("الحمل أقل"), true)
+        expectEqual(PerformanceReport.comparison(before: before, after: after, now: now).contains("حمل المعالج أقل"), true)
         expectEqual(PerformanceReport.comparison(before: after, after: before, now: now).contains("محتاجة"), true)
         expectEqual(PerformanceReport.comparison(before: before, after: after, now: now.addingTimeInterval(301)).contains("محتاجة"), true)
         expectEqual(PerformanceReport.comparison(before: report(0.9, now.addingTimeInterval(-1801)), after: after, now: now).contains("محتاجة"), true)
@@ -625,6 +673,9 @@ var cases: [(String, () throws -> Void)] = [
     ("Excluded subtree pruning across scanners", checks.testTraversalPrunesExcludedSubtreesAndExplicitRoots),
     ("Launch discovery errors, exclusions and Trash early cancellation", checks.testLaunchDiscoveryReportsMalformedPlistsAndHonorsExclusions),
     ("Space/app cancellation and space read errors", checks.testSpaceScanCancellationAndPermissionReports),
+    ("Lower CPU cannot hide worsening memory/thermal evidence", checks.testLowerCPUDoesNotHideWorsePressureOrHeat),
+    ("Missing pressure remains unknown in comparisons", checks.testComparisonKeepsMissingMemoryPressureUnknown),
+    ("Thermal advice validates values and freshness", checks.testThermalAdviceNeedsValidFreshEvidence),
     ("Time-weighted CPU and invalid timeline rejection", checks.testCPUWeightsIntervalsAndRejectsInvalidTimeline),
     ("Process coverage, name safety and partial visibility", checks.testProcessRankingRequiresCoverageAndExplainsPartialVisibility),
     ("Sustained CPU versus spikes and unknown memory pressure", checks.testSustainedLoadIsNotInferredFromOneSpikeOrRAMSize),

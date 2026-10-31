@@ -52,6 +52,10 @@ struct PerformanceReport: Sendable {
             sample.pressure.flatMap { $0.isRecent(at: sample.uptime) ? $0.level : nil }
         }.max()
     }
+    var worstThermalState: Int? {
+        guard validTimeline else { return nil }
+        return samples.compactMap(\.thermal).filter { (0...3).contains($0) }.max()
+    }
     var swapGrowth: Int64? {
         guard validTimeline, let first = samples.first?.swapBytes, let last = samples.last?.swapBytes,
               first >= 0, last >= 0 else { return nil }
@@ -108,6 +112,9 @@ struct PerformanceReport: Sendable {
         if let pressure = worstPressure, pressure >= .warning {
             parts.append("وصل تنبيه ضغط ذاكرة من النظام؛ راجع تبويب الذاكرة في مراقب النشاط والبرامج المفتوحة قبل اقتراح تنظيف.")
         } else if worstPressure == nil { parts.append("ضغط الذاكرة غير معروف لحد وصول إشارة من النظام.") }
+        if (worstThermalState ?? -1) >= 2 {
+            parts.append("النظام أبلغ عن حالة حرارة مرتفعة أثناء القياس؛ راجع التهوية وقلّل المهام الثقيلة لو تقدر، من غير إيقاف خدمات النظام.")
+        }
         parts.append("القياس مش إثبات لسبب المشكلة.")
         return parts.joined(separator: " ")
     }
@@ -123,8 +130,30 @@ struct PerformanceReport: Sendable {
             return "المقارنة محتاجة نفس مدة القياس قبل وبعد؛ أعد القياس بنفس الإعدادات."
         }
         let delta = (second - first) * 100
-        let change = abs(delta) < 5 ? "الحمل متقارب" : delta < 0 ? "الحمل أقل" : "الحمل أعلى"
-        return "\(change): متوسط المعالج قبل \(Int((first * 100).rounded())) وبعد \(Int((second * 100).rounded())) في المية. اختلاف البرامج المفتوحة يؤثر على النتيجة؛ المقارنة مش إثبات إن الخطوة وحدها سببت التغيير." 
+        let change = abs(delta) < 5 ? "حمل المعالج متقارب" : delta < 0 ? "حمل المعالج أقل" : "حمل المعالج أعلى"
+        var details = ["\(change): متوسطه قبل \(Int((first * 100).rounded())) وبعد \(Int((second * 100).rounded())) في المية."]
+        if let firstPressure = before.worstPressure, let lastPressure = after.worstPressure {
+            if lastPressure > firstPressure {
+                details.append("أعلى إشارة ضغط ذاكرة زادت من \(firstPressure.title) إلى \(lastPressure.title)؛ انخفاض المعالج لوحده مش تحسن عام.")
+            } else if lastPressure < firstPressure {
+                details.append("أعلى إشارة ضغط ذاكرة أقل في القياس التاني؛ ده اختلاف بين نافذتين، مش إثبات لسبب التحسن.")
+            } else { details.append("أعلى إشارة ضغط ذاكرة متقاربة بين القياسين.") }
+        } else {
+            details.append("ضغط الذاكرة غير معروف في أحد القياسين على الأقل؛ مش هنقارن حالته أو نفترض تحسنها.")
+        }
+        if let firstThermal = before.worstThermalState, let lastThermal = after.worstThermalState {
+            if lastThermal > firstThermal {
+                details.append("حالة الحرارة اللي أبلغ عنها النظام أعلى في القياس التاني؛ انخفاض المعالج مش كفاية للحكم على الأداء كله.")
+            } else if lastThermal >= 2 {
+                details.append("النظام ما زال بيبلغ عن حالة حرارة مرتفعة خلال القياس التاني.")
+            }
+        } else { details.append("بيانات حالة الحرارة ناقصة؛ مفيش حكم على تحسنها.") }
+        if let firstSwap = before.samples.last?.swapBytes, let lastSwap = after.samples.last?.swapBytes,
+           firstSwap >= 0, lastSwap >= 0, lastSwap > firstSwap {
+            details.append("التبديل المستخدم أعلى بمقدار \((lastSwap - firstSwap).bytes) عند نهاية القياس التاني؛ مش دليل منفرد على ضغط الذاكرة.")
+        }
+        details.append("اختلاف البرامج المفتوحة يؤثر على النتيجة؛ المقارنة مش إثبات إن الخطوة وحدها سببت التغيير.")
+        return details.joined(separator: " ")
     }
 }
 
