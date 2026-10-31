@@ -1,0 +1,287 @@
+import SwiftUI
+import AppKit
+
+/// Visual map of one folder's direct children. Selecting only previews; cleanup still goes through review.
+struct SpaceMapView: View {
+    let entries: [SpaceEntry]
+    @Binding var focusedID: String?
+    @Binding var reviewed: Set<String>
+    let locked: Bool
+    let onOpen: (URL) -> Void
+    let onShowList: () -> Void
+    let onQuickLook: (URL) -> Void
+
+    @State private var lastTap: (id: String, time: Date)?
+    @FocusState private var keyboardFocused: Bool
+
+    private var plan: SpaceTreemap.Plan {
+        SpaceTreemap.plan(entries.map { .init(id: $0.id, size: $0.size, pinned: !$0.complete) })
+    }
+    private var measuredTotal: Int64 { entries.reduce(0) { $0 &+ max($1.size, 0) } }
+    private var byID: [String: SpaceEntry] { Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
+    private var focused: SpaceEntry? { focusedID.flatMap { byID[$0] } }
+    private var ordered: [SpaceEntry] { entries.sorted { $0.size > $1.size } }
+
+    var body: some View {
+        let plan = self.plan
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                if plan.visible.isEmpty {
+                    EmptyStateView(symbol: "square.dashed", title: "مفيش أحجام نرسمها", message: "كل العناصر المقروءة هنا حجمها المقاس صفر. تقدر تشوفها في القايمة.")
+                } else {
+                    treemap(plan)
+                }
+                unplacedNote(plan)
+                legend
+            }
+            .padding(12)
+            Divider()
+            preview.frame(width: 236)
+        }
+        .focusable()
+        .focused($keyboardFocused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.upArrow, .leftArrow, .downArrow, .rightArrow, .return, .space], action: handleKey)
+    }
+
+    // MARK: - Map
+
+    private func treemap(_ plan: SpaceTreemap.Plan) -> some View {
+        GeometryReader { geo in
+            let sizes = plan.visible.map { Double($0.size) } + (plan.groupedCount > 0 ? [Double(plan.groupedSize)] : [])
+            let bounds = CGRect(origin: .zero, size: geo.size)
+            let rects = SpaceTreemap.layout(sizes, in: bounds).map { SpaceTreemap.mirrored($0, width: geo.size.width) }
+            // Geometry is mirrored explicitly, so tiles are placed in fixed left-to-right coordinates.
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(plan.visible.enumerated()), id: \.element.id) { index, item in
+                    if let entry = byID[item.id] { tile(entry, rect: rects[index]) }
+                }
+                if plan.groupedCount > 0, let rect = rects.last { groupTile(plan, rect: rect) }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .environment(\.layoutDirection, .leftToRight)
+        }
+        .frame(minHeight: 120)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("خريطة الأحجام المقاسة")
+    }
+
+    private func tile(_ entry: SpaceEntry, rect: CGRect) -> some View {
+        let isFocused = focusedID == entry.id
+        let isProtected = !SafetyGuard.canTrash(entry.url)
+        let isReviewed = reviewed.contains(entry.id)
+        return ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill(entry).gradient)
+            if !entry.complete {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(.orange, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+            }
+            if rect.width >= 56, rect.height >= 30 {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 3) {
+                        if isProtected { Image(systemName: "lock.fill").accessibilityHidden(true) }
+                        if isReviewed { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
+                        Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                    }
+                    .font(.caption.weight(.semibold))
+                    if rect.height >= 46 {
+                        Text(entry.size.bytes + (entry.complete ? "" : " — جزئي")).font(.caption2).monospacedDigit().lineLimit(rect.height >= 62 ? 2 : 1)
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, .rightToLeft)
+            }
+            if isFocused {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.primary, lineWidth: 3)
+            }
+        }
+        .padding(1)
+        .frame(width: max(rect.width, 1), height: max(rect.height, 1))
+        .contentShape(Rectangle())
+        .offset(x: rect.minX, y: rect.minY)
+        .help(entry.url.lastPathComponent + " — " + entry.size.bytes)
+        .onTapGesture { handleTap(entry) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(entry.url.lastPathComponent)
+        .accessibilityValue(accessibilityValue(entry, isProtected: isProtected, isReviewed: isReviewed))
+        .accessibilityAddTraits(isFocused ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { focusedID = entry.id }
+        .accessibilityAction(named: "افتح الفولدر") { if entry.isDirectory, !locked { onOpen(entry.url) } }
+    }
+
+    private func groupTile(_ plan: SpaceTreemap.Plan, rect: CGRect) -> some View {
+        let title = "\(plan.groupedCount) عنصر أصغر"
+        return Button(action: onShowList) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.gray.opacity(0.55))
+                if rect.width >= 40, rect.height >= 16 {
+                    Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(rect.height >= 30 ? 2 : 1).multilineTextAlignment(.center).padding(.horizontal, 3)
+                }
+            }
+            .padding(1)
+            .frame(width: max(rect.width, 1), height: max(rect.height, 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .offset(x: rect.minX, y: rect.minY)
+        .help(title + " — " + plan.groupedSize.bytes + ". افتح القايمة")
+        .accessibilityLabel(title)
+        .accessibilityValue(plan.groupedSize.bytes + "، افتح القايمة")
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    /// The first click previews at once; a second click on the same tile opens a folder.
+    private func handleTap(_ entry: SpaceEntry) {
+        let now = Date()
+        keyboardFocused = true
+        defer { focusedID = entry.id }
+        if let lastTap, lastTap.id == entry.id, now.timeIntervalSince(lastTap.time) <= NSEvent.doubleClickInterval {
+            self.lastTap = nil
+            if entry.isDirectory, !locked { onOpen(entry.url) }
+        } else {
+            lastTap = (entry.id, now)
+        }
+    }
+
+    private func fill(_ entry: SpaceEntry) -> Color {
+        entry.isDirectory ? Pane.spaceLens.tint : Color(red: 0.62, green: 0.40, blue: 0.20)
+    }
+
+    private func accessibilityValue(_ entry: SpaceEntry, isProtected: Bool, isReviewed: Bool) -> String {
+        var parts = [entry.size.bytes, entry.isDirectory ? "فولدر" : "ملف"]
+        if !entry.complete { parts.append("حجم جزئي") }
+        if isProtected { parts.append("محمي") }
+        if isReviewed { parts.append("مضاف للمراجعة") }
+        return parts.joined(separator: "، ")
+    }
+
+    @ViewBuilder private func unplacedNote(_ plan: SpaceTreemap.Plan) -> some View {
+        let unreadable = plan.zeroSized.filter(\.pinned).count
+        let empty = plan.zeroSized.count - unreadable
+        if unreadable > 0 || empty > 0 {
+            HStack(spacing: 6) {
+                if unreadable > 0 {
+                    Label("\(unreadable) عنصر مقدرناش نقيسه ومش ظاهر على الخريطة", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange).lineLimit(1)
+                }
+                if empty > 0 { Text("\(empty) عنصر حجمه صفر").foregroundStyle(.secondary).lineLimit(1) }
+                Button("اعرض في القايمة", action: onShowList).buttonStyle(.link)
+            }
+            .font(.caption)
+        }
+    }
+
+    private var legend: some View {
+        HStack(spacing: 12) {
+            swatch(Pane.spaceLens.tint, "فولدر")
+            swatch(Color(red: 0.62, green: 0.40, blue: 0.20), "ملف")
+            Label("جزئي", systemImage: "square.dashed").foregroundStyle(.orange)
+            Label("محمي", systemImage: "lock.fill").foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+        .font(.caption2)
+        .lineLimit(1)
+    }
+
+    private func swatch(_ color: Color, _ title: String) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
+            Text(title).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Preview
+
+    private var preview: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let entry = focused { details(entry) } else { summary }
+                Divider()
+                Text("الأحجام مساحة مقاسة للعناصر اللي اتقرت، مش وعد بمساحة هتتحرر. الملفات المشتركة والنسخ على APFS ممكن تتحسب أكتر من مرة، واللقطات ممكن تمسك المساحة، والنقل للسلة مش بيحرر قبل تفريغها.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("مجموع المقاس هنا").font(.caption).foregroundStyle(.secondary)
+            Text(measuredTotal.bytes).font(.title3.bold()).monospacedDigit()
+            Text("\(entries.count) عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private func details(_ entry: SpaceEntry) -> some View {
+        let canTrash = entry.complete && SafetyGuard.canTrash(entry.url)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 32, height: 32).accessibilityHidden(true)
+                Text(entry.url.lastPathComponent).font(.headline).lineLimit(3).truncationMode(.middle)
+            }
+            Text(entry.url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~"))
+                .font(.caption).foregroundStyle(.secondary).lineLimit(3).truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, .leftToRight)
+                .textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.size.bytes).font(.title3.bold()).monospacedDigit()
+                if measuredTotal > 0 {
+                    Text("\((Double(max(entry.size, 0)) / Double(measuredTotal)).formatted(.percent.precision(.fractionLength(0...1)))) من مجموع المقاس هنا، مش من الديسك")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if !entry.complete {
+                Label("القياس جزئي؛ الحجم الفعلي ممكن يكون أكبر، والعنصر مش متاح للنقل.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange)
+            } else if let reason = SafetyGuard.reason(entry.url) {
+                Label(reason, systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
+            }
+            if entry.isDirectory {
+                Button { onOpen(entry.url) } label: { Label("افتح الفولدر", systemImage: "chevron.left.circle") }.disabled(locked)
+            } else {
+                Button { onQuickLook(entry.url) } label: { Label("معاينة سريعة", systemImage: "eye") }
+            }
+            Button { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) } label: { Label("اعرضه في Finder", systemImage: "magnifyingglass") }
+            if canTrash {
+                Toggle("ضيفه لمراجعة النقل للسلة", isOn: Binding(
+                    get: { reviewed.contains(entry.id) },
+                    set: { if $0 { reviewed.insert(entry.id) } else { reviewed.remove(entry.id) } }))
+                    .toggleStyle(.checkbox)
+                    .disabled(locked)
+            }
+        }
+    }
+
+    // MARK: - Keyboard
+
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        switch press.key {
+        case .upArrow, .leftArrow: moveFocus(by: -1)
+        case .downArrow, .rightArrow: moveFocus(by: 1)
+        case .return:
+            guard let entry = focused, entry.isDirectory, !locked else { return .ignored }
+            onOpen(entry.url)
+        case .space:
+            guard let entry = focused else { return .ignored }
+            if !entry.isDirectory { onQuickLook(entry.url) }
+        default: return .ignored
+        }
+        return .handled
+    }
+
+    /// Arrows walk items from largest to smallest; tile positions have no stable grid to follow.
+    private func moveFocus(by step: Int) {
+        let list = ordered
+        guard !list.isEmpty else { return }
+        guard let current = list.firstIndex(where: { $0.id == focusedID }) else {
+            focusedID = list.first?.id
+            return
+        }
+        focusedID = list[min(max(current + step, 0), list.count - 1)].id
+    }
+}

@@ -1,8 +1,17 @@
 import SwiftUI
 import AppKit
+import QuickLook
 
 /// Browse any folder with its contents sorted by on-disk size, and drill down to find what fills the disk.
 struct SpaceLensView: View {
+    private enum Mode: String, CaseIterable, Identifiable {
+        case map = "خريطة", list = "قايمة"
+        var id: String { rawValue }
+    }
+
+    @State private var mode: Mode = .map
+    @State private var focusedID: String?
+    @State private var quickLookURL: URL?
     @State private var path: [URL] = [FS.home]
     @State private var entries: [SpaceEntry] = []
     @State private var selected: Set<String> = []
@@ -30,8 +39,15 @@ struct SpaceLensView: View {
             } else if entries.isEmpty {
                 EmptyStateView(symbol: "folder", title: scanJob.report?.outcome == .cancelled ? "الفحص اتلغى" : "مفيش نتائج في النطاق اللي اتقرا", message: scanJob.report?.outcome == .partial ? "فيه مشكلة قراءة؛ راجع تفاصيل الفحص فوق." : "المسارات المستثناة مش بتظهر. تقدر تختار مجلد تاني أو تعيد الفحص.")
             } else {
-                List(sorted) { entry in row(entry) }
-                    .listStyle(.inset)
+                switch mode {
+                case .map:
+                    SpaceMapView(entries: sorted, focusedID: $focusedID, reviewed: $selected,
+                                 locked: stillMeasuring || scanJob.scopeChanged,
+                                 onOpen: open, onShowList: { mode = .list }, onQuickLook: { quickLookURL = $0 })
+                case .list:
+                    List(sorted) { entry in row(entry) }
+                        .listStyle(.inset)
+                }
             }
             Divider()
             TrashActionBar(items: sorted.filter { selected.contains($0.id) }
@@ -43,9 +59,26 @@ struct SpaceLensView: View {
         }
         .onAppear { if entries.isEmpty { load() } }
         .onDisappear { scanJob.cancel() }
+        .quickLookPreview($quickLookURL)
     }
 
     private var breadcrumb: some View {
+        HStack(spacing: 8) {
+            Button { goUp() } label: { Label("لفوق", systemImage: "chevron.right") }
+                .disabled(path.count < 2)
+            crumbs
+            Picker("طريقة العرض", selection: $mode) {
+                ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 130)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+    }
+
+    private var crumbs: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 ForEach(Array(path.enumerated()), id: \.offset) { index, url in
@@ -62,9 +95,7 @@ struct SpaceLensView: View {
                     Text("بحسب الأحجام…").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 20)
         }
-        .padding(.bottom, 12)
     }
 
     private func row(_ entry: SpaceEntry) -> some View {
@@ -110,6 +141,12 @@ struct SpaceLensView: View {
         .onTapGesture(count: 2) { if entry.isDirectory { open(entry.url) } }
     }
 
+    private func goUp() {
+        guard path.count > 1, !scanJob.isRunning else { return }
+        path.removeLast()
+        load()
+    }
+
     private func open(_ url: URL) {
         guard !scanJob.isRunning else { return }
         path.append(url)
@@ -128,7 +165,7 @@ struct SpaceLensView: View {
 
     private func load() {
         guard !scanJob.isRunning else { return }
-        selected = []; entries = []
+        selected = []; entries = []; focusedID = nil
         let dir = current
         Task {
             let report = await scanJob.run { SpaceScanner.scan(dir, context: $0) }
