@@ -214,6 +214,7 @@ struct SpaceMapView: View {
         .font(.caption2)
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel("مفتاح الخريطة: فولدر، ملف، جزئي، محمي" + (plan.groupedCount > 0 ? "، \(plan.groupedCount) عنصر صغير متجمعين" : ""))
     }
 
