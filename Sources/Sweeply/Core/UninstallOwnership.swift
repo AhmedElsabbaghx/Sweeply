@@ -7,60 +7,110 @@ struct InstalledApplication: Sendable {
     let version: String
     let snapshot: FileSnapshot
     let infoSnapshot: FileSnapshot
+    var canRemove = true // Canonical targets discovered only through aliases are ownership evidence, not removal candidates.
 }
 
 struct ApplicationInventory: Sendable {
+    struct Gap: Sendable {
+        enum Kind: String, Sendable { case excluded, unreadable, invalidMetadata, unsupportedAlias, depthLimit, entryLimit, changed, cancelled }
+        let url: URL
+        let kind: Kind
+    }
     let apps: [InstalledApplication]
-    let complete: Bool
+    let gapCount: Int
+    let gaps: [Gap] // Bounded samples; count retains complete coverage information.
+    var complete: Bool { gapCount == 0 }
+
+    var coverageSummary: String {
+        let labels: [Gap.Kind: String] = [
+            .excluded: "مسار مستثنى", .unreadable: "تعذرت قراءته", .invalidMetadata: "هوية تطبيق ناقصة أو غير صالحة",
+            .unsupportedAlias: "اختصار غير مدعوم", .depthLimit: "تجاوز عمق البحث", .entryLimit: "تجاوز حد العناصر",
+            .changed: "مسار اتغير أثناء الفحص", .cancelled: "فحص ملغي"
+        ]
+        return gaps.prefix(3).map { (labels[$0.kind] ?? "تغطية ناقصة") + ": " + $0.url.lastPathComponent }.joined(separator: "؛ ")
+            + (gapCount > 3 ? "؛ وأسباب أخرى" : "")
+    }
 
     static var defaultRoots: [URL] { [URL(fileURLWithPath: "/Applications"), FS.home.appendingPathComponent("Applications")] }
 
-    /// Metadata only, including Apple apps: they can still own data.
-    /// Excluded locations stay unread; their presence makes ownership coverage incomplete.
-    /// Does not size every app or follow directory symlinks.
-    static func read(roots: [URL], context: ScanContext) -> Self {
-        let before = context.snapshot.issueCount
-        var result: [InstalledApplication] = []
-        var seen = Set<String>()
-        var excludedLocations = false
-        func children(_ directory: URL) -> [URL] {
-            guard !context.isCancelled else { return [] }
-            if context.exclusions.excludes(directory) { excludedLocations = true; return [] }
+    /// Bounded metadata-only inventory, including Apple apps and canonical app-alias targets.
+    /// Unknown owners always leave an explicit gap, independently of ScanContext's issue deduplication.
+    static func read(roots: [URL], context: ScanContext, maxDepth: Int = 6, maxEntries: Int = 20_000) -> Self {
+        var result: [String: InstalledApplication] = [:]
+        var gaps: [Gap] = []
+        var gapCount = 0
+        var visited = 0
+        var seenDirectories = Set<String>()
+        var pending = roots.map { (url: $0.standardizedFileURL, depth: 0, optional: true) }
+        var cursor = 0
+        var entryLimitReached = false
+        func gap(_ url: URL, _ kind: Gap.Kind, error: Error? = nil) {
+            gapCount += 1
+            if gaps.count < 12 { gaps.append(.init(url: url, kind: kind)) }
+            context.record(url, error: error ?? CocoaError(.fileReadUnknown))
+        }
+        func inspect(_ url: URL, removable: Bool) {
+            do {
+                guard var app = try metadata(url) else { gap(url, .invalidMetadata); return }
+                app.canRemove = removable
+                let key = app.url.standardizedFileURL.path
+                // A direct occurrence can upgrade metadata discovered earlier via an alias.
+                if result[key]?.canRemove != true { result[key] = app }
+            } catch { gap(url, .invalidMetadata, error: error) }
+        }
+        func inspectAlias(_ url: URL, identity: FileSnapshot) {
+            // Never traverse directory aliases. App aliases contribute ownership only.
+            let target = url.resolvingSymlinksInPath().standardizedFileURL
+            guard url.pathExtension.lowercased() == "app" || target.pathExtension.lowercased() == "app" else { gap(url, .unsupportedAlias); return }
+            guard !context.exclusions.excludes(target) else { gap(url, .excluded); return }
+            guard identity.matches(url) else { gap(url, .changed); return }
+            guard target.path != url.standardizedFileURL.path else { gap(url, .unsupportedAlias); return }
+            inspect(target, removable: false)
+            if !identity.matches(url) || url.resolvingSymlinksInPath().standardizedFileURL.path != target.path { gap(url, .changed) }
+        }
+        func walk(_ directory: URL, depth: Int, optional: Bool = false) {
+            guard !context.isCancelled else { return }
+            guard !context.exclusions.excludes(directory) else { gap(directory, .excluded); return }
+            context.setPhase("براجع ملكية بيانات التطبيقات")
             do {
                 let identity = try FileSnapshot.read(directory)
-                guard identity.isDirectory, !identity.isSymbolicLink else { throw CocoaError(.fileReadUnsupportedScheme) }
-                return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            }
-            catch { context.record(directory, error: error, optional: true); return [] }
-        }
-        func inspect(_ url: URL) {
-            guard !context.isCancelled, seen.insert(url.standardizedFileURL.path).inserted else { return }
-            if context.exclusions.excludes(url) { excludedLocations = true; return }
-            do {
-                if let app = try metadata(url) { result.append(app) } else { excludedLocations = true }
-            } catch { context.record(url, error: error) }
-        }
-        for root in roots {
-            guard !context.isCancelled else { break }
-            context.setPhase("براجع ملكية بيانات التطبيقات")
-            for url in children(root) {
-                guard !context.isCancelled else { break }
-                context.visit()
-                if context.exclusions.excludes(url) { excludedLocations = true; continue }
-                let identity: FileSnapshot
-                do { identity = try FileSnapshot.read(url) }
-                catch { context.record(url, error: error); continue }
-                if identity.isSymbolicLink { excludedLocations = true; continue }
-                if url.pathExtension.lowercased() == "app" { inspect(url) }
-                else if identity.isDirectory {
-                    for inner in children(url) where inner.pathExtension.lowercased() == "app" {
-                        guard !context.isCancelled else { break }
-                        context.visit(); inspect(inner)
-                    }
+                guard identity.isDirectory, !identity.isSymbolicLink,
+                      directory.resolvingSymlinksInPath().path == directory.standardizedFileURL.path else {
+                    gap(directory, .unsupportedAlias); return
                 }
+                guard seenDirectories.insert(identity.identityKey).inserted else { return }
+                let children = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                guard depth <= maxDepth else {
+                    if !children.isEmpty { gap(directory, .depthLimit) }
+                    return
+                }
+                for url in children {
+                    guard !context.isCancelled else { break }
+                    guard visited < maxEntries else { gap(directory, .entryLimit); entryLimitReached = true; break }
+                    visited += 1; context.visit()
+                    if context.exclusions.excludes(url) { gap(url, .excluded); continue }
+                    do {
+                        let child = try FileSnapshot.read(url)
+                        if child.isSymbolicLink { inspectAlias(url, identity: child) }
+                        else if url.pathExtension.lowercased() == "app" { inspect(url, removable: true) }
+                        else if child.isDirectory { pending.append((url, depth + 1, false)) }
+                    } catch { gap(url, .unreadable, error: error) }
+                }
+                if !identity.matches(directory) { gap(directory, .changed) }
+            } catch {
+                let ns = error as NSError
+                // Missing optional roots are normal; disappearing children are still gaps.
+                if optional && ns.domain == NSPOSIXErrorDomain && ns.code == Int(POSIXErrorCode.ENOENT.rawValue) { return }
+                gap(directory, .unreadable, error: error)
             }
         }
-        return .init(apps: result, complete: !context.isCancelled && !excludedLocations && context.snapshot.issueCount == before)
+        // Breadth first: a large vendor resource tree must not hide unrelated root-level apps.
+        while cursor < pending.count && !context.isCancelled && !entryLimitReached {
+            let next = pending[cursor]; cursor += 1
+            walk(next.url, depth: next.depth, optional: next.optional)
+        }
+        if context.isCancelled { gap(roots.first ?? URL(fileURLWithPath: "/"), .cancelled) }
+        return .init(apps: result.values.sorted { $0.url.path < $1.url.path }, gapCount: gapCount, gaps: gaps)
     }
 
     static func metadata(_ url: URL) throws -> InstalledApplication? {
@@ -114,7 +164,7 @@ struct UninstallProof: Codable, Hashable, Sendable {
         }
         let context = ScanContext(exclusions: .current)
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
-        guard inventory.complete, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path && $0.bundleID == ownerBundleID }) else { return "مقدرناش نراجع كل التطبيقات في نطاق الملكية؛ النقل اتوقف لحماية البيانات." }
+        guard inventory.complete, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path && $0.bundleID == ownerBundleID }) else { return "مقدرناش نراجع كل التطبيقات في نطاق الملكية؛ النقل اتوقف لحماية البيانات. " + inventory.coverageSummary }
         return AppUninstaller.conflict(owner: owner, filename: item.url.lastPathComponent, place: rule, inventory: inventory)
             ? "فيه تطبيق تاني ممكن يستخدم نفس البيانات؛ النقل اتوقف لحمايتها." : nil
     }
