@@ -46,6 +46,9 @@ plan = SpaceTreemap.plan([Item(id: "a", size: 0, pinned: false), Item(id: "locke
 expect(plan.visible.map(\.id) == ["b"] && plan.zeroSized.map(\.id) == ["a", "locked"], "Unmeasured items are reported, not drawn")
 plan = SpaceTreemap.plan((0..<200).map { Item(id: "\($0)", size: 1000, pinned: false) }, maxTiles: 48)
 expect(plan.visible.count == 48 && plan.groupedCount == 152, "The tile count stays bounded")
+let allGrouped = SpaceTreemap.plan((0..<1000).map { Item(id: "dense-\($0)", size: 1000, pinned: false) })
+expect(allGrouped.visible.isEmpty && allGrouped.groupedCount == 1000 && allGrouped.groupedSize == 1_000_000,
+       "A group-only dense folder retains its measured area and exact count")
 expect(SpaceTreemap.plan([]) == SpaceTreemap.Plan(), "An empty folder has an empty plan")
 
 print("\(checks) checks, \(failures) failures")

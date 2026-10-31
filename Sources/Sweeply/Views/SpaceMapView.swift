@@ -26,7 +26,7 @@ struct SpaceMapView: View {
         let plan = self.plan
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                if plan.visible.isEmpty {
+                if plan.visible.isEmpty && plan.groupedCount == 0 {
                     EmptyStateView(symbol: "square.dashed", title: "مفيش أحجام نرسمها", message: "كل العناصر المقروءة هنا حجمها المقاس صفر. تقدر تشوفها في القايمة.")
                 } else {
                     treemap(plan)

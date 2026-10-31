@@ -10,3 +10,6 @@ swiftc -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
   Sources/Sweeply/Core/SafetyGuard.swift Sources/Sweeply/Core/Scanners.swift \
   Tests/SweeplyChecks/main.swift -o .build/checks/safety-checks
 .build/checks/safety-checks
+
+# Keep the independent map geometry checks in the standard validation path.
+zsh test-space-map.sh

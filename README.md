@@ -2,13 +2,14 @@
 
 An Arabic-first native macOS utility for inspecting storage, reviewing cleanup candidates, managing application leftovers and investigating slowdown with local measurements.
 
-Current development version: **0.6.0**. This is a development build, not a notarized release. Feature parity or superiority against commercial cleaners has not been established.
+Current development version: **0.7.0**. This is a development build, not a notarized release. Feature parity or superiority against commercial cleaners has not been established.
 
 ## What is implemented
 
 - Junk, large-file and content-verified duplicate scans with progress, cancellation, explicit partial-read errors and persistent exclusions.
 - Historical scan snapshots with dates and scope; restored reports are review-only until rescanned.
-- Folder-size browsing, application leftovers and launch-agent inspection.
+- Interactive one-level folder-space map with drill-in, Quick Look and map/list views.
+- Conservative application-leftover matching with manual data selection and execution-time ownership checks, plus launch-agent inspection.
 - Review before moving files to macOS Trash, execution-time identity/surviving-duplicate checks, a persistent operation journal and verified non-overwriting restore where available.
 - Short local performance captures with time-weighted CPU, interval-based process usage, thermal state, swap-size changes and OS memory-pressure notifications. Missing evidence stays unknown. Before/after comparisons do not claim causal improvement.
 - A local rules-based advisor linking the user's goal to available evidence and tools.
