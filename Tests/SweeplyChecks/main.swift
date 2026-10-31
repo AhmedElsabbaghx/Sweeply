@@ -87,6 +87,181 @@ final class SafetyChecks {
         })
     }
 
+    private func application(_ directory: URL, name: String = "Fixture", id: String = "org.fixture.editor") throws -> AppInfo {
+        let url = directory.appendingPathComponent(name + ".app")
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id, "CFBundleShortVersionString": "1"], format: .xml, options: 0)
+        try plist.write(to: url.appendingPathComponent("Contents/Info.plist"))
+        guard let app = AppUninstaller.listApps(roots: [directory]).first(where: { $0.url.path == url.path }) else {
+            throw NSError(domain: "Fixture", code: 1)
+        }
+        return app
+    }
+
+    private func leftover(_ library: URL, _ place: String, _ filename: String) throws -> URL {
+        let folder = library.appendingPathComponent(place)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(filename)
+        try Data(repeating: 7, count: 128).write(to: url)
+        return url
+    }
+
+    func testUninstallerUsesStrictPatternsAndManualDataSelection() throws {
+        let apps = root.appendingPathComponent("Apps")
+        let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let expected = try [
+            leftover(library, "Caches", app.bundleID),
+            leftover(library, "Application Support", app.name),
+            leftover(library, "Preferences", app.bundleID + ".plist"),
+            leftover(library, "Preferences/ByHost", app.bundleID + ".12345678-1234-1234-1234-123456789ABC.plist"),
+            leftover(library, "Saved Application State", app.bundleID + ".savedState"),
+            leftover(library, "Cookies", app.bundleID + ".binarycookies"),
+        ]
+        for (place, name) in [("Caches", app.bundleID + ".helper"), ("Logs", "prefix." + app.bundleID),
+                              ("Group Containers", "group." + app.bundleID), ("Application Scripts", app.bundleID),
+                              ("LaunchAgents", app.bundleID + ".plist"), ("Preferences", app.bundleID + ".plist.backup"),
+                              ("Preferences/ByHost", app.bundleID + ".not-a-uuid.plist")] {
+            _ = try leftover(library, place, name)
+        }
+        let items = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps])
+        expectEqual(Set(items.map(\.url)), Set([app.url] + expected))
+        expectEqual(items.filter { $0.url != app.url }.allSatisfy { !$0.recommended }, true)
+        expectEqual(items.filter { $0.url != app.url }.allSatisfy { $0.uninstallProof != nil }, true)
+        for item in items {
+            let decoded = try JSONDecoder().decode(CleanItem.self, from: JSONEncoder().encode(item))
+            expectEqual(decoded.uninstallProof, item.uninstallProof)
+            expectNil(FileActionValidator.reason(decoded, selection: items))
+        }
+        expectEqual(items.first { $0.url.lastPathComponent == app.name }?.detail?.contains("اسم فقط"), true)
+    }
+
+    func testUninstallerProtectsDuplicateIDsAndCollidingNames() throws {
+        let apps = root.appendingPathComponent("Apps")
+        let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let nameData = try leftover(library, "Application Support", app.name)
+        _ = try application(apps, name: "Copy", id: app.bundleID)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+        try FileManager.default.removeItem(at: apps.appendingPathComponent("Copy.app"))
+        let otherRoot = apps.appendingPathComponent("Other")
+        _ = try application(otherRoot, name: app.name, id: "org.fixture.other")
+        let items = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps])
+        expectEqual(items.contains { $0.url == cache }, true)
+        expectEqual(items.contains { $0.url == nameData }, false)
+    }
+
+    func testDisplayNamesCannotClaimAnotherApplicationsIdentifier() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps, name: "org.fixture.other", id: "org.fixture.chosen")
+        let nameData = try leftover(library, "Caches", app.name)
+        _ = try application(apps, name: "Other", id: "org.fixture.other")
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).contains { $0.url == nameData }, false)
+    }
+
+    func testOwnershipIsRecheckedAfterTheBeforeHook() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let data = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).first { $0.url == cache }!
+        let other = apps.appendingPathComponent("New.app/Contents")
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": app.bundleID], format: .xml, options: 0)
+        let calls = InvocationCounter()
+        let result = TrashService.moveToTrash([data], before: { _ in
+            try? FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            try? plist.write(to: other.appendingPathComponent("Info.plist"))
+        }, journal: OperationJournal(directory: root.appendingPathComponent("History")), move: { _ in calls.increment(); return nil })
+        expectEqual(calls.value, 0)
+        expectEqual(result.trashed.count, 0)
+        expectEqual(result.failed.first?.reason.contains("تطبيق تاني"), true)
+        expectEqual(FileManager.default.fileExists(atPath: cache.path), true)
+    }
+
+    func testUninstallerRejectsChangedMetadataAndSymlinkCandidates() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let target = try leftover(library, "Caches", "unrelated")
+        let link = library.appendingPathComponent("Caches/" + app.bundleID)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+        let info = app.url.appendingPathComponent("Contents/Info.plist")
+        let changed = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": app.bundleID, "CFBundleShortVersionString": "2"], format: .xml, options: 0)
+        try changed.write(to: info)
+        let context = ScanContext()
+        expectEqual(AppUninstaller.leftovers(for: app, context: context, library: library, applicationRoots: [apps]).count, 0)
+        expectEqual(context.snapshot.issueCount > 0, true)
+    }
+
+    func testIncompleteOwnershipInventoryDoesNotOfferData() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        _ = try leftover(library, "Caches", app.bundleID)
+        let other = try application(apps, name: "Other", id: "org.fixture.other")
+        let info = other.url.appendingPathComponent("Contents/Info.plist")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: info.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: info.path) }
+        let context = ScanContext()
+        let items = AppUninstaller.leftovers(for: app, context: context, library: library, applicationRoots: [apps])
+        expectEqual(items.map(\.url), [app.url])
+        expectEqual(context.snapshot.issues.contains { $0.kind == .permission }, true)
+    }
+
+    func testExcludedApplicationDoesNotBecomeAnInvisibleDataOwner() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        _ = try leftover(library, "Caches", app.bundleID)
+        let other = try application(apps, name: "Other", id: app.bundleID)
+        let context = ScanContext(exclusions: .init(urls: [other.url]))
+        expectEqual(AppUninstaller.leftovers(for: app, context: context, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+    }
+
+    func testExecutionRechecksNewOwnersAndKeepsAppUntilDataMoved() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let items = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps])
+        let data = items.first { $0.url == cache }!
+        let other = try application(apps, name: "Other", id: app.bundleID)
+        let calls = InvocationCounter()
+        let journal = OperationJournal(directory: root.appendingPathComponent("History"))
+        let refused = TrashService.moveToTrash([data], journal: journal, move: { _ in calls.increment(); return nil })
+        expectEqual(refused.trashed.count, 0); expectEqual(calls.value, 0)
+        expectEqual(refused.failed.first?.reason.contains("تطبيق تاني"), true)
+        try FileManager.default.removeItem(at: other.url)
+        let trash = root.appendingPathComponent("FixtureTrash")
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        let moved = TrashService.moveToTrash(items, journal: journal, move: { url in
+            let destination = trash.appendingPathComponent(url.lastPathComponent)
+            try FileManager.default.moveItem(at: url, to: destination)
+            return destination
+        })
+        expectEqual(moved.failed.count, 0)
+        expectEqual(moved.trashed, [cache, app.url])
+    }
+
+    func testParentSelectionCannotHideUninstallOwnershipConstraints() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let data = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).first { $0.url == cache }!
+        _ = try application(apps, name: "Other", id: app.bundleID)
+        let parent = CleanItem(url: cache.deletingLastPathComponent(), size: data.size)
+        let calls = InvocationCounter()
+        let journal = OperationJournal(directory: root.appendingPathComponent("History"))
+        let result = TrashService.moveToTrash([parent, data], journal: journal, move: { _ in calls.increment(); return nil })
+        expectEqual(result.trashed.count, 0); expectEqual(calls.value, 0)
+    }
+
+    func testOldCachedCleanItemsDecodeWithoutUninstallProof() throws {
+        let item = CleanItem(url: root.appendingPathComponent("legacy"), size: 1)
+        let encoded = try JSONEncoder().encode(item)
+        var value = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        value.removeValue(forKey: "uninstallProof")
+        let decoded = try JSONDecoder().decode(CleanItem.self, from: JSONSerialization.data(withJSONObject: value))
+        expectNil(decoded.uninstallProof); expectEqual(decoded.id, item.id)
+    }
+
     func testLowerCPUDoesNotHideWorsePressureOrHeat() {
         let now = Date()
         var before = performance([nil, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8],
@@ -673,6 +848,16 @@ var cases: [(String, () throws -> Void)] = [
     ("Excluded subtree pruning across scanners", checks.testTraversalPrunesExcludedSubtreesAndExplicitRoots),
     ("Launch discovery errors, exclusions and Trash early cancellation", checks.testLaunchDiscoveryReportsMalformedPlistsAndHonorsExclusions),
     ("Space/app cancellation and space read errors", checks.testSpaceScanCancellationAndPermissionReports),
+    ("Uninstaller strict names and manual data selection", checks.testUninstallerUsesStrictPatternsAndManualDataSelection),
+    ("Duplicate bundle owners and name collision protection", checks.testUninstallerProtectsDuplicateIDsAndCollidingNames),
+    ("Display names cannot claim another bundle ID", checks.testDisplayNamesCannotClaimAnotherApplicationsIdentifier),
+    ("Ownership is rechecked after pre-move hooks", checks.testOwnershipIsRecheckedAfterTheBeforeHook),
+    ("Uninstaller stale metadata and symlink rejection", checks.testUninstallerRejectsChangedMetadataAndSymlinkCandidates),
+    ("Incomplete ownership inventory protects data", checks.testIncompleteOwnershipInventoryDoesNotOfferData),
+    ("Excluded apps remain possible data owners", checks.testExcludedApplicationDoesNotBecomeAnInvisibleDataOwner),
+    ("Execution rechecks ownership and moves app last", checks.testExecutionRechecksNewOwnersAndKeepsAppUntilDataMoved),
+    ("Parent selection preserves uninstall constraints", checks.testParentSelectionCannotHideUninstallOwnershipConstraints),
+    ("Legacy cached item compatibility", checks.testOldCachedCleanItemsDecodeWithoutUninstallProof),
     ("Lower CPU cannot hide worsening memory/thermal evidence", checks.testLowerCPUDoesNotHideWorsePressureOrHeat),
     ("Missing pressure remains unknown in comparisons", checks.testComparisonKeepsMissingMemoryPressureUnknown),
     ("Thermal advice validates values and freshness", checks.testThermalAdviceNeedsValidFreshEvidence),

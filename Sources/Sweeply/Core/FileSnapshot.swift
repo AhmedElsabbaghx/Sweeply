@@ -13,6 +13,7 @@ struct FileSnapshot: Codable, Hashable, Sendable {
     let changedNanoseconds: Int64
 
     var identityKey: String { "\(device):\(inode)" }
+    var isDirectory: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFDIR) }
     var isRegularFile: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFREG) }
     var isSymbolicLink: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFLNK) }
 
@@ -46,8 +47,9 @@ enum FileActionValidator {
 
     static func reason(_ item: CleanItem, selection: [CleanItem]) -> String? {
         if let reason = identityReason(item) { return reason }
+        if let reason = item.uninstallProof?.refusal(for: item) { return reason }
         guard let snapshot = item.snapshot else { return "تعذر التحقق من العنصر." }
-        for child in selection where child.duplicateProof != nil && child.url != item.url && covers(item.url, child.url) && !covers(child.url, item.url) {
+        for child in selection where (child.duplicateProof != nil || child.uninstallProof != nil) && child.url != item.url && covers(item.url, child.url) && !covers(child.url, item.url) {
             if let reason = Self.reason(child, selection: selection) { return reason }
         }
         guard let proof = item.duplicateProof else { return nil }
@@ -81,6 +83,11 @@ enum FileActionValidator {
             guard !result.contains(where: { covers($0.url, item.url) }) else { continue }
             result.append(item)
         }
-        return result
+        // Validate and move data before its app bundle, so the owner identity still exists.
+        return result.enumerated().sorted { left, right in
+            let a = left.element.uninstallProof?.match == .appBundle
+            let b = right.element.uninstallProof?.match == .appBundle
+            return a == b ? left.offset < right.offset : !a
+        }.map(\.element)
     }
 }
