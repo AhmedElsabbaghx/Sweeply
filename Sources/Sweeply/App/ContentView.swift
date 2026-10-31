@@ -32,7 +32,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .spaceLens: "شوف إيه اللي واكل الديسك فولدر فولدر"
         case .duplicates: "نسخ متطابقة من نفس الملف"
         case .trash: "شوف حجم السلة وفضّيها"
-        case .uninstaller: "شيل التطبيق وكل الملفات اللي سابها وراه"
+        case .uninstaller: "راجع التطبيق وملفاته المرتبطة قبل الإزالة"
         case .login: "الحاجات اللي بتشتغل لوحدها مع الماك"
         }
     }

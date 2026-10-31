@@ -107,7 +107,7 @@ struct SpaceMapView: View {
         .accessibilityLabel(entry.url.lastPathComponent)
         .accessibilityValue(accessibilityValue(entry, isProtected: isProtected, isReviewed: isReviewed))
         .accessibilityAddTraits(isFocused ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { focusedID = entry.id }
+        .accessibilityAction { keyboardFocused = true; focusedID = entry.id }
         .accessibilityAction(named: "افتح الفولدر") { if entry.isDirectory, !locked { onOpen(entry.url) } }
     }
 
