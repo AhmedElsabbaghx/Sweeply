@@ -253,6 +253,142 @@ final class SafetyChecks {
         expectEqual(result.trashed.count, 0); expectEqual(calls.value, 0)
     }
 
+    func testOwnershipRepeatedErrorsStayIncomplete() throws {
+        let apps = root.appendingPathComponent("Apps")
+        let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        _ = try leftover(library, "Caches", app.bundleID)
+        let invalid = apps.appendingPathComponent("Broken.app/Contents")
+        try FileManager.default.createDirectory(at: invalid, withIntermediateDirectories: true)
+        try Data("broken".utf8).write(to: invalid.appendingPathComponent("Info.plist"))
+        let context = ScanContext()
+        for _ in 0..<3 {
+            let inventory = ApplicationInventory.read(roots: [apps], context: context)
+            expectEqual(inventory.complete, false)
+            expectEqual(inventory.gapCount, 1)
+            expectEqual(inventory.gaps.first?.kind, .invalidMetadata)
+            expectEqual(AppUninstaller.leftovers(for: app, context: context, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+        }
+        expectEqual(context.snapshot.issueCount, 1) // UI issues deduplicate; inventory safety must not.
+    }
+
+    func testDeepGroupedOwnersBlockDataAndExecution() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let data = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).first { $0.url == cache }!
+        let deep = apps.appendingPathComponent("Vendor/Tools/Editors")
+        let other = try application(deep, name: "DeepCopy", id: app.bundleID)
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, true)
+        expectEqual(inventory.apps.contains { $0.url.path == other.url.path }, true)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+        expectEqual(FileActionValidator.reason(data, selection: [data])?.contains("تطبيق تاني"), true)
+        expectEqual(AppUninstaller.listApps(roots: [apps]).count, 2)
+    }
+
+    func testApplicationAliasesAreOwnershipOnlyAndDeduplicated() throws {
+        let apps = root.appendingPathComponent("Apps"); let external = root.appendingPathComponent("External")
+        let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let other = try application(external, name: "ExternalCopy", id: app.bundleID)
+        _ = try leftover(library, "Caches", app.bundleID)
+        let alias = apps.appendingPathComponent("ExternalAlias.app")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: other.url)
+        var inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, true)
+        expectEqual(inventory.apps.count, 2)
+        expectEqual(inventory.apps.first { $0.url.path == other.url.path }?.canRemove, false)
+        expectEqual(AppUninstaller.listApps(roots: [apps]).map(\.url), [app.url])
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+        inventory = ApplicationInventory.read(roots: [apps, external, apps], context: ScanContext())
+        expectEqual(inventory.complete, true)
+        expectEqual(inventory.apps.count, 2)
+        expectEqual(inventory.apps.first { $0.url.path == other.url.path }?.canRemove, true)
+    }
+
+    func testUnrelatedAliasAllowsDataButRetargetedOwnerBlocksExecution() throws {
+        let apps = root.appendingPathComponent("Apps"); let external = root.appendingPathComponent("External")
+        let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let other = try application(external, name: "Other", id: "org.fixture.other")
+        let copy = try application(external, name: "Copy", id: app.bundleID)
+        let alias = apps.appendingPathComponent("Alias.app")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: other.url)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let data = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).first { $0.url == cache }!
+        expectNil(FileActionValidator.reason(data, selection: [data]))
+        try FileManager.default.removeItem(at: alias)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: copy.url)
+        expectEqual(FileActionValidator.reason(data, selection: [data])?.contains("تطبيق تاني"), true)
+    }
+
+    func testExcludedAliasTargetAndBrokenAliasesRemainGaps() throws {
+        let apps = root.appendingPathComponent("Apps"); let external = root.appendingPathComponent("External")
+        _ = try application(apps)
+        let other = try application(external)
+        let alias = apps.appendingPathComponent("Alias.app")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: other.url)
+        var inventory = ApplicationInventory.read(roots: [apps], context: ScanContext(exclusions: .init(urls: [other.url])))
+        expectEqual(inventory.complete, false)
+        expectEqual(inventory.apps.count, 1)
+        expectEqual(inventory.gaps.first?.kind, .excluded)
+        try FileManager.default.removeItem(at: other.url)
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, false)
+        expectEqual(inventory.gapCount, 1)
+        let directoryAlias = apps.appendingPathComponent("OtherApps")
+        try FileManager.default.createSymbolicLink(at: directoryAlias, withDestinationURL: external)
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.gaps.contains { $0.kind == .unsupportedAlias }, true)
+    }
+
+    func testOwnershipTraversalLimitsAndCancellationAreExplicit() throws {
+        let apps = root.appendingPathComponent("Apps")
+        _ = try application(apps.appendingPathComponent("Vendor/Tools"))
+        var context = ScanContext()
+        var inventory = ApplicationInventory.read(roots: [apps], context: context, maxDepth: 0)
+        expectEqual(inventory.complete, false)
+        expectEqual(inventory.gaps.first?.kind, .depthLimit)
+        expectEqual(ScanReport(value: inventory, context: context).outcome, .partial)
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext(), maxEntries: 0)
+        expectEqual(inventory.complete, false)
+        expectEqual(inventory.gaps.first?.kind, .entryLimit)
+        context = ScanContext(); context.cancel()
+        inventory = ApplicationInventory.read(roots: [apps], context: context)
+        expectEqual(inventory.gaps.first?.kind, .cancelled)
+        expectEqual(inventory.complete, false)
+        inventory = ApplicationInventory.read(roots: [root.appendingPathComponent("AbsentOptionalRoot")], context: ScanContext())
+        expectEqual(inventory.complete, true)
+    }
+
+    func testOwnershipBudgetDoesNotStarveRootApplications() throws {
+        let apps = root.appendingPathComponent("Apps")
+        let resources = apps.appendingPathComponent("VendorResources")
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        for i in 0..<20 { try Data().write(to: resources.appendingPathComponent("file-\(i)")) }
+        let app = try application(apps)
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext(), maxEntries: 5)
+        expectEqual(inventory.apps.contains { $0.url.path == app.url.path }, true)
+        expectEqual(inventory.gapCount, 1)
+        expectEqual(inventory.gaps.first?.kind, .entryLimit)
+        expectEqual(inventory.complete, false)
+    }
+
+    func testOwnershipGapSamplesAreBoundedAndExplained() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        for i in 0..<20 { try FileManager.default.createDirectory(at: apps.appendingPathComponent("Broken-\(i).app"), withIntermediateDirectories: true) }
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.gapCount, 20)
+        expectEqual(inventory.gaps.count, 12)
+        expectEqual(inventory.coverageSummary.contains("هوية تطبيق"), true)
+        expectEqual(inventory.coverageSummary.contains("أسباب أخرى"), true)
+        let items = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps])
+        expectEqual(items.first?.detail?.contains("Broken-"), true)
+        expectEqual(items.map(\.url), [app.url])
+    }
+
     func testOldCachedCleanItemsDecodeWithoutUninstallProof() throws {
         let item = CleanItem(url: root.appendingPathComponent("legacy"), size: 1)
         let encoded = try JSONEncoder().encode(item)
@@ -849,6 +985,14 @@ var cases: [(String, () throws -> Void)] = [
     ("Launch discovery errors, exclusions and Trash early cancellation", checks.testLaunchDiscoveryReportsMalformedPlistsAndHonorsExclusions),
     ("Space/app cancellation and space read errors", checks.testSpaceScanCancellationAndPermissionReports),
     ("Uninstaller strict names and manual data selection", checks.testUninstallerUsesStrictPatternsAndManualDataSelection),
+    ("Repeated ownership errors remain incomplete", checks.testOwnershipRepeatedErrorsStayIncomplete),
+    ("Deep grouped owners protect scan and execution", checks.testDeepGroupedOwnersBlockDataAndExecution),
+    ("Application aliases are ownership only", checks.testApplicationAliasesAreOwnershipOnlyAndDeduplicated),
+    ("Alias retargeting rechecks ownership", checks.testUnrelatedAliasAllowsDataButRetargetedOwnerBlocksExecution),
+    ("Excluded and broken aliases remain gaps", checks.testExcludedAliasTargetAndBrokenAliasesRemainGaps),
+    ("Ownership traversal limits and cancellation", checks.testOwnershipTraversalLimitsAndCancellationAreExplicit),
+    ("Breadth-first inventory preserves root coverage under budget", checks.testOwnershipBudgetDoesNotStarveRootApplications),
+    ("Bounded coverage reasons explain hidden leftovers", checks.testOwnershipGapSamplesAreBoundedAndExplained),
     ("Duplicate bundle owners and name collision protection", checks.testUninstallerProtectsDuplicateIDsAndCollidingNames),
     ("Display names cannot claim another bundle ID", checks.testDisplayNamesCannotClaimAnotherApplicationsIdentifier),
     ("Ownership is rechecked after pre-move hooks", checks.testOwnershipIsRecheckedAfterTheBeforeHook),

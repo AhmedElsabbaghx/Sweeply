@@ -40,7 +40,7 @@ enum AppUninstaller {
         var result: [AppInfo] = []
         for app in inventory.apps {
             guard !context.isCancelled else { break }
-            guard !app.bundleID.lowercased().hasPrefix("com.apple."), !context.exclusions.blocksAction(app.url),
+            guard app.canRemove, !app.bundleID.lowercased().hasPrefix("com.apple."), !context.exclusions.blocksAction(app.url),
                   SafetyGuard.canTrash(app.url) else { continue }
             context.setPhase("بحسب حجم " + app.name)
             let size = FS.size(of: app.url, context: context)
@@ -104,7 +104,7 @@ enum AppUninstaller {
             uninstallProof: proof("", .appBundle))]
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
         guard inventory.complete, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == owner.url.standardizedFileURL.path && $0.bundleID == owner.bundleID }) else {
-            items[0].detail = "التطبيق نفسه — حصر مالكي البيانات غير مكتمل، فالبواقي مش متاحة للإزالة في الفحص ده"
+            items[0].detail = "التطبيق نفسه — حصر مالكي البيانات غير مكتمل، فالبواقي مش متاحة للإزالة في الفحص ده. " + inventory.coverageSummary
             return items
         }
         for place in leftoverPlaces {
