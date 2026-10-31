@@ -81,7 +81,7 @@ struct ContentView: View {
                 Section("التطبيقات") { row(.uninstaller); row(.login) }
             }
             .safeAreaInset(edge: .top) { brand }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 240)
+            .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 320)
         } detail: {
             detail
                 .background(Theme.background)
