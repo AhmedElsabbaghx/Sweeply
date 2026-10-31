@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Sweeply</string>
+	<key>CFBundleDisplayName</key>
+	<string>Sweeply</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.sweeply.Sweeply</string>
+	<key>CFBundleExecutable</key>
+	<string>Sweeply</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.5.0</string>
+	<key>CFBundleVersion</key>
+	<string>5</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ar</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Sweeply بيطلب من Finder يفتح سلة المهملات أو يفضّيها لما انت تطلب ده.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Sweeply بيدوّر في Desktop على الملفات الكبيرة والمكررة.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Sweeply بيدوّر في Documents على الملفات الكبيرة والمكررة.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Sweeply بيدوّر في Downloads على ملفات التسطيب القديمة والملفات الكبيرة والمكررة.</string>
+</dict>
+</plist>

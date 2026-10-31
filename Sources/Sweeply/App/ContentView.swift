@@ -1,0 +1,128 @@
+import SwiftUI
+
+enum Pane: String, CaseIterable, Identifiable, Hashable {
+    case smart, advisor, history, monitor, junk, large, spaceLens, duplicates, trash, uninstaller, login
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .smart: "الفحص الذكي"
+        case .advisor: "مساعد حل المشاكل"
+        case .history: "سجل التنظيف"
+        case .monitor: "مراقب النظام"
+        case .junk: "ملفات النظام الزايدة"
+        case .large: "ملفات كبيرة وقديمة"
+        case .spaceLens: "خريطة المساحة"
+        case .duplicates: "ملفات مكررة"
+        case .trash: "سلة المهملات"
+        case .uninstaller: "إزالة التطبيقات"
+        case .login: "عناصر بدء التشغيل"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .smart: "فحص تنظيف محدد وواضح"
+        case .advisor: "نربط هدفك بالبيانات المتاحة وخطوات قابلة للمراجعة"
+        case .history: "نتيجة كل عنصر والاسترجاع المتاح من السلة"
+        case .monitor: "استهلاك المعالج والذاكرة والديسك لحظة بلحظة"
+        case .junk: "كاش وسجلات وملفات مؤقتة ممكن تتشال بأمان"
+        case .large: "الملفات اللي واخدة مساحة كبيرة أو مستخدمتهاش من زمان"
+        case .spaceLens: "شوف إيه اللي واكل الديسك فولدر فولدر"
+        case .duplicates: "نسخ متطابقة من نفس الملف"
+        case .trash: "شوف حجم السلة وفضّيها"
+        case .uninstaller: "شيل التطبيق وكل الملفات اللي سابها وراه"
+        case .login: "الحاجات اللي بتشتغل لوحدها مع الماك"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .smart: "sparkles"
+        case .advisor: "lightbulb"
+        case .history: "clock.arrow.circlepath"
+        case .monitor: "gauge.with.dots.needle.67percent"
+        case .junk: "wind"
+        case .large: "externaldrive.fill"
+        case .spaceLens: "chart.bar.doc.horizontal"
+        case .duplicates: "square.on.square"
+        case .trash: "trash.fill"
+        case .uninstaller: "app.badge.checkmark"
+        case .login: "power"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .smart: Theme.accent
+        case .advisor: Theme.accent
+        case .history: Color(red: 0.27, green: 0.56, blue: 0.76)
+        case .monitor: Color(red: 0.36, green: 0.42, blue: 0.95)
+        case .junk: Color(red: 0.12, green: 0.66, blue: 0.82)
+        case .large: Color(red: 0.95, green: 0.55, blue: 0.20)
+        case .spaceLens: Color(red: 0.13, green: 0.55, blue: 0.78)
+        case .duplicates: Color(red: 0.62, green: 0.40, blue: 0.92)
+        case .trash: Color(red: 0.90, green: 0.33, blue: 0.40)
+        case .uninstaller: Color(red: 0.20, green: 0.70, blue: 0.40)
+        case .login: Color(red: 0.85, green: 0.45, blue: 0.70)
+        }
+    }
+}
+
+struct ContentView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $model.pane) {
+                Section("نظرة عامة") { row(.smart); row(.advisor); row(.monitor); row(.history) }
+                Section("تنظيف") { row(.junk); row(.large); row(.spaceLens); row(.duplicates); row(.trash) }
+                Section("التطبيقات") { row(.uninstaller); row(.login) }
+            }
+            .safeAreaInset(edge: .top) { brand }
+            .navigationSplitViewColumnWidth(min: 220, ideal: 240)
+        } detail: {
+            detail
+                .background(Theme.background)
+        }
+    }
+
+    private var brand: some View {
+        HStack(spacing: 10) {
+            LogoMark(size: 34)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Sweeply").font(.system(size: 18, weight: .heavy, design: .rounded))
+                Text("ماكك نضيف وخفيف").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private func row(_ pane: Pane) -> some View {
+        Label {
+            Text(pane.title)
+        } icon: {
+            IconTile(symbol: pane.symbol, tint: pane.tint, size: 22)
+        }
+        .tag(pane)
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch model.pane ?? .smart {
+        case .smart: SmartScanView()
+        case .advisor: AdvisorView()
+        case .history: CleanupHistoryView()
+        case .monitor: MonitorView()
+        case .junk: JunkView()
+        case .large: LargeFilesView()
+        case .spaceLens: SpaceLensView()
+        case .duplicates: DuplicatesView()
+        case .trash: TrashView()
+        case .uninstaller: UninstallerView()
+        case .login: LoginItemsView()
+        }
+    }
+}

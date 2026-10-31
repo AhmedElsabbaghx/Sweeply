@@ -1,0 +1,90 @@
+import Foundation
+
+/// The single gate every trash operation passes through.
+/// Only paths inside the user's home folder or /Applications are allowed;
+/// system locations (including everything SIP protects) are always refused.
+enum SafetyGuard {
+    static let forbiddenPrefixes = [
+        "/System", "/usr", "/bin", "/sbin", "/private", "/var", "/etc", "/dev",
+        "/cores", "/opt", "/Library", "/Volumes/Recovery",
+    ]
+
+    /// Folders that may contain cleanable things but must never be trashed themselves.
+    static let protectedHomeFolders = [
+        "", "/Library", "/Desktop", "/Documents", "/Downloads", "/Pictures", "/Movies", "/Music",
+        "/Public", "/Applications", "/.Trash", "/Library/Caches", "/Library/Logs",
+        "/Library/Preferences", "/Library/Application Support", "/Library/LaunchAgents",
+        "/Library/Containers", "/Library/Group Containers", "/Library/Developer",
+        "/Library/Mobile Documents", "/Library/Keychains", "/Library/Mail", "/Library/Messages",
+        "/Library/Developer/Xcode", "/Library/Developer/Xcode/DerivedData",
+        "/Library/Developer/Xcode/Archives", "/Library/Developer/CoreSimulator",
+        "/Library/Developer/CoreSimulator/Caches", "/Library/Application Support/MobileSync",
+        "/Library/Application Support/MobileSync/Backup",
+    ]
+
+    static func canTrash(_ url: URL) -> Bool {
+        reason(url) == nil
+    }
+
+    /// Covers a running bundle, its contents, and folders containing it.
+    static func runningApplicationReason(_ url: URL, runningBundles: [URL]) -> String? {
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        for bundle in runningBundles {
+            let appPath = bundle.standardizedFileURL.resolvingSymlinksInPath().path
+            if path == appPath || path.hasPrefix(appPath + "/") || appPath.hasPrefix(path + "/") {
+                return "التطبيق شغال — اقفله الأول"
+            }
+        }
+        return nil
+    }
+
+    /// Returns why a path is refused, or nil when it is safe to move to the Trash.
+    static func reason(_ url: URL) -> String? {
+        if ExclusionPolicy.current.blocksAction(url) { return "عنصر مستثنى أو مجلد يحتوي على استثناء" }
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        let home = FS.home.standardizedFileURL.resolvingSymlinksInPath().path
+
+        if forbiddenPrefixes.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
+            return "مسار نظام محمي"
+        }
+        if protectedHomeFolders.contains(where: { path == home + $0 }) || path == "/Applications" {
+            return "فولدر أساسي مينفعش يتشال"
+        }
+        if path == home + "/Library/Keychains" || path.hasPrefix(home + "/Library/Keychains/") {
+            return "الـ Keychain محمي"
+        }
+        let history = home + "/Library/Application Support/Sweeply"
+        if path == history || path.hasPrefix(history + "/") { return "سجل سويبلي وبيانات الاسترجاع محمية" }
+        // Apple's own app data (Mail, Notes, Photos…) stays untouched; only caches and Mail downloads inside it are allowed.
+        for dataDir in ["/Library/Containers/", "/Library/Group Containers/", "/Library/Application Support/", "/Library/Preferences/"] {
+            let root = home + dataDir
+            guard path.hasPrefix(root) else { continue }
+            let relative = String(path.dropFirst(root.count))
+            let components = relative.split(separator: "/").map(String.init)
+            let owner = components.first?.lowercased() ?? ""
+            if owner.contains("com.apple.") {
+                let nested = components.dropFirst().joined(separator: "/")
+                let isCache = dataDir == "/Library/Containers/" && nested.hasPrefix("Data/Library/Caches/")
+                let isMailDownload = dataDir == "/Library/Containers/" && owner == "com.apple.mail"
+                    && nested.hasPrefix("Data/Library/Mail Downloads/")
+                if !isCache && !isMailDownload { return "بيانات تطبيق من Apple" }
+            }
+        }
+        let inHome = path.hasPrefix(home + "/")
+        let inApps = path.hasPrefix("/Applications/")
+        guard inHome || inApps else { return "برّه المسارات المسموحة" }
+
+        // Check every enclosing app bundle, even in ~/Applications or a custom home folder.
+        // Otherwise a scanner could offer a file *inside* an Apple application for removal.
+        var ancestor = URL(fileURLWithPath: path)
+        while ancestor.path != "/" {
+            if ancestor.pathExtension.lowercased() == "app",
+               let id = Bundle(url: ancestor)?.bundleIdentifier?.lowercased(),
+               id.hasPrefix("com.apple.") {
+                return "تطبيق نظام من Apple"
+            }
+            ancestor.deleteLastPathComponent()
+        }
+        return nil
+    }
+}

@@ -1,0 +1,86 @@
+import Foundation
+import Darwin
+
+/// File-system identity plus freshness information, captured without following a final symlink.
+struct FileSnapshot: Codable, Hashable, Sendable {
+    let device: Int32
+    let inode: UInt64
+    let mode: UInt16
+    let size: Int64
+    let modifiedSeconds: Int64
+    let modifiedNanoseconds: Int64
+    let changedSeconds: Int64
+    let changedNanoseconds: Int64
+
+    var identityKey: String { "\(device):\(inode)" }
+    var isRegularFile: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFREG) }
+    var isSymbolicLink: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFLNK) }
+
+    static func read(_ url: URL) throws -> FileSnapshot {
+        var value = stat()
+        guard lstat(url.path, &value) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        return FileSnapshot(device: value.st_dev, inode: value.st_ino, mode: value.st_mode,
+                            size: value.st_size, modifiedSeconds: Int64(value.st_mtimespec.tv_sec),
+                            modifiedNanoseconds: Int64(value.st_mtimespec.tv_nsec),
+                            changedSeconds: Int64(value.st_ctimespec.tv_sec), changedNanoseconds: Int64(value.st_ctimespec.tv_nsec))
+    }
+
+    func matches(_ url: URL) -> Bool { (try? Self.read(url)) == self }
+}
+
+struct DuplicateProof: Codable, Hashable, Sendable {
+    let digest: String
+    let peers: [URL]
+}
+
+/// Independent of the UI: every execution path must validate the same reviewed item.
+enum FileActionValidator {
+    static func identityReason(_ item: CleanItem) -> String? {
+        guard let snapshot = item.snapshot, !snapshot.isSymbolicLink else {
+            return "مش قادر أتحقق من هوية العنصر. افحصه تاني."
+        }
+        return snapshot.matches(item.url) ? nil : "العنصر اتغير أو اختفى بعد الفحص. افحصه تاني."
+    }
+
+    static func reason(_ item: CleanItem, selection: [CleanItem]) -> String? {
+        if let reason = identityReason(item) { return reason }
+        guard let snapshot = item.snapshot else { return "تعذر التحقق من العنصر." }
+        for child in selection where child.duplicateProof != nil && child.url != item.url && covers(item.url, child.url) && !covers(child.url, item.url) {
+            if let reason = Self.reason(child, selection: selection) { return reason }
+        }
+        guard let proof = item.duplicateProof else { return nil }
+        guard snapshot.isRegularFile else { return "النسخة المكررة مبقتش ملف عادي." }
+        let survivors = proof.peers.filter { peer in
+            !selection.contains { covers($0.url, peer) }
+        }
+        guard !survivors.isEmpty else { return "لازم تسيب نسخة واحدة على الأقل خارج العناصر المختارة." }
+        guard DuplicateFinder.hash(item.url, limit: nil) == proof.digest, snapshot.matches(item.url) else {
+            return "محتوى النسخة اتغير بعد المقارنة. افحص المكررات تاني."
+        }
+        // A scan-time keeper may have disappeared or changed; verify content again now.
+        guard survivors.contains(where: { peer in
+            guard let before = try? FileSnapshot.read(peer), before.isRegularFile,
+                  DuplicateFinder.hash(peer, limit: nil) == proof.digest else { return false }
+            return before.matches(peer)
+        }) else { return "مفيش نسخة باقية سليمة قدرنا نتحقق منها. النقل اتوقف لحماية الملف." }
+        return nil
+    }
+
+    static func covers(_ ancestor: URL, _ child: URL) -> Bool {
+        let a = ancestor.standardizedFileURL.resolvingSymlinksInPath().path
+        let b = child.standardizedFileURL.resolvingSymlinksInPath().path
+        return a == b || b.hasPrefix(a == "/" ? "/" : a + "/")
+    }
+
+    /// Preserve a parent selection, but do not execute its children a second time.
+    static func normalized(_ items: [CleanItem]) -> [CleanItem] {
+        var result: [CleanItem] = []
+        for item in items.sorted(by: { $0.url.path.count < $1.url.path.count }) {
+            guard !result.contains(where: { covers($0.url, item.url) }) else { continue }
+            result.append(item)
+        }
+        return result
+    }
+}

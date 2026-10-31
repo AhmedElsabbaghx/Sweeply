@@ -1,0 +1,670 @@
+import Foundation
+
+final class SafetyChecks {
+    private var root: URL!
+
+    func setUpWithError() throws {
+        root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".test-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    func tearDownWithError() throws {
+        try FileManager.default.removeItem(at: root)
+    }
+
+    func testExclusionsRespectBoundariesAliasesAndAncestorActions() throws {
+        let directory = root.appendingPathComponent("excluded")
+        let adjacent = root.appendingPathComponent("excluded-neighbor")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let alias = root.appendingPathComponent("alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: directory)
+        let policy = ExclusionPolicy(urls: [directory])
+        expectEqual(policy.excludes(directory.appendingPathComponent("child")), true)
+        expectEqual(policy.excludes(alias.appendingPathComponent("child")), true)
+        expectEqual(policy.excludes(adjacent), false)
+        expectEqual(policy.blocksAction(root), true)
+        expectEqual(policy.excludes(root), false)
+        expectEqual(policy.blocksAction(adjacent), false)
+        expectEqual(ExclusionPolicy(urls: [URL(fileURLWithPath: "/")]).excludes(root), true)
+    }
+
+    func testTraversalPrunesExcludedSubtreesAndExplicitRoots() throws {
+        let keep = root.appendingPathComponent("keep")
+        let excluded = root.appendingPathComponent("excluded")
+        for dir in [keep, excluded] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        try Data(repeating: 17, count: 128_000).write(to: keep.appendingPathComponent("a.bin"))
+        try Data(repeating: 17, count: 128_000).write(to: excluded.appendingPathComponent("b.bin"))
+        let policy = ExclusionPolicy(urls: [excluded])
+        let context = ScanContext(exclusions: policy)
+        let items = LargeOldScanner.scan(roots: [root, excluded], minBytes: 1, olderThanDays: nil, context: context)
+        expectEqual(items.count, 1)
+        expectEqual(items.first?.url.lastPathComponent, "a.bin")
+        let groups = DuplicateFinder.scan(roots: [root, excluded], minBytes: 1, context: ScanContext(exclusions: policy))
+        expectEqual(groups.count, 0)
+        expectEqual(FS.children(root, context: ScanContext(exclusions: policy)).contains(excluded), false)
+        expectEqual(FS.size(of: root, context: ScanContext(exclusions: policy)), FS.size(of: keep))
+        expectEqual(context.snapshot.issueCount, 0)
+    }
+
+    func testLaunchDiscoveryReportsMalformedPlistsAndHonorsExclusions() throws {
+        let valid = root.appendingPathComponent("valid.plist")
+        let broken = root.appendingPathComponent("broken.plist")
+        let data = try PropertyListSerialization.data(fromPropertyList: ["Label": "fixture.agent", "Program": "/fixture"], format: .xml, options: 0)
+        try data.write(to: valid)
+        try Data("invalid".utf8).write(to: broken)
+        let context = ScanContext()
+        let items = LoginItemsService.list(context: context, roots: [(root, .user)])
+        expectEqual(items.count, 1)
+        expectEqual(items.first?.label, "fixture.agent")
+        expectEqual(context.snapshot.issueCount, 1)
+        let excluded = ScanContext(exclusions: .init(urls: [valid, broken]))
+        expectEqual(LoginItemsService.list(context: excluded, roots: [(root, .user)]).count, 0)
+        expectEqual(excluded.snapshot.issueCount, 0)
+        let cancelled = ScanContext(); cancelled.cancel()
+        expectEqual(LoginItemsService.list(context: cancelled, roots: [(root, .user)]).count, 0)
+        expectNil(TrashService.trashSize(context: cancelled))
+    }
+
+    func testSpaceScanCancellationAndPermissionReports() throws {
+        let stopped = ScanContext(); stopped.cancel()
+        expectEqual(SpaceScanner.scan(root, context: stopped).count, 0)
+        expectEqual(AppUninstaller.listApps(context: stopped).count, 0)
+        let fixture = root.appendingPathComponent("denied")
+        try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: fixture.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.path) }
+        let context = ScanContext()
+        _ = SpaceScanner.scan(fixture, context: context)
+        expectEqual(context.snapshot.issues.contains { $0.kind == .permission }, true)
+    }
+
+    func testPerformanceEvidenceRejectsIncompleteStaleAndReversedComparisons() {
+        let now = Date()
+        func report(_ cpu: Double?, _ date: Date, duration: Double = 12) -> PerformanceReport {
+            .init(capturedAt: date, samples: (0..<7).map { index in
+                .init(uptime: Double(index) * duration / 6, cpu: index == 0 ? nil : cpu,
+                      compressedBytes: nil, swapBytes: nil, thermal: nil)
+            })
+        }
+        let before = report(0.9, now.addingTimeInterval(-30))
+        let after = report(0.3, now)
+        let measured = DiagnosisEngine.plan(goal: .slowdown, evidence: .init(diskTotal: 100, diskFree: 50,
+            cleanupState: .notScanned, cleanupBytes: 0, scannedAt: nil, performance: after), now: now)
+        expectEqual(measured.facts.contains { $0.contains("متوسط معالج 30") }, true)
+        let stale = DiagnosisEngine.plan(goal: .slowdown, evidence: .init(diskTotal: 100, diskFree: 50,
+            cleanupState: .notScanned, cleanupBytes: 0, scannedAt: nil, performance: after), now: now.addingTimeInterval(301))
+        expectEqual(stale.facts.contains { $0.contains("متوسط معالج") }, false)
+        expectEqual(before.isSufficient, true)
+        expectEqual(report(nil, now).isSufficient, false)
+        expectEqual(report(0.9, now, duration: 2).isSufficient, false)
+        expectEqual(report(0.9, now, duration: 600).isSufficient, false)
+        expectEqual(report(.nan, now).averageCPU, nil)
+        expectEqual(report(1.1, now).averageCPU, nil)
+        expectEqual(before.summary.contains("مرتفع"), true)
+        expectEqual(PerformanceReport.comparison(before: before, after: after, now: now).contains("الحمل أقل"), true)
+        expectEqual(PerformanceReport.comparison(before: after, after: before, now: now).contains("محتاجة"), true)
+        expectEqual(PerformanceReport.comparison(before: before, after: after, now: now.addingTimeInterval(301)).contains("محتاجة"), true)
+        expectEqual(PerformanceReport.comparison(before: report(0.9, now.addingTimeInterval(-1801)), after: after, now: now).contains("محتاجة"), true)
+        expectEqual(after.isFresh(at: now.addingTimeInterval(-1)), false)
+    }
+
+    func testLivePerformanceSamplerStartsWithoutInventingCPU() {
+        var sampler = PerformanceSampler()
+        let first = sampler.sample()
+        expectNil(first.cpu)
+        expectEqual(first.uptime > 0, true)
+        if let swap = first.swapBytes { expectEqual(swap >= 0, true) }
+        if let compressed = first.compressedBytes { expectEqual(compressed >= 0, true) }
+        if let thermal = first.thermal { expectEqual((0...3).contains(thermal), true) }
+    }
+
+    func testAppleBundlesProtectedInHomeAndInsideBundle() throws {
+        let bundle = root.appendingPathComponent("Apple.app")
+        try FileManager.default.createDirectory(at: bundle.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.apple.fixture"], format: .xml, options: 0)
+        try plist.write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+        expectEqual(SafetyGuard.reason(bundle), "تطبيق نظام من Apple")
+        expectEqual(SafetyGuard.reason(bundle.appendingPathComponent("Contents/Info.plist")), "تطبيق نظام من Apple")
+    }
+
+    func testAppleDataOnlyAllowsSpecificCacheAndMailDescendants() {
+        let home = FS.home
+        func reason(_ path: String) -> String? { SafetyGuard.reason(home.appendingPathComponent(path)) }
+        expectNil(reason("Library/Containers/com.apple.fixture/Data/Library/Caches/a"))
+        expectNil(reason("Library/Containers/com.apple.mail/Data/Library/Mail Downloads/a"))
+        expectNotNil(reason("Library/Containers/com.apple.fixture/Documents/Caches/a"))
+        expectNotNil(reason("Library/Application Support/com.apple.fixture/Caches/a"))
+        expectNotNil(reason("Library/Containers/com.apple.fixture/Data/Library/Caches"))
+        expectNotNil(reason("Library/Containers/com.apple.fixture/Data/Library/Mail Downloads/a"))
+        expectNotNil(reason("Library/Keychains/login.keychain-db"))
+        expectNotNil(reason("Library/Application Support/Sweeply/History/fixture.json"))
+    }
+
+    func testEssentialDevelopmentAndBackupRootsProtected() {
+        for path in ["Library/Developer/Xcode/DerivedData", "Library/Developer/Xcode/Archives",
+                     "Library/Developer/CoreSimulator/Caches", "Library/Application Support/MobileSync/Backup"] {
+            expectNotNil(SafetyGuard.reason(FS.home.appendingPathComponent(path)), path)
+            expectNil(SafetyGuard.reason(FS.home.appendingPathComponent(path + "/fixture")), path)
+        }
+    }
+
+    func testSystemAndHomePrefixBoundaries() {
+        expectNotNil(SafetyGuard.reason(URL(fileURLWithPath: "/System/Library")))
+        expectNotNil(SafetyGuard.reason(FS.home))
+        expectNotNil(SafetyGuard.reason(URL(fileURLWithPath: FS.home.path + "-other/file")))
+        expectNil(SafetyGuard.reason(FS.home.appendingPathComponent("Downloads/fixture.dmg")))
+    }
+
+    func testRunningApplicationAndAncestorProtected() {
+        let app = FS.home.appendingPathComponent("Applications/Fixture.app")
+        expectNotNil(SafetyGuard.runningApplicationReason(app, runningBundles: [app]))
+        expectNotNil(SafetyGuard.runningApplicationReason(app.appendingPathComponent("Contents/Info.plist"), runningBundles: [app]))
+        expectNotNil(SafetyGuard.runningApplicationReason(app.deletingLastPathComponent(), runningBundles: [app]))
+        expectNil(SafetyGuard.runningApplicationReason(FS.home.appendingPathComponent("Applications/Fixture.app.backup"), runningBundles: [app]))
+    }
+
+    func testHashReadErrorNeverProducesPartialDigest() {
+        var calls = 0
+        expectThrows(try DuplicateFinder.digest(limit: nil) { _ in
+            calls += 1
+            if calls == 1 { return Data("partial".utf8) }
+            throw CocoaError(.fileReadUnknown)
+        })
+    }
+
+    func testHashAndLimit() throws {
+        let file = root.appendingPathComponent("a")
+        try Data("abc".utf8).write(to: file)
+        expectEqual(DuplicateFinder.hash(file, limit: nil), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        expectEqual(DuplicateFinder.hash(file, limit: 2), "fb8e20fc2e4c3f248c60c39bd652f3c1347298bb977b8b4d5903b85055620603")
+        expectNil(DuplicateFinder.hash(root.appendingPathComponent("missing"), limit: nil))
+    }
+
+    func testDuplicateRootsAndSymlinksDoNotCreateExtraCopies() throws {
+        let child = root.appendingPathComponent("child")
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+        let data = Data(repeating: 42, count: 120_000)
+        try data.write(to: root.appendingPathComponent("original"))
+        try data.write(to: child.appendingPathComponent("copy"))
+        try Data(repeating: 43, count: 120_000).write(to: root.appendingPathComponent("different"))
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("alias"), withDestinationURL: child.appendingPathComponent("copy"))
+        let groups = DuplicateFinder.scan(roots: [root, child])
+        expectEqual(groups.count, 1)
+        expectEqual(groups.first?.items.count, 2)
+        expectEqual(groups.first?.items.filter(\.recommended).count, 1)
+    }
+    func testMissingAndEmptyDirectoriesHaveDifferentReports() throws {
+        let empty = ScanContext()
+        expectEqual(FS.children(root, context: empty).count, 0)
+        expectEqual(ScanReport(value: [], context: empty).outcome, .completed)
+        let missing = ScanContext()
+        _ = FS.children(root.appendingPathComponent("missing"), context: missing)
+        expectEqual(missing.snapshot.issues.first?.kind, .missing)
+        expectEqual(ScanReport(value: [], context: missing).outcome, .partial)
+        let optional = ScanContext()
+        _ = FS.children(root.appendingPathComponent("optional"), context: optional, optional: true)
+        expectEqual(optional.snapshot.issueCount, 0)
+    }
+
+    func testPermissionDeniedIsNotAnEmptySuccess() throws {
+        let denied = root.appendingPathComponent("denied")
+        try FileManager.default.createDirectory(at: denied, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: denied.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: denied.path) }
+        let context = ScanContext()
+        _ = FS.children(denied, context: context, optional: true)
+        expectEqual(context.snapshot.issues.first?.kind, .permission)
+        expectEqual(ScanReport(value: [], context: context).outcome, .partial)
+    }
+
+    func testInstallerFilesAreNeverRecommended() throws {
+        let downloads = root.appendingPathComponent("Downloads")
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        let installer = downloads.appendingPathComponent("Just-downloaded.dmg")
+        try Data(repeating: 42, count: 8192).write(to: installer)
+        let context = ScanContext()
+        let items = JunkScanner.scan(home: root, context: context).flatMap(\.items)
+        expectEqual(items.count, 1)
+        expectEqual(items.first?.url, installer)
+        expectEqual(items.first?.recommended, false)
+        expectEqual(context.snapshot.issueCount, 0)
+    }
+
+    func testCancellationStopsHashReads() {
+        let context = ScanContext()
+        var reads = 0
+        expectThrows(try DuplicateFinder.digest(limit: nil, context: context) { _ in
+            reads += 1
+            context.cancel()
+            return Data("first".utf8)
+        })
+        expectEqual(reads, 1)
+        expectEqual(ScanReport(value: [], context: context).outcome, .cancelled)
+    }
+
+    func testCancelledTraversalDoesNoWorkAndSymlinksAreNotFollowed() throws {
+        let directory = root.appendingPathComponent("data")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(repeating: 42, count: 8192).write(to: directory.appendingPathComponent("file"))
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: directory)
+        expectEqual(FS.size(of: link), 0)
+        let context = ScanContext(); context.cancel()
+        expectEqual(FS.size(of: directory, context: context), 0)
+        expectEqual(LargeOldScanner.scan(roots: [root], minBytes: 1, olderThanDays: nil, context: context).count, 0)
+        expectEqual(context.snapshot.inspected, 0)
+    }
+
+    func testLargeScanDeduplicatesOverlapAndHonorsExplicitHiddenRoot() throws {
+        let child = root.appendingPathComponent("child")
+        let hidden = root.appendingPathComponent(".explicit")
+        for directory in [child, hidden] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data(repeating: 42, count: 8192).write(to: directory.appendingPathComponent("file"))
+        }
+        let items = LargeOldScanner.scan(roots: [root, child, hidden], minBytes: 1, olderThanDays: nil)
+        expectEqual(items.count, 2)
+        expectEqual(Set(items.map(\.url)).count, 2)
+    }
+
+    func testIssueSamplesAreBoundedAndErrorsAreDeduplicated() {
+        let context = ScanContext()
+        for i in 0..<150 {
+            let url = root.appendingPathComponent(String(i))
+            context.record(url, error: CocoaError(.fileReadNoPermission))
+            context.record(url, error: CocoaError(.fileReadNoPermission))
+        }
+        expectEqual(context.snapshot.issueCount, 150)
+        expectEqual(context.snapshot.issues.count, 100)
+    }
+
+    private func fixtureFile(_ name: String, content: String = "same content") throws -> URL {
+        let url = root.appendingPathComponent(name)
+        try FS.fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(content.utf8).write(to: url)
+        return url
+    }
+
+    func testReplacedFileIsRejectedEvenAtSamePath() throws {
+        let url = try fixtureFile("file")
+        let item = CleanItem(url: url, size: 12)
+        expectNil(FileActionValidator.reason(item, selection: [item]))
+        try Data("replacement".utf8).write(to: url, options: .atomic)
+        expectNotNil(FileActionValidator.reason(item, selection: [item]))
+    }
+
+    func testSymlinkReplacementIsRejected() throws {
+        let url = try fixtureFile("file")
+        let other = try fixtureFile("other")
+        let item = CleanItem(url: url, size: 12)
+        try FS.fm.removeItem(at: url)
+        try FS.fm.createSymbolicLink(at: url, withDestinationURL: other)
+        expectNotNil(FileActionValidator.reason(item, selection: [item]))
+    }
+
+    func testDuplicateSurvivorIsVerifiedAtExecution() throws {
+        let first = try fixtureFile("a")
+        let second = try fixtureFile("b")
+        let digest = DuplicateFinder.hash(first, limit: nil)!
+        let item = CleanItem(url: first, size: 12, duplicateProof: DuplicateProof(digest: digest, peers: [first, second]))
+        expectNil(FileActionValidator.reason(item, selection: [item]))
+        try Data("changed survivor".utf8).write(to: second)
+        expectNotNil(FileActionValidator.reason(item, selection: [item]))
+        try FS.fm.removeItem(at: second)
+        expectNotNil(FileActionValidator.reason(item, selection: [item]))
+    }
+
+    func testSelectingAllDuplicatesIsBlockedByExecutor() throws {
+        let first = try fixtureFile("a"), second = try fixtureFile("b")
+        let proof = DuplicateProof(digest: DuplicateFinder.hash(first, limit: nil)!, peers: [first, second])
+        let a = CleanItem(url: first, size: 12, duplicateProof: proof)
+        let b = CleanItem(url: second, size: 12, duplicateProof: proof)
+        expectNotNil(FileActionValidator.reason(a, selection: [a,b]))
+    }
+
+    func testHardLinksAreNotSoldAsSeparateCopies() throws {
+        let first = try fixtureFile("a")
+        try FS.fm.linkItem(at: first, to: root.appendingPathComponent("hard-link"))
+        expectEqual(DuplicateFinder.scan(roots: [root], minBytes: 1).count, 0)
+    }
+
+    func testOverlappingPlanDoesNotHideDuplicateConstraint() throws {
+        let first = try fixtureFile("parent/a"), second = try fixtureFile("parent/b")
+        let proof = DuplicateProof(digest: DuplicateFinder.hash(first, limit: nil)!, peers: [first, second])
+        let child = CleanItem(url: first, size: 12, duplicateProof: proof)
+        let parent = CleanItem(url: first.deletingLastPathComponent(), size: 24)
+        let adjacent = CleanItem(url: root.appendingPathComponent("parent-other"), size: 0)
+        expectEqual(FileActionValidator.normalized([child, parent, adjacent]).count, 2)
+        expectNotNil(FileActionValidator.reason(parent, selection: [parent, child]))
+    }
+
+    func testJournalPersistsAndRestoresWithoutOverwriting() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let directory = root.appendingPathComponent("journal")
+        let journal = OperationJournal(directory: directory)
+        let item = CleanItem(url: original, size: 12)
+        let id = try journal.plan(item, batchID: UUID())
+        expectEqual(try journal.listing().entries.first?.status, .planned)
+        let destination = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        _ = try fixtureFile("data/file.txt", content: "keep original replacement")
+        let reopened = OperationJournal(directory: directory)
+        let restored = try reopened.restore(id, trashRoot: trash)
+        expectEqual(restored.lastPathComponent, "file (restored 1).txt")
+        expectEqual(try String(contentsOf: original, encoding: .utf8), "keep original replacement")
+        expectEqual(try String(contentsOf: restored, encoding: .utf8), "same content")
+        expectEqual(try reopened.listing().entries.first?.status, .restored)
+    }
+
+    func testChangedTrashAndUnexpectedRootsCannotBeRestored() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let destination = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        expectThrows(try journal.restore(id, trashRoot: root.appendingPathComponent("other-trash")))
+        try Data("changed".utf8).write(to: destination)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+    }
+
+    func testCorruptedJournalIsReportedAndRetained() throws {
+        let directory = root.appendingPathComponent("journal")
+        try FS.fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        let corrupt = directory.appendingPathComponent(UUID().uuidString + ".json")
+        try Data("corrupted".utf8).write(to: corrupt)
+        let journal = OperationJournal(directory: directory)
+        expectEqual(try journal.listing().unreadableCount, 1)
+        expectEqual(try String(contentsOf: corrupt, encoding: .utf8), "corrupted")
+    }
+
+    func testJournalFailureBlocksMoveBeforeItStarts() throws {
+        let original = try fixtureFile("data/file")
+        let badDirectory = try fixtureFile("journal-is-file")
+        let journal = OperationJournal(directory: badDirectory)
+        var called = false
+        let result = TrashService.moveToTrash([CleanItem(url: original, size: 12)], journal: journal, move: { _ in
+            called = true; return nil
+        })
+        expectEqual(called, false)
+        expectEqual(result.trashed.count, 0)
+        expectEqual(result.failed.count, 1)
+        expectEqual(FS.fm.fileExists(atPath: original.path), true)
+    }
+
+    func testExecutorMovesParentOnlyOnceAndRecordsDestination() throws {
+        let child = try fixtureFile("data/file")
+        let parent = child.deletingLastPathComponent()
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        var moves = 0
+        let result = TrashService.moveToTrash([CleanItem(url: child, size: 12), CleanItem(url: parent, size: 12)], journal: journal, move: { url in
+            guard url.path.hasPrefix(self.root.path + "/") else { throw JournalError(text: "fixture boundary") }
+            moves += 1
+            let destination = trash.appendingPathComponent(url.lastPathComponent)
+            try FS.fm.moveItem(at: url, to: destination)
+            return destination
+        })
+        expectEqual(moves, 1)
+        expectEqual(result.trashed, [parent])
+        expectEqual(try journal.listing().entries.first?.canRestore, true)
+    }
+
+    func testChangedReviewedFileNeverReachesMover() throws {
+        let original = try fixtureFile("file")
+        let item = CleanItem(url: original, size: 12)
+        try Data("new content".utf8).write(to: original, options: .atomic)
+        var moved = false
+        let result = TrashService.moveToTrash([item], journal: OperationJournal(directory: root.appendingPathComponent("journal")), move: { _ in moved = true; return nil })
+        expectEqual(moved, false)
+        expectEqual(result.failed.count, 1)
+    }
+
+    func testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest() {
+        expectEqual(DiagnosisEngine.inferGoal("المساحة بتخلص"), .storage)
+        expectEqual(DiagnosisEngine.inferGoal("الماك بطيء"), .slowdown)
+        expectEqual(DiagnosisEngine.inferGoal("برامج بتفتح لوحدها"), .startup)
+        expectEqual(DiagnosisEngine.inferGoal("عايز اشيل تطبيق"), .applications)
+        expectEqual(DiagnosisEngine.inferGoal("عندي فيروس"), .unsupported)
+        let evidence = DiagnosticEvidence(diskTotal: 1000, diskFree: 500, cleanupState: .notScanned, cleanupBytes: 0, scannedAt: nil)
+        let slow = DiagnosisEngine.plan(goal: .slowdown, evidence: evidence)
+        expectEqual(slow.steps.first?.action, .monitor)
+        expectEqual(slow.steps.contains { $0.action == .cleanup }, false)
+        let unknown = DiagnosisEngine.plan(goal: .unsupported, evidence: evidence)
+        expectEqual(unknown.steps.contains { $0.action == .cleanup }, false)
+        expectEqual(unknown.limitations.isEmpty, false)
+    }
+
+    func testDiagnosisDoesNotTrustPartialOrStaleMeasurements() {
+        let now = Date()
+        let partial = DiagnosisEngine.plan(goal: .storage, evidence: .init(diskTotal: 0, diskFree: 0, cleanupState: .partial, cleanupBytes: 999, scannedAt: now))
+        expectEqual(partial.facts.count, 0)
+        expectEqual(partial.limitations.count, 2)
+        let stale = DiagnosisEngine.plan(goal: .general, evidence: .init(diskTotal: 1000, diskFree: 500, cleanupState: .completed, cleanupBytes: 999, scannedAt: now.addingTimeInterval(-3600)), now: now)
+        expectEqual(stale.facts.count, 1)
+        expectEqual(stale.limitations.count, 1)
+    }
+
+    func testRealTrashRoundTripForOwnedFixtureOnly() throws {
+        let original = try fixtureFile("owned-trash-roundtrip-" + root.lastPathComponent + ".txt")
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let result = TrashService.moveToTrash([CleanItem(url: original, size: 12)], journal: journal)
+        let entries = try journal.listing().entries
+        // Never enumerate or delete arbitrary Trash contents, including if this check fails.
+        defer {
+            if !FS.fm.fileExists(atPath: original.path), let destination = entries.first?.trashURL {
+                try? FS.fm.moveItem(at: destination, to: original)
+            }
+        }
+        guard result.trashed == [original], let entry = entries.first, entry.canRestore else {
+            throw JournalError(text: "Real Trash round trip unavailable: " + result.failed.map(\.reason).joined(separator: "; "))
+        }
+        let restored = try journal.restore(entry.id)
+        expectEqual(restored, original)
+        expectEqual(try String(contentsOf: restored, encoding: .utf8), "same content")
+        expectEqual(try journal.listing().entries.first?.status, .restored)
+    }
+
+}
+
+var failures = 0
+func expectNil<T>(_ value: T?, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    if value != nil { failures += 1; print("FAIL \(file):\(line) expected nil \(message)") }
+}
+func expectNotNil<T>(_ value: T?, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    if value == nil { failures += 1; print("FAIL \(file):\(line) expected non-nil \(message)") }
+}
+func expectEqual<T: Equatable>(_ value: T, _ expected: T, file: StaticString = #filePath, line: UInt = #line) {
+    if value != expected { failures += 1; print("FAIL \(file):\(line) expected \(expected), got \(value)") }
+}
+func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticString = #filePath, line: UInt = #line) {
+    do { _ = try expression(); failures += 1; print("FAIL \(file):\(line) expected read error") } catch { }
+}
+
+let checks = SafetyChecks()
+var cases: [(String, () throws -> Void)] = [
+    ("Apple app bundles and bundle contents", checks.testAppleBundlesProtectedInHomeAndInsideBundle),
+    ("Apple data allowlist", checks.testAppleDataOnlyAllowsSpecificCacheAndMailDescendants),
+    ("Development and backup roots", checks.testEssentialDevelopmentAndBackupRootsProtected),
+    ("Exclusion boundaries, aliases and ancestor protection", checks.testExclusionsRespectBoundariesAliasesAndAncestorActions),
+    ("Excluded subtree pruning across scanners", checks.testTraversalPrunesExcludedSubtreesAndExplicitRoots),
+    ("Launch discovery errors, exclusions and Trash early cancellation", checks.testLaunchDiscoveryReportsMalformedPlistsAndHonorsExclusions),
+    ("Space/app cancellation and space read errors", checks.testSpaceScanCancellationAndPermissionReports),
+    ("Performance comparison validity and freshness", checks.testPerformanceEvidenceRejectsIncompleteStaleAndReversedComparisons),
+    ("Live sampler availability and warm-up", checks.testLivePerformanceSamplerStartsWithoutInventingCPU),
+    ("System and home path boundaries", checks.testSystemAndHomePrefixBoundaries),
+    ("Running application protection", checks.testRunningApplicationAndAncestorProtected),
+    ("Hash read failures", checks.testHashReadErrorNeverProducesPartialDigest),
+    ("SHA-256 and partial digest", checks.testHashAndLimit),
+    ("Duplicate roots and symbolic links", checks.testDuplicateRootsAndSymlinksDoNotCreateExtraCopies),
+    ("Missing versus empty directories", checks.testMissingAndEmptyDirectoriesHaveDifferentReports),
+    ("Actual permission-denied directory", checks.testPermissionDeniedIsNotAnEmptySuccess),
+    ("Manual-only installer selection", checks.testInstallerFilesAreNeverRecommended),
+    ("Cancellation inside hash reads", checks.testCancellationStopsHashReads),
+    ("Cancelled traversal and root symlinks", checks.testCancelledTraversalDoesNoWorkAndSymlinksAreNotFollowed),
+    ("Overlapping and explicit hidden roots", checks.testLargeScanDeduplicatesOverlapAndHonorsExplicitHiddenRoot),
+    ("Bounded and deduplicated issue samples", checks.testIssueSamplesAreBoundedAndErrorsAreDeduplicated),
+    ("Replaced file identity rejection", checks.testReplacedFileIsRejectedEvenAtSamePath),
+    ("Symlink replacement rejection", checks.testSymlinkReplacementIsRejected),
+    ("Execution-time duplicate survivor content", checks.testDuplicateSurvivorIsVerifiedAtExecution),
+    ("All-duplicate selection blocked in executor", checks.testSelectingAllDuplicatesIsBlockedByExecutor),
+    ("Hard links are one file identity", checks.testHardLinksAreNotSoldAsSeparateCopies),
+    ("Parent selection preserves duplicate constraints", checks.testOverlappingPlanDoesNotHideDuplicateConstraint),
+    ("Persistent restore and conflict preservation", checks.testJournalPersistsAndRestoresWithoutOverwriting),
+    ("Changed Trash item and unexpected root rejection", checks.testChangedTrashAndUnexpectedRootsCannotBeRestored),
+    ("Corrupt history retained and reported", checks.testCorruptedJournalIsReportedAndRetained),
+    ("Journal failure blocks move", checks.testJournalFailureBlocksMoveBeforeItStarts),
+    ("One move per parent and recorded destination", checks.testExecutorMovesParentOnlyOnceAndRecordsDestination),
+    ("Stale file never reaches mover", checks.testChangedReviewedFileNeverReachesMover),
+    ("Goal routing and unsupported diagnostic requests", checks.testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest),
+    ("Partial and stale evidence limits", checks.testDiagnosisDoesNotTrustPartialOrStaleMeasurements),
+]
+if ProcessInfo.processInfo.environment["SWEEPLY_TEST_REAL_TRASH"] == "1" {
+    cases.append(("Real macOS Trash round trip (owned fixture only)", checks.testRealTrashRoundTripForOwnedFixtureOnly))
+}
+for (name, run) in cases {
+    let previous = failures
+    do {
+        try checks.setUpWithError()
+        defer { try? checks.tearDownWithError() }
+        try run()
+    } catch { failures += 1; print("FAIL \(name): \(error)") }
+    if failures == previous { print("PASS \(name)") }
+}
+
+final class InvocationCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.lock(); count += 1; lock.unlock() }
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
+}
+
+@MainActor
+func testCoordinator() async {
+    let counter = InvocationCounter()
+    let gate = DispatchSemaphore(value: 0)
+    let job = ScanCoordinator<Int>()
+    let first = Task { @MainActor in
+        await job.run { context in
+            counter.increment(); context.visit()
+            _ = gate.wait(timeout: .now() + 5)
+            return 42
+        }
+    }
+    while !job.isRunning { await Task.yield() }
+    var joined = false
+    let second = Task { @MainActor in
+        joined = true
+        return await job.run { _ in counter.increment(); return 99 }
+    }
+    while !joined { await Task.yield() }
+    gate.signal()
+    expectEqual(await first.value.value, 42)
+    expectEqual(await second.value.value, 42)
+    expectEqual(counter.value, 1)
+    expectEqual(job.isRunning, false)
+    expectEqual(job.report?.outcome, .completed)
+    print("PASS Shared concurrent callers use one worker")
+
+    let work = Task { @MainActor in
+        await job.run { context in
+            while !context.isCancelled {
+                context.visit()
+                Thread.sleep(forTimeInterval: 0.001)
+            }
+            return 7
+        }
+    }
+    while !job.isRunning { await Task.yield() }
+    job.cancel()
+    expectEqual(job.isCancelling, true)
+    let cancelled = await work.value
+    expectEqual(cancelled.outcome, .cancelled)
+    expectEqual(job.report?.outcome, .cancelled)
+    expectEqual(job.isRunning, false)
+    print("PASS Cancellation reaches the worker and is published")
+    let restarted = await job.run { _ in 8 }
+    expectEqual(restarted.value, 8)
+    expectEqual(restarted.outcome, .completed)
+    expectEqual(job.isCancelling, false)
+    print("PASS A cancelled job can restart cleanly")
+}
+@MainActor
+func testScanPersistence() async throws {
+    let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".cache-check-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let cache = ScanCache(directory: directory)
+    let empty = ExclusionPolicy(urls: [])
+    expectNil(try await cache.load([CleanGroup].self, key: .junk, configuration: "test", exclusions: empty))
+    let item = CleanItem(url: directory.appendingPathComponent("fixture"), size: 20, recommended: false,
+                         duplicateProof: .init(digest: "fixture-digest", peers: [directory.appendingPathComponent("peer")]))
+    let context = ScanContext(); context.visit()
+    context.record(directory, error: CocoaError(.fileReadNoPermission))
+    let report = ScanReport(value: [CleanGroup(title: "Fixture", subtitle: "Test", symbol: "folder", items: [item])], context: context)
+    try await cache.save(report, key: .junk, configuration: "test", exclusions: empty)
+    let restored = try await ScanCache(directory: directory).load([CleanGroup].self, key: .junk, configuration: "test", exclusions: empty)
+    expectEqual(restored?.value.first?.items.first?.id, item.id)
+    expectEqual(restored?.value.first?.items.first?.duplicateProof, item.duplicateProof)
+    expectEqual(restored?.outcome, .partial)
+    expectEqual(restored?.progress.issueCount, 1)
+    expectEqual(restored?.finishedAt, report.finishedAt)
+    expectNil(try await cache.load([CleanGroup].self, key: .junk, configuration: "different", exclusions: empty))
+    expectNil(try await cache.load([CleanGroup].self, key: .junk, configuration: "test", exclusions: ExclusionPolicy(urls: [directory])))
+    print("PASS Persistent scan round trip preserves identities, errors, dates and scope")
+    let cancelled = ScanContext(); cancelled.cancel()
+    try await cache.save(ScanReport(value: [CleanGroup](), context: cancelled), key: .junk, configuration: "test", exclusions: empty)
+    expectEqual(try await cache.load([CleanGroup].self, key: .junk, configuration: "test", exclusions: empty)?.value.count, 1)
+    print("PASS Cancelled scans never overwrite the last saved result")
+    let job = ScanCoordinator<[CleanGroup]>()
+    job.restore(report)
+    expectEqual(job.isRestored, true)
+    expectEqual(job.report?.outcome, .partial)
+    job.reset(); expectEqual(job.isRestored, false)
+    _ = await job.run { _ in [] }
+    expectEqual(job.isRestored, false)
+    print("PASS Restored coordinator state resets before a new live scan")
+    let url = directory.appendingPathComponent("junk.json")
+    try Data("broken-json".utf8).write(to: url)
+    do { _ = try await cache.load([CleanGroup].self, key: .junk, configuration: "test", exclusions: empty); failures += 1 }
+    catch { expectEqual(try Data(contentsOf: url), Data("broken-json".utf8)) }
+    print("PASS Corrupt cache is reported and retained")
+    try Data().write(to: directory.appendingPathComponent("not-a-directory"))
+    let blocked = ScanCache(directory: directory.appendingPathComponent("not-a-directory"))
+    do { try await blocked.save(report, key: .junk, configuration: "test", exclusions: empty); failures += 1 }
+    catch { /* reported; caller retains the live report */ }
+    print("PASS Cache write errors are surfaced")
+}
+try await testScanPersistence()
+@MainActor
+func testPerformanceCaptureCancellation() async {
+    let capture = PerformanceCapture()
+    capture.start()
+    capture.start() // A second caller joins, never starts overlapping work.
+    while capture.sampleCount == 0 { await Task.yield() }
+    expectEqual(capture.running, true)
+    capture.cancel()
+    expectEqual(capture.running, false)
+    expectEqual(capture.cancelled, true)
+    expectNil(capture.report)
+    capture.keepBaseline()
+    expectNil(capture.baseline)
+    capture.start()
+    while capture.sampleCount == 0 { await Task.yield() }
+    expectEqual(capture.cancelled, false)
+    expectEqual(capture.running, true)
+    capture.cancel()
+    try? await Task.sleep(for: .milliseconds(20))
+    expectNil(capture.report)
+    print("PASS Capture cancellation discards partial samples and permits restart")
+}
+await testPerformanceCaptureCancellation()
+await testCoordinator()
+print("\(cases.count + 9) checks, \(failures) failures")
+exit(failures == 0 ? 0 : 1)

@@ -1,0 +1,46 @@
+import Foundation
+
+/// A single file or folder that can be moved to the Trash.
+struct CleanItem: Identifiable, Hashable, Sendable, Codable {
+    var id = UUID()
+    let url: URL
+    let size: Int64
+    var modified: Date? = nil
+    var detail: String? = nil
+    /// Whether the item is pre-selected after a scan.
+    var recommended: Bool = true
+
+    let snapshot: FileSnapshot?
+    var duplicateProof: DuplicateProof?
+
+    init(url: URL, size: Int64, modified: Date? = nil, detail: String? = nil,
+         recommended: Bool = true, snapshot: FileSnapshot? = nil, duplicateProof: DuplicateProof? = nil) {
+        self.url = url
+        self.size = size
+        self.modified = modified
+        self.detail = detail
+        self.recommended = recommended
+        self.snapshot = snapshot ?? (try? FileSnapshot.read(url))
+        self.duplicateProof = duplicateProof
+    }
+
+    var name: String { url.lastPathComponent }
+}
+
+struct CleanGroup: Identifiable, Sendable, Codable {
+    var id = UUID()
+    let title: String
+    let subtitle: String
+    let symbol: String
+    var items: [CleanItem]
+
+    var total: Int64 { items.reduce(0) { $0 + $1.size } }
+}
+
+extension Int64 {
+    var bytes: String { ByteCountFormatter.string(fromByteCount: self, countStyle: .file) }
+}
+
+extension Array where Element == CleanItem {
+    var totalSize: Int64 { reduce(0) { $0 + $1.size } }
+}
