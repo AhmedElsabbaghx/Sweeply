@@ -522,8 +522,11 @@ enum BrowserCacheScanner {
                 case FTS_F:
                     let stat = entry.pointee.fts_statp.pointee
                     if stat.st_nlink > 1 {
-                        if links.count >= limits.trackedHardLinks { out.complete = false }
-                        else if !links.insert(UInt64(stat.st_ino)).inserted { continue }
+                        let inode = UInt64(stat.st_ino)
+                        if links.contains(inode) { continue }
+                        // Do not count an untracked identity as unique after the table fills.
+                        guard links.count < limits.trackedHardLinks else { out.complete = false; continue }
+                        links.insert(inode)
                     }
                     out.size &+= Int64(stat.st_blocks) &* 512
                 default:

@@ -25,3 +25,6 @@ zsh test-browser-startup.sh
 
 # Anchored browser metadata I/O, bounds, cancellation and replacement races.
 zsh test-browser-io.sh
+
+# Browser review presentation and selection rules.
+zsh test-browser-review-ui.sh

@@ -52,7 +52,7 @@ expect(BrowserRowPresentation(location: location(.refused(String(repeating: "س"
 // Unknown stays unknown.
 expect(BrowserRowPresentation(location: location(.unreadable, size: 0), browserRunning: false, lock: nil).sizeText == "الحجم مش معروف", "Unreadable size is unknown, not zero")
 expect(BrowserRowPresentation(location: location(.notMeasured, size: 0), browserRunning: false, lock: nil).sizeText == "الحجم مش معروف", "Unmeasured size is unknown, not zero")
-expect(BrowserRowPresentation(location: location(.partial, size: 4096), browserRunning: false, lock: nil).sizeText.hasPrefix("على الأقل"), "Partial size is a lower bound")
+expect(BrowserRowPresentation(location: location(.partial, size: 4096), browserRunning: false, lock: nil).sizeText.hasPrefix("المقاس"), "Partial size describes measured bytes without claiming a lower bound")
 expect(BrowserRowPresentation(location: location(.empty, size: 0), browserRunning: false, lock: nil).sizeText == "فاضي", "Only a measured empty folder says empty")
 for state in [BrowserCacheLocation.State.partial, .unreadable, .notMeasured] {
     expect(BrowserRowPresentation(location: location(state), browserRunning: false, lock: nil).lockReasons.joined().contains("مش معناه إنه نضيف"), "Unknown is not called clean: \(state.title)")
@@ -128,6 +128,11 @@ expect(!notOffered.canSelect && notOffered.statusTitle == "مش متاح", "Read
 
 let ids: Set<String> = [BrowserDetail.rowID(browser: chrome), BrowserDetail.rowID(profile: profile), ready.id]
 expect(ids.count == 3, "Row identities of browser, profile and location cannot collide")
+
+for state in [BrowserCacheLocation.State.partial, .changed, .unexpected, .notMeasured, .refused("blocked")] {
+    let text = BrowserRowPresentation(location: location(state, size: 8192), browserRunning: false, lock: nil).sizeText
+    expect(text.contains("المقاس") && !text.contains("على الأقل"), "Uncertain or historical bytes do not claim a mathematical lower bound: \(state.title)")
+}
 
 print("\(checks) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

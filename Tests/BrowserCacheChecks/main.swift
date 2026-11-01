@@ -520,6 +520,23 @@ for n in 0..<70 {
 let tooManyLinks = browser(run(tooManyLinksHome).report, "chrome")
 expect(tooManyLinks.status == .partial && tooManyLinks.notes.contains { $0.contains("خارج حد التحقق") }, "Truncating linked-name attribution is explicit rather than silently complete")
 
+// Integration: reaching a hard-link table cap must not recount known identities or guess unknown ones.
+let cappedLinkHome = chromeHome("capped-hardlinks")
+let cappedLinkCache = cappedLinkHome.appendingPathComponent("\(caches)/Google/Chrome/Default/Code Cache")
+let cappedLinkFile = cappedLinkCache.appendingPathComponent("js/a")
+let singleAllocated = FS.size(of: cappedLinkFile)
+try fm.linkItem(at: cappedLinkFile, to: cappedLinkCache.appendingPathComponent("js/b"))
+var oneTracked = BrowserCacheLimits(); oneTracked.trackedHardLinks = 1
+let exactlyTracked = location(run(cappedLinkHome, limits: oneTracked).report, "chrome", "Code Cache")!
+expect(exactlyTracked.state == .ready && exactlyTracked.size == singleAllocated, "A known hard link still deduplicates when the tracking table is exactly full")
+var noneTracked = BrowserCacheLimits(); noneTracked.trackedHardLinks = 0
+let untracked = location(run(cappedLinkHome, limits: noneTracked).report, "chrome", "Code Cache")!
+expect(untracked.state == .partial && untracked.item == nil && untracked.size == 0, "Untracked hard-link bytes are withheld instead of counted repeatedly")
+file("js/c", in: cappedLinkCache, bytes: 8192)
+try fm.linkItem(at: cappedLinkCache.appendingPathComponent("js/c"), to: cappedLinkCache.appendingPathComponent("js/d"))
+let mixedLinks = location(run(cappedLinkHome, limits: oneTracked).report, "chrome", "Code Cache")!
+expect(mixedLinks.state == .partial && mixedLinks.size == singleAllocated && mixedLinks.item == nil, "An unknown hard-link identity keeps partial size to the tracked unique bytes")
+
 print("\(checks) checks, \(failures) failures")
 try? fm.removeItem(at: base)
 exit(failures == 0 ? 0 : 1)

@@ -82,7 +82,7 @@ struct BrowserRowPresentation: Equatable, Sendable {
         case .ready: location.size.bytes
         case .empty: "فاضي"
         case .partial, .changed, .unexpected, .notMeasured, .refused:
-            location.size > 0 ? "على الأقل " + location.size.bytes : "الحجم مش معروف"
+            location.size > 0 ? "المقاس " + location.size.bytes : "الحجم مش معروف"
         case .unreadable, .excluded, .symbolicLink, .missing: "الحجم مش معروف"
         }
     }
