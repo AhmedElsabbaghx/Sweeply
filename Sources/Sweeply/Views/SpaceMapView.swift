@@ -256,7 +256,7 @@ struct SpaceMapView: View {
             Text(measuredTotal.bytes).font(.title3.bold()).monospacedDigit()
             Text(measuredTotal > 0
                  ? "\(entries.count + omitted.count) عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر، و Command مع السهم لفوق بيرجعك لفوق."
-                 : "\(entries.count + omitted.count) عنصر مباشر حجمهم المقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرضهم كلهم.")
+                 : "\(entries.count + omitted.count) عنصر مباشر حجمهم المقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرض العناصر المحتفظة بأسمائها.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

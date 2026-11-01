@@ -246,5 +246,15 @@ let excludeBudget = scan(individuallyExcluded, exclusions: excludedNames, limits
 expect(excludeBudget.0.workLimitReached && excludeBudget.1.outcome == .partial && excludeBudget.1.progress.inspected <= 6, "Excluded entries also consume the enumeration budget")
 expect(linksResult.0.previews[linked.path]?.contains { $0.name == "symlink" } != true, "Display previews omit physical-walk symlinks too")
 
+var noLinkTracking = SpaceLimits(); noLinkTracking.hardLinks = 0
+let limitedLinks = scan(links, limits: noLinkTracking)
+expect(limitedLinks.1.outcome == .partial && entry(limitedLinks.0, "linked")?.complete == false, "A hard-link tracking ceiling produces a partial lower bound")
+expect(entry(limitedLinks.0, "linked")?.size == 0 && limitedLinks.0.trashableIDs.isEmpty, "Untracked hard links are not double-counted or reviewable")
+let directLinks = folder("direct-links")
+file("one", in: directLinks)
+try fm.linkItem(at: directLinks.appendingPathComponent("one"), to: directLinks.appendingPathComponent("two"))
+let limitedDirectLinks = scan(directLinks, limits: noLinkTracking)
+expect(limitedDirectLinks.1.outcome == .partial && limitedDirectLinks.0.entries.allSatisfy { !$0.complete && $0.size == 0 }, "Direct hard-link limits also stay partial and preserve lower bounds")
+
 print("\(checks) checks, \(failures) failures")
 if failures > 0 { try? fm.removeItem(at: base); exit(1) }

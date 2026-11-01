@@ -146,7 +146,7 @@ struct SpaceLensView: View {
         guard let listing, reusedAge == nil else { return lines }
         if listing.omittedCount > 0 {
             let unknown = listing.omittedIncomplete > 0 ? "، ومنهم \(listing.omittedIncomplete) قياسهم جزئي" : ""
-            lines.append("بنعرض أكبر \(listing.entries.count) عنصر؛ \(listing.omittedCount) عنصر تاني محسوب في المجموع من غير أسماء\(unknown).")
+            lines.append("بنعرض \(listing.entries.count) عنصر بالأسماء؛ \(listing.omittedCount) عنصر تاني محسوب في المجموع من غير أسماء\(unknown).")
         }
         if listing.workLimitReached { lines.append("وصلنا لحد الفحص قبل قياس كل حاجة، فالأحجام أقل من الحقيقة.") }
         if listing.skippedVolumes > 0 { lines.append("اتخطينا \(listing.skippedVolumes) وحدة تخزين تانية، ومش محسوبة في الأحجام.") }

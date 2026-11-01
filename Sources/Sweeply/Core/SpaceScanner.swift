@@ -143,8 +143,9 @@ enum SpaceScanner {
                 default:
                     let url = URL(fileURLWithPath: path)
                     let identity = try? FileSnapshot.read(url)
-                    let size = shared.countedFileSize(info)
-                    let complete = identity.map { !$0.isSymbolicLink && $0.matches(url) } ?? false
+                    let measurement = shared.countedFileSize(info)
+                    let size = measurement.size
+                    let complete = measurement.complete && (identity.map { !$0.isSymbolicLink && $0.matches(url) } ?? false)
                     if !complete { context.record(url, error: CocoaError(.fileReadUnknown)) }
                     shared.finish(.init(url: url, isDirectory: false, size: size,
                         item: CleanItem(url: url, size: size, recommended: false, snapshot: identity, captureIdentity: false), complete: complete),
@@ -257,7 +258,13 @@ enum SpaceScanner {
                 if stats.st_nlink > 1 {
                     let identity = LinkIdentity(device: stats.st_dev, inode: stats.st_ino)
                     if links.contains(identity) { continue }
-                    if links.count < shared.limits.hardLinks { links.insert(identity) }
+                    guard links.count < shared.limits.hardLinks else {
+                        // Unknown identities are omitted, preserving a lower-bound partial measurement.
+                        if complete { context.record(url, error: CocoaError(.fileReadUnknown)) }
+                        complete = false; currentComplete = false
+                        continue
+                    }
+                    links.insert(identity)
                 }
                 let size = Int64(stats.st_blocks) &* 512
                 total &+= size
@@ -312,15 +319,16 @@ enum SpaceScanner {
 
         func noteSkippedVolume() { lock.lock(); skippedVolumes += 1; lock.unlock() }
 
-        func countedFileSize(_ info: stat) -> Int64 {
-            guard info.st_mode & S_IFMT == S_IFREG else { return 0 }
+        func countedFileSize(_ info: stat) -> (size: Int64, complete: Bool) {
+            guard info.st_mode & S_IFMT == S_IFREG else { return (0, true) }
             let size = Int64(info.st_blocks) &* 512
-            guard info.st_nlink > 1 else { return size }
+            guard info.st_nlink > 1 else { return (size, true) }
             lock.lock(); defer { lock.unlock() }
             let identity = LinkIdentity(device: info.st_dev, inode: info.st_ino)
-            if rootLinks.contains(identity) { return 0 }
-            if rootLinks.count < limits.hardLinks { rootLinks.insert(identity) }
-            return size
+            if rootLinks.contains(identity) { return (0, true) }
+            guard rootLinks.count < limits.hardLinks else { return (0, false) }
+            rootLinks.insert(identity)
+            return (size, true)
         }
 
         func finish(_ entry: SpaceEntry, previews: [SpacePreviewItem]?, context: ScanContext) {
