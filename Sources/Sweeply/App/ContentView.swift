@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable, Hashable {
-    case smart, advisor, history, monitor, junk, large, spaceLens, duplicates, trash, uninstaller, login
+    case smart, advisor, history, monitor, junk, browserCache, large, spaceLens, duplicates, trash, uninstaller, login
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .history: "سجل التنظيف"
         case .monitor: "مراقب النظام"
         case .junk: "ملفات النظام الزايدة"
+        case .browserCache: "كاش المتصفحات"
         case .large: "ملفات كبيرة وقديمة"
         case .spaceLens: "خريطة المساحة"
         case .duplicates: "ملفات مكررة"
@@ -27,6 +28,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .advisor: "نربط هدفك بالبيانات المتاحة وخطوات قابلة للمراجعة"
         case .history: "نتيجة كل عنصر والاسترجاع المتاح من السلة"
         case .monitor: "استهلاك المعالج والذاكرة والديسك لحظة بلحظة"
+        case .browserCache: "مسارات كاش معروفة لكل متصفح وملف شخصي، بمراجعتك اليدوية"
         case .junk: "كاش وسجلات وملفات مؤقتة ممكن تتشال بأمان"
         case .large: "الملفات اللي واخدة مساحة كبيرة أو مستخدمتهاش من زمان"
         case .spaceLens: "شوف إيه اللي واكل الديسك فولدر فولدر"
@@ -44,6 +46,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .history: "clock.arrow.circlepath"
         case .monitor: "gauge.with.dots.needle.67percent"
         case .junk: "wind"
+        case .browserCache: "globe"
         case .large: "externaldrive.fill"
         case .spaceLens: "chart.bar.doc.horizontal"
         case .duplicates: "square.on.square"
@@ -60,6 +63,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .history: Color(red: 0.27, green: 0.56, blue: 0.76)
         case .monitor: Color(red: 0.36, green: 0.42, blue: 0.95)
         case .junk: Color(red: 0.12, green: 0.66, blue: 0.82)
+        case .browserCache: Color(red: 0.25, green: 0.60, blue: 0.90)
         case .large: Color(red: 0.95, green: 0.55, blue: 0.20)
         case .spaceLens: Color(red: 0.13, green: 0.55, blue: 0.78)
         case .duplicates: Color(red: 0.62, green: 0.40, blue: 0.92)
@@ -77,7 +81,7 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $model.pane) {
                 Section("نظرة عامة") { row(.smart); row(.advisor); row(.monitor); row(.history) }
-                Section("تنظيف") { row(.junk); row(.large); row(.spaceLens); row(.duplicates); row(.trash) }
+                Section("تنظيف") { row(.junk); row(.browserCache); row(.large); row(.spaceLens); row(.duplicates); row(.trash) }
                 Section("التطبيقات") { row(.uninstaller); row(.login) }
             }
             .safeAreaInset(edge: .top) { brand }
@@ -117,6 +121,7 @@ struct ContentView: View {
         case .history: CleanupHistoryView()
         case .monitor: MonitorView()
         case .junk: JunkView()
+        case .browserCache: BrowserCacheView()
         case .large: LargeFilesView()
         case .spaceLens: SpaceLensView()
         case .duplicates: DuplicatesView()

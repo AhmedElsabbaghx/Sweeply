@@ -16,3 +16,9 @@ zsh test-space-map.sh
 
 # Engine safety, bounded work and display-only cache regressions.
 zsh test-space-engine.sh
+
+# Performance capture windows, including cancel and restart.
+zsh test-performance-capture.sh
+
+# Browser cache discovery and startup items.
+zsh test-browser-startup.sh
