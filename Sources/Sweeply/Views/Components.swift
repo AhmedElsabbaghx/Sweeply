@@ -239,14 +239,15 @@ private struct GroupSection: View {
                     .toggleStyle(.checkbox).labelsHidden()
                 Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(group.title).font(.headline)
-                    Text(group.subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(group.title).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
+                    Text(group.subtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).help(group.subtitle)
                 }
                 Spacer()
                 let picked = group.items.filter { selected.contains($0.id) }.totalSize
-                Text("\(picked.bytes) من \(group.total.bytes)").monospacedDigit().foregroundStyle(.secondary)
+                Text("\(picked.bytes) من \(group.total.bytes)").font(.caption).monospacedDigit()
+                    .foregroundStyle(Theme.secondaryText).lineLimit(1).layoutPriority(1)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 8).padding(.horizontal, 12)
         }
     }
 }
