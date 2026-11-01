@@ -18,7 +18,8 @@ enum SpaceTreemap {
         var zeroSized: [Item] = []
     }
 
-    static func plan(_ items: [Item], maxTiles: Int = 48, minShare: Double = 0.004) -> Plan {
+    /// `omitted` is measured space from children the scanner only counted; it joins the group so the map keeps the same total.
+    static func plan(_ items: [Item], omitted: (count: Int, size: Int64) = (0, 0), maxTiles: Int = 48, minShare: Double = 0.004) -> Plan {
         var plan = Plan()
         let measured = items.filter { $0.size > 0 }.sorted { $0.size > $1.size }
         plan.zeroSized = items.filter { $0.size <= 0 }
@@ -33,12 +34,16 @@ enum SpaceTreemap {
             }
         }
         // One leftover needs no group: its name is more useful than "one smaller item".
-        if candidates.count == 1 {
+        if candidates.count == 1, omitted.count == 0 {
             plan.visible.append(candidates[0])
             plan.visible.sort { $0.size > $1.size }
         } else {
             plan.groupedCount = candidates.count
             plan.groupedSize = candidates.reduce(0) { $0 &+ $1.size }
+            if omitted.size > 0 {
+                plan.groupedCount += omitted.count
+                plan.groupedSize &+= omitted.size
+            }
         }
         return plan
     }
