@@ -72,6 +72,7 @@ struct ScanStatusView<Value>: View {
                                     .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                             }
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     if scan.progress.issueCount > scan.progress.issues.count {
                         Text("بنعرض أول \(scan.progress.issues.count) مشكلة من \(scan.progress.issueCount).")
