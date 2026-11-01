@@ -256,5 +256,15 @@ try fm.linkItem(at: directLinks.appendingPathComponent("one"), to: directLinks.a
 let limitedDirectLinks = scan(directLinks, limits: noLinkTracking)
 expect(limitedDirectLinks.1.outcome == .partial && limitedDirectLinks.0.entries.allSatisfy { !$0.complete && $0.size == 0 }, "Direct hard-link limits also stay partial and preserve lower bounds")
 
+let packageRoot = folder("package-preview")
+let packageParent = folder("outer", in: packageRoot)
+let package = folder("Nested.app/Contents", in: packageParent)
+file("data", in: package)
+let packageListing = scan(packageRoot).0
+var packageCache = SpaceResultCache(); packageCache.store(packageListing, policy: policy, now: start)
+expect(packageListing.previews[packageParent.path]?.first { $0.name == "Nested.app" }?.isDirectory == false, "Preview package classification is captured on the scanner worker")
+try fm.removeItem(at: packageParent.appendingPathComponent("Nested.app"))
+expect(packageCache.lookup(packageParent, policy: policy, now: start)?.entries.first?.isDirectory == false, "Reused package type does not depend on rereading a stale filesystem path")
+
 print("\(checks) checks, \(failures) failures")
 if failures > 0 { try? fm.removeItem(at: base); exit(1) }

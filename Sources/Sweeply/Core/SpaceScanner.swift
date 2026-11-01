@@ -240,6 +240,10 @@ enum SpaceScanner {
                     closeCurrent()
                     currentName = (entryPath as NSString).lastPathComponent
                     currentIsDirectory = info == FTS_D || info == FTS_DNR
+                    if currentIsDirectory, previews != nil {
+                        // Classify preview packages on the worker, never by rereading stale paths on the UI thread.
+                        currentIsDirectory = (try? URL(fileURLWithPath: entryPath).resourceValues(forKeys: [.isPackageKey]))?.isPackage != true
+                    }
                 }
             }
             switch info {
@@ -408,9 +412,7 @@ struct SpaceResultCache {
         touch(path)
         let entries: [SpaceEntry] = stored.items.map { item in
             let url = directory.appendingPathComponent(item.name)
-            var isDirectory = item.isDirectory
-            if isDirectory, (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true { isDirectory = false }
-            return SpaceEntry(url: url, isDirectory: isDirectory, size: item.size,
+            return SpaceEntry(url: url, isDirectory: item.isDirectory, size: item.size,
                               item: CleanItem(url: url, size: item.size, recommended: false, snapshot: nil, captureIdentity: false), complete: item.complete, isReused: true)
         }
         return Reused(entries: entries.sorted { ($0.size, $1.id) > ($1.size, $0.id) }, age: age)
