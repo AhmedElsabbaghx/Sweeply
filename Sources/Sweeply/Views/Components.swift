@@ -434,6 +434,9 @@ private struct GroupSection: View {
 // MARK: - Trash action bar (preview → confirm → move to Trash)
 
 struct TrashActionBar: View {
+    // Keep the caller's review lock on actions, not on the result alert. A rescan
+    // after a successful move may lock/empty the list while that alert is open.
+    @Environment(\.isEnabled) private var reviewEnabled
     let items: [CleanItem]
     /// Returns a message when the action must be blocked (e.g. all duplicates selected).
     var validate: (() -> String?)? = nil
@@ -500,6 +503,7 @@ struct TrashActionBar: View {
         } message: {
             Text(resultMessage)
         }
+        .environment(\.isEnabled, true)
     }
 
     private var summary: some View {
@@ -519,7 +523,7 @@ struct TrashActionBar: View {
                       systemImage: allPicked ? "checklist.unchecked" : "checklist.checked")
             }
             .keyboardShortcut(selectAllShortcut ? KeyboardShortcut("a") : nil)
-            .disabled(selectableCount == 0 || working)
+            .disabled(!reviewEnabled || selectableCount == 0 || working)
             .help(selectAllShortcut ? "اختار الكل (⌘A)" : "اختار الكل")
         }
     }
@@ -536,7 +540,7 @@ struct TrashActionBar: View {
             Label("راجع وانقل للسلة", systemImage: "trash")
         }
         .buttonStyle(BrandButtonStyle())
-        .disabled(items.isEmpty || working)
+        .disabled(!reviewEnabled || items.isEmpty || working)
     }
 
     private var resultMessage: String {
@@ -557,6 +561,10 @@ struct TrashActionBar: View {
     }
 
     private func runAsAdmin(_ pending: [CleanItem]) {
+        guard reviewEnabled, !working else {
+            blockMessage = "النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ."
+            return
+        }
         working = true
         Task { @MainActor in
             // Let the current alert close before macOS shows its password prompt.
@@ -569,7 +577,10 @@ struct TrashActionBar: View {
     }
 
     private func run() {
-        guard !working else { return }
+        guard reviewEnabled, !working else {
+            blockMessage = "النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ."
+            return
+        }
         if let message = validate?() { blockMessage = message; return }
         let snapshot = items
         let before: (@Sendable ([CleanItem]) -> Void)? = before
