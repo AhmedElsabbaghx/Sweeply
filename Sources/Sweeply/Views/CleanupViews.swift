@@ -206,14 +206,18 @@ struct JunkView: View {
                 EmptyStateView(symbol: "doc.text.magnifyingglass", title: "مفيش عناصر في النتيجة دي",
                                message: evidence == .partial ? "فيه أماكن مقدرناش نقراها. راجع تفاصيل الفحص؛ النتيجة مش إجمالي الجهاز." : "الفحص ملقاش عناصر تنظيف في الأماكن اللي اتقرت. ده مش تقييم شامل لحالة الجهاز.")
             } else {
-                GroupedChecklist(groups: model.junkGroups, selected: $model.junkSelected)
+                GroupedChecklist(groups: model.junkGroups, selected: $model.junkSelected,
+                                 selectionEnabled: evidence.hasCurrentResult)
             }
             Divider()
             TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
                            selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
-                .disabled(model.isScanningJunk || model.junkScan.isRestored || model.junkScan.scopeChanged)
+                .disabled(!evidence.hasCurrentResult)
         }
         .background(Theme.background)
+        .onChange(of: evidence.hasCurrentResult, initial: true) { _, canSelect in
+            if !canSelect { model.junkSelected = [] }
+        }
     }
 }
 

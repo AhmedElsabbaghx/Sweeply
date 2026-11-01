@@ -135,11 +135,15 @@ struct ItemRow: View {
     let item: CleanItem
     @Binding var isOn: Bool
     var showCheckbox = true
+    var selectionEnabled = true
     @State private var showDetails = false
 
     var body: some View {
         HStack(spacing: 10) {
-            if showCheckbox { Toggle("", isOn: $isOn).toggleStyle(.checkbox).labelsHidden() }
+            if showCheckbox {
+                Toggle("", isOn: $isOn).toggleStyle(.checkbox).labelsHidden()
+                    .disabled(!selectionEnabled)
+            }
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().frame(width: 24, height: 24)
             VStack(alignment: .leading, spacing: 2) {
@@ -202,11 +206,13 @@ struct GroupedChecklist: View {
     let groups: [CleanGroup]
     @Binding var selected: Set<UUID>
     var expandedByDefault = false
+    var selectionEnabled = true
 
     var body: some View {
         List {
             ForEach(groups) { group in
-                GroupSection(group: group, selected: $selected, expanded: expandedByDefault)
+                GroupSection(group: group, selected: $selected, expanded: expandedByDefault,
+                             selectionEnabled: selectionEnabled)
             }
         }
         .listStyle(.inset(alternatesRowBackgrounds: false))
@@ -217,11 +223,13 @@ private struct GroupSection: View {
     let group: CleanGroup
     @Binding var selected: Set<UUID>
     @State var expanded: Bool
+    let selectionEnabled: Bool
 
-    init(group: CleanGroup, selected: Binding<Set<UUID>>, expanded: Bool) {
+    init(group: CleanGroup, selected: Binding<Set<UUID>>, expanded: Bool, selectionEnabled: Bool) {
         self.group = group
         self._selected = selected
         self._expanded = State(initialValue: expanded)
+        self.selectionEnabled = selectionEnabled
     }
 
     var body: some View {
@@ -229,14 +237,21 @@ private struct GroupSection: View {
             ForEach(group.items) { item in
                 ItemRow(item: item, isOn: Binding(
                     get: { selected.contains(item.id) },
-                    set: { if $0 { selected.insert(item.id) } else { selected.remove(item.id) } }))
+                    set: {
+                        guard selectionEnabled else { return }
+                        if $0 { selected.insert(item.id) } else { selected.remove(item.id) }
+                    }), selectionEnabled: selectionEnabled)
             }
         } label: {
             HStack(spacing: 10) {
                 Toggle("", isOn: Binding(
                     get: { group.items.allSatisfy { selected.contains($0.id) } },
-                    set: { on in group.items.forEach { if on { selected.insert($0.id) } else { selected.remove($0.id) } } }))
+                    set: { on in
+                        guard selectionEnabled else { return }
+                        group.items.forEach { if on { selected.insert($0.id) } else { selected.remove($0.id) } }
+                    }))
                     .toggleStyle(.checkbox).labelsHidden()
+                    .disabled(!selectionEnabled)
                 Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(group.title).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
