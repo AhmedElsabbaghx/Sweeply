@@ -15,11 +15,16 @@ struct ApplicationInventory: Sendable {
         enum Kind: String, Sendable { case excluded, unreadable, invalidMetadata, unsupportedAlias, depthLimit, entryLimit, changed, cancelled }
         let url: URL
         let kind: Kind
+        var blocksOwnership = true
     }
     let apps: [InstalledApplication]
     let gapCount: Int
+    let blockingGapCount: Int
     let gaps: [Gap] // Bounded samples; count retains complete coverage information.
     var complete: Bool { gapCount == 0 }
+    /// Deep vendor folders can't be read fully on real Macs. Leftovers are never preselected and move to a restorable
+    /// Trash, so only gaps where an installed app could really sit stop them from being offered.
+    var ownershipKnown: Bool { blockingGapCount == 0 }
 
     var coverageSummary: String {
         let labels: [Gap.Kind: String] = [
@@ -27,18 +32,19 @@ struct ApplicationInventory: Sendable {
             .unsupportedAlias: "اختصار غير مدعوم", .depthLimit: "تجاوز عمق البحث", .entryLimit: "تجاوز حد العناصر",
             .changed: "مسار اتغير أثناء الفحص", .cancelled: "فحص ملغي"
         ]
-        return gaps.prefix(3).map { (labels[$0.kind] ?? "تغطية ناقصة") + ": " + $0.url.lastPathComponent }.joined(separator: "؛ ")
-            + (gapCount > 3 ? "؛ وأسباب أخرى" : "")
+        return gaps.filter(\.blocksOwnership).prefix(3).map { (labels[$0.kind] ?? "تغطية ناقصة") + ": " + $0.url.lastPathComponent }.joined(separator: "؛ ")
+            + (blockingGapCount > 3 ? "؛ وأسباب أخرى" : "")
     }
 
     static var defaultRoots: [URL] { [URL(fileURLWithPath: "/Applications"), FS.home.appendingPathComponent("Applications")] }
 
     /// Bounded metadata-only inventory, including Apple apps and canonical app-alias targets.
     /// Unknown owners always leave an explicit gap, independently of ScanContext's issue deduplication.
-    static func read(roots: [URL], context: ScanContext, maxDepth: Int = 6, maxEntries: Int = 20_000) -> Self {
+    static func read(roots: [URL], context: ScanContext, maxDepth: Int = 6, maxEntries: Int = 100_000) -> Self {
         var result: [String: InstalledApplication] = [:]
         var gaps: [Gap] = []
         var gapCount = 0
+        var blockingGapCount = 0
         var visited = 0
         var seenDirectories = Set<String>()
         var pending = roots.map { (url: $0.standardizedFileURL, depth: 0, optional: true) }
@@ -46,8 +52,32 @@ struct ApplicationInventory: Sendable {
         var entryLimitReached = false
         func gap(_ url: URL, _ kind: Gap.Kind, error: Error? = nil, issueURL: URL? = nil) {
             gapCount += 1
-            if gaps.count < 12 { gaps.append(.init(url: url, kind: kind)) }
-            context.record(issueURL ?? url, error: error ?? CocoaError(.fileReadUnknown))
+            let blocks = !isDeepVendorGap(url, kind)
+            if blocks { blockingGapCount += 1 }
+            let sample = Gap(url: url, kind: kind, blocksOwnership: blocks)
+            if gaps.count < 12 { gaps.append(sample) }
+            // Samples must still explain a block after many deep gaps.
+            else if blocks, let deep = gaps.firstIndex(where: { !$0.blocksOwnership }) { gaps[deep] = sample }
+            // Hitting the depth cap deep in a vendor folder isn't a read failure worth listing.
+            if blocks || kind != .depthLimit { context.record(issueURL ?? url, error: error ?? CocoaError(.fileReadUnknown)) }
+        }
+        func insideRoots(_ target: URL) -> Bool {
+            roots.contains { target.path.hasPrefix($0.resolvingSymlinksInPath().standardizedFileURL.path + "/") }
+        }
+        // Root/Vendor/Folder/item and below: apps installed there are helpers, never removal candidates.
+        func isDeepVendorGap(_ url: URL, _ kind: Gap.Kind) -> Bool {
+            guard [.unreadable, .invalidMetadata, .unsupportedAlias, .depthLimit].contains(kind) else { return false }
+            let parts = url.standardizedFileURL.pathComponents
+            return roots.contains { root in
+                let base = root.standardizedFileURL.pathComponents
+                return parts.count >= base.count + 3 && Array(parts.prefix(base.count)) == base
+            }
+        }
+        func claimName(_ url: URL, identity: FileSnapshot) {
+            let key = url.standardizedFileURL.path
+            guard result[key] == nil else { return }
+            result[key] = .init(url: url, name: url.deletingPathExtension().lastPathComponent, bundleID: "", version: "",
+                                snapshot: identity, infoSnapshot: identity, canRemove: false)
         }
         func inspect(_ url: URL, removable: Bool) {
             do {
@@ -57,14 +87,36 @@ struct ApplicationInventory: Sendable {
                 // A direct occurrence can upgrade metadata discovered earlier via an alias.
                 if result[key]?.canRemove != true { result[key] = app }
             } catch {
-                // Name the file that failed: wrapped iOS apps exist but have no Contents/Info.plist.
+                // These have no removable identity, but they still claim their data below.
+                if var app = wrappedMetadata(url) ?? identifierlessMetadata(url) {
+                    app.canRemove = false
+                    let key = app.url.standardizedFileURL.path
+                    if result[key] == nil { result[key] = app }
+                    return
+                }
+                // Name the file that failed: a damaged bundle exists even when Contents/Info.plist does not.
                 gap(url, .invalidMetadata, error: error, issueURL: url.appendingPathComponent("Contents/Info.plist"))
             }
         }
         func inspectAlias(_ url: URL, identity: FileSnapshot) {
             // Never traverse directory aliases. App aliases contribute ownership only.
             let target = url.resolvingSymlinksInPath().standardizedFileURL
-            guard url.pathExtension.lowercased() == "app" || target.pathExtension.lowercased() == "app" else { gap(url, .unsupportedAlias); return }
+            guard FileManager.default.fileExists(atPath: target.path) else {
+                // A broken link leaves no identity to read: its names stay claimed, and the app itself isn't here.
+                let raw = (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) ?? url.path
+                let destination = URL(fileURLWithPath: raw, relativeTo: url.deletingLastPathComponent()).standardizedFileURL
+                if url.pathExtension.lowercased() == "app" || destination.pathExtension.lowercased() == "app" {
+                    claimName(url, identity: identity)
+                    claimName(destination, identity: identity)
+                } else if !insideRoots(destination) { gap(url, .unsupportedAlias) }
+                return
+            }
+            guard url.pathExtension.lowercased() == "app" || target.pathExtension.lowercased() == "app" else {
+                // A link to a file cannot hide an app, and a folder inside the roots is walked anyway.
+                let targetSnapshot = try? FileSnapshot.read(target)
+                if targetSnapshot?.isRegularFile != true && !insideRoots(target) { gap(url, .unsupportedAlias) }
+                return
+            }
             guard !context.exclusions.excludes(target) else { gap(url, .excluded); return }
             guard identity.matches(url) else { gap(url, .changed); return }
             guard target.path != url.standardizedFileURL.path else { gap(url, .unsupportedAlias); return }
@@ -95,7 +147,7 @@ struct ApplicationInventory: Sendable {
                     do {
                         let child = try FileSnapshot.read(url)
                         if child.isSymbolicLink { inspectAlias(url, identity: child) }
-                        else if url.pathExtension.lowercased() == "app" { inspect(url, removable: depth <= 1) }
+                        else if url.pathExtension.lowercased() == "app", child.isDirectory { inspect(url, removable: depth <= 1) }
                         else if child.isDirectory { pending.append((url, depth + 1, false)) }
                     } catch { gap(url, .unreadable, error: error) }
                 }
@@ -113,7 +165,7 @@ struct ApplicationInventory: Sendable {
             walk(next.url, depth: next.depth, optional: next.optional)
         }
         if context.isCancelled { gap(roots.first ?? URL(fileURLWithPath: "/"), .cancelled) }
-        return .init(apps: result.values.sorted { $0.url.path < $1.url.path }, gapCount: gapCount, gaps: gaps)
+        return .init(apps: result.values.sorted { $0.url.path < $1.url.path }, gapCount: gapCount, blockingGapCount: blockingGapCount, gaps: gaps)
     }
 
     static func metadata(_ url: URL) throws -> InstalledApplication? {
@@ -132,6 +184,35 @@ struct ApplicationInventory: Sendable {
         }
         return .init(url: url, name: url.deletingPathExtension().lastPathComponent, bundleID: id,
                      version: dict["CFBundleShortVersionString"] as? String ?? "", snapshot: snapshot, infoSnapshot: infoSnapshot)
+    }
+
+    /// iOS apps on a Mac keep their identity in Wrapper/*.app/Info.plist behind a WrappedBundle link.
+    static func wrappedMetadata(_ url: URL) -> InstalledApplication? {
+        let wrapper = url.appendingPathComponent("Wrapper").standardizedFileURL.path + "/"
+        let bundle = url.appendingPathComponent("WrappedBundle").resolvingSymlinksInPath().standardizedFileURL
+        let infoURL = bundle.appendingPathComponent("Info.plist")
+        guard bundle.path.hasPrefix(wrapper), let snapshot = try? FileSnapshot.read(url),
+              let (dict, infoSnapshot) = regularPropertyList(infoURL),
+              let id = dict["CFBundleIdentifier"] as? String, validIdentifier(id) else { return nil }
+        return .init(url: url, name: url.deletingPathExtension().lastPathComponent, bundleID: id,
+                     version: dict["CFBundleShortVersionString"] as? String ?? "", snapshot: snapshot, infoSnapshot: infoSnapshot)
+    }
+
+    /// Script applets may declare no identifier. They can only claim data by name, which an empty ID leaves to match().
+    static func identifierlessMetadata(_ url: URL) -> InstalledApplication? {
+        let infoURL = url.appendingPathComponent("Contents/Info.plist")
+        guard let snapshot = try? FileSnapshot.read(url), !snapshot.isSymbolicLink,
+              let (dict, infoSnapshot) = regularPropertyList(infoURL), dict["CFBundleIdentifier"] == nil else { return nil }
+        return .init(url: url, name: url.deletingPathExtension().lastPathComponent, bundleID: "",
+                     version: dict["CFBundleShortVersionString"] as? String ?? "", snapshot: snapshot, infoSnapshot: infoSnapshot)
+    }
+
+    private static func regularPropertyList(_ url: URL) -> ([String: Any], FileSnapshot)? {
+        guard let snapshot = try? FileSnapshot.read(url), snapshot.isRegularFile, !snapshot.isSymbolicLink, snapshot.size <= 1_048_576,
+              let data = try? Data(contentsOf: url),
+              let dict = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any],
+              snapshot.matches(url) else { return nil }
+        return (dict, snapshot)
     }
 
     static func validIdentifier(_ value: String) -> Bool {
@@ -167,7 +248,7 @@ struct UninstallProof: Codable, Hashable, Sendable {
         }
         let context = ScanContext(exclusions: .current)
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
-        guard inventory.complete, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path && $0.bundleID == ownerBundleID }) else { return "مقدرناش نراجع كل التطبيقات في نطاق الملكية؛ النقل اتوقف لحماية البيانات. " + inventory.coverageSummary }
+        guard inventory.ownershipKnown, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path && $0.bundleID == ownerBundleID }) else { return "مقدرناش نراجع كل التطبيقات في نطاق الملكية؛ النقل اتوقف لحماية البيانات. " + inventory.coverageSummary }
         return AppUninstaller.conflict(owner: owner, filename: item.url.lastPathComponent, place: rule, inventory: inventory)
             ? "فيه تطبيق تاني ممكن يستخدم نفس البيانات؛ النقل اتوقف لحمايتها." : nil
     }

@@ -103,7 +103,7 @@ enum AppUninstaller {
             detail: "التطبيق نفسه — الحاويات المشتركة وخدمات بدء التشغيل مش ضمن الاقتراحات", snapshot: owner.snapshot,
             uninstallProof: proof("", .appBundle))]
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
-        guard inventory.complete, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == owner.url.standardizedFileURL.path && $0.bundleID == owner.bundleID }) else {
+        guard inventory.ownershipKnown, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == owner.url.standardizedFileURL.path && $0.bundleID == owner.bundleID }) else {
             items[0].detail = "التطبيق نفسه — حصر مالكي البيانات غير مكتمل، فالبواقي مش متاحة للإزالة في الفحص ده. " + inventory.coverageSummary
             return items
         }
@@ -121,7 +121,8 @@ enum AppUninstaller {
                 let size = FS.size(of: url, context: context)
                 guard !context.isCancelled, identity.matches(url) else { continue }
                 let evidence = kind == .displayName ? "تطابق اسم فقط — تأكد بنفسك من الملكية" : "تطابق معرّف التطبيق — راجع احتياجك للبيانات"
-                let partial = context.snapshot.issueCount > before ? " — الحجم جزئي" : ""
+                let partial = (context.snapshot.issueCount > before ? " — الحجم جزئي" : "")
+                    + (inventory.complete ? "" : " — فيه مجلدات عميقة لتطبيقات تانية ما اتقراتش، فتأكد قبل النقل")
                 items.append(CleanItem(url: url, size: size, modified: FS.modified(url),
                     detail: place.label + " — " + evidence + partial, recommended: false, snapshot: identity,
                     uninstallProof: proof(place.dir, kind)))

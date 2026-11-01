@@ -272,6 +272,101 @@ final class SafetyChecks {
         expectEqual(context.snapshot.issueCount, 1) // UI issues deduplicate; inventory safety must not.
     }
 
+    func testVendorLinksLeaveOwnershipComplete() throws {
+        let apps = root.appendingPathComponent("Apps"); let outside = root.appendingPathComponent("Outside")
+        let app = try application(apps)
+        let vendor = apps.appendingPathComponent("Vendor/bin")
+        try FileManager.default.createDirectory(at: vendor, withIntermediateDirectories: true)
+        try Data("tool".utf8).write(to: vendor.appendingPathComponent("tool"))
+        try FileManager.default.createSymbolicLink(at: vendor.appendingPathComponent("toolLink"), withDestinationURL: vendor.appendingPathComponent("tool"))
+        try FileManager.default.createSymbolicLink(at: apps.appendingPathComponent("Current"), withDestinationURL: vendor)
+        try FileManager.default.createSymbolicLink(at: vendor.appendingPathComponent("gone"), withDestinationURL: vendor.appendingPathComponent("missing"))
+        var inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, true)
+        // A link leaving the roots may still hide an owner, whether the folder is there or not.
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: vendor.appendingPathComponent("away"), withDestinationURL: outside)
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.gaps.map(\.kind), [.unsupportedAlias])
+        try FileManager.default.removeItem(at: outside)
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.gaps.map(\.kind), [.unsupportedAlias])
+        expectEqual(inventory.apps.map(\.url.lastPathComponent), [app.url.lastPathComponent])
+    }
+
+    func testWrappedAndIdentifierlessAppsClaimDataButCannotBeRemoved() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let bundle = apps.appendingPathComponent("Phone.app/Wrapper/Runner.app")
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.fixture.phone"], format: .xml, options: 0)
+            .write(to: bundle.appendingPathComponent("Info.plist"))
+        try FileManager.default.createSymbolicLink(atPath: apps.appendingPathComponent("Phone.app/WrappedBundle").path, withDestinationPath: "Wrapper/Runner.app")
+        let applet = apps.appendingPathComponent("Applet.app/Contents")
+        try FileManager.default.createDirectory(at: applet, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleName": "Applet"], format: .xml, options: 0)
+            .write(to: applet.appendingPathComponent("Info.plist"))
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, true)
+        expectEqual(inventory.apps.first { $0.name == "Phone" }?.bundleID, "com.fixture.phone")
+        expectEqual(inventory.apps.first { $0.name == "Phone" }?.canRemove, false)
+        expectEqual(inventory.apps.first { $0.name == "Applet" }?.canRemove, false)
+        expectEqual(AppUninstaller.listApps(roots: [apps]).map(\.bundleID), [app.bundleID])
+        // Their claims still stop another app's leftovers from being offered.
+        let shared = try leftover(library, "Application Support", "Applet")
+        let owned = try leftover(library, "Caches", app.bundleID)
+        let items = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url)
+        expectEqual(items.contains(owned), true)
+        expectEqual(items.contains(shared), false)
+    }
+
+    func testOnlyDeepVendorGapsLeaveLeftoversAvailable() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let owned = try leftover(library, "Caches", app.bundleID)
+        let damaged = apps.appendingPathComponent("Vendor/Plug-ins/Damaged.app")
+        try FileManager.default.createDirectory(at: damaged, withIntermediateDirectories: true)
+        var inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, false)
+        expectEqual(inventory.ownershipKnown, true)
+        let offered = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps])
+        expectEqual(offered.map(\.url).contains(owned), true)
+        expectEqual(offered.first { $0.url == owned }?.detail?.contains("عميقة"), true)
+        expectEqual(offered.first { $0.url == owned }?.recommended, false)
+        // One level up an app could be a real install, so nothing is offered and execution refuses too.
+        try FileManager.default.moveItem(at: damaged, to: apps.appendingPathComponent("Vendor/Damaged.app"))
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.ownershipKnown, false)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+        let proof = offered.first { $0.url == owned }
+        expectEqual(proof.flatMap { $0.uninstallProof?.refusal(for: $0) } != nil, true)
+        // A deep limit that stopped the walk early is not excused.
+        try FileManager.default.removeItem(at: apps.appendingPathComponent("Vendor/Damaged.app"))
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext(), maxEntries: 1)
+        expectEqual(inventory.ownershipKnown, false)
+    }
+
+    func testRegularFileNamedAppIsNotABundle() throws {
+        let apps = root.appendingPathComponent("Apps")
+        _ = try application(apps)
+        try FileManager.default.createDirectory(at: apps.appendingPathComponent("Vendor"), withIntermediateDirectories: true)
+        try Data("terminfo".utf8).write(to: apps.appendingPathComponent("Vendor/iTerm.app"))
+        expectEqual(ApplicationInventory.read(roots: [apps], context: ScanContext()).complete, true)
+    }
+
+    func testWrappedLinkLeavingItsBundleStaysAGap() throws {
+        let apps = root.appendingPathComponent("Apps"); let elsewhere = root.appendingPathComponent("Elsewhere.app")
+        _ = try application(apps)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.fixture.elsewhere"], format: .xml, options: 0)
+            .write(to: elsewhere.appendingPathComponent("Info.plist"))
+        let wrapped = apps.appendingPathComponent("Odd.app")
+        try FileManager.default.createDirectory(at: wrapped, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: wrapped.appendingPathComponent("WrappedBundle"), withDestinationURL: elsewhere)
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.gaps.map(\.kind), [.invalidMetadata])
+    }
+
     func testBundleWithoutInfoReportsTheMissingFile() throws {
         let apps = root.appendingPathComponent("Apps")
         let wrapped = apps.appendingPathComponent("Wrapped.app")
@@ -348,9 +443,10 @@ final class SafetyChecks {
         expectEqual(inventory.apps.count, 1)
         expectEqual(inventory.gaps.first?.kind, .excluded)
         try FileManager.default.removeItem(at: other.url)
+        // The broken link's app is gone, but its name stays claimed.
         inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
-        expectEqual(inventory.complete, false)
-        expectEqual(inventory.gapCount, 1)
+        expectEqual(inventory.gapCount, 0)
+        expectEqual(inventory.apps.first { $0.name == "Alias" }?.canRemove, false)
         let directoryAlias = apps.appendingPathComponent("OtherApps")
         try FileManager.default.createSymbolicLink(at: directoryAlias, withDestinationURL: external)
         inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
@@ -1188,6 +1284,11 @@ var cases: [(String, () throws -> Void)] = [
     ("Space/app cancellation and space read errors", checks.testSpaceScanCancellationAndPermissionReports),
     ("Uninstaller strict names and manual data selection", checks.testUninstallerUsesStrictPatternsAndManualDataSelection),
     ("Repeated ownership errors remain incomplete", checks.testOwnershipRepeatedErrorsStayIncomplete),
+    ("Vendor links leave ownership complete unless they leave the roots", checks.testVendorLinksLeaveOwnershipComplete),
+    ("Wrapped and identifierless apps claim data but cannot be removed", checks.testWrappedAndIdentifierlessAppsClaimDataButCannotBeRemoved),
+    ("Only deep vendor gaps leave leftovers available", checks.testOnlyDeepVendorGapsLeaveLeftoversAvailable),
+    ("A regular file named .app is not a bundle", checks.testRegularFileNamedAppIsNotABundle),
+    ("A wrapped link leaving its bundle stays a gap", checks.testWrappedLinkLeavingItsBundleStaysAGap),
     ("A bundle without Info names the missing file", checks.testBundleWithoutInfoReportsTheMissingFile),
     ("Deep grouped owners protect scan and execution", checks.testDeepGroupedOwnersBlockDataAndExecution),
     ("Application aliases are ownership only", checks.testApplicationAliasesAreOwnershipOnlyAndDeduplicated),
