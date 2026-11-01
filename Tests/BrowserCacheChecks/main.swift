@@ -451,6 +451,75 @@ expect(sharedAgent.items.first { $0.label == "fixture.normal" }?.disabledByLaunc
 let systemDaemon = LoginItemsService.inspect(roots: [(startup, .daemon)], runner: distinctDomains, actionReason: { _ in nil })
 expect(systemDaemon.items.first { $0.label == "fixture.normal" }?.disabledByLaunchd == false, "LaunchDaemons retain the system domain")
 
+// Browser metadata discovery is bounded before sorting or retaining profile/unknown arrays.
+let metadataHome = chromeHome("metadata-limit")
+for i in 0..<300 { file("\(support)/Google/Chrome/noise-\(i)", in: metadataHome, bytes: 1) }
+var metadataLimits = BrowserCacheLimits(); metadataLimits.discoveryEntries = 40
+let metadataResult = run(metadataHome, limits: metadataLimits)
+expect(metadataResult.report.workLimitReached && metadataResult.scan.progress.inspected <= 40, "Discovery budget limits actual metadata work across browsers")
+expect(browser(metadataResult.report, "chrome").status == .partial && metadataResult.report.items.isEmpty, "Exhausted discovery cannot look covered or offer unverified caches")
+let orderedHome = chromeHome("ordered", profile: "Zed")
+for name in ["Charlie", "Beta", "Alpha"] { file("\(support)/Google/Chrome/\(name)/Preferences", in: orderedHome, bytes: 1) }
+var orderedLimits = BrowserCacheLimits(); orderedLimits.profilesPerBrowser = 2
+let orderedReport = browser(run(orderedHome, limits: orderedLimits).report, "chrome")
+expect(orderedReport.profiles.map(\.folder) == ["Alpha", "Beta"] && orderedReport.status == .partial, "Streaming discovery retains lexical first profiles with explicit partial coverage")
+let unknownHome = folder("unknown-bounded", in: base)
+for i in 0..<30 { _ = folder("\(caches)/Google/Chrome/unknown-\(String(format: "%02d", i))", in: unknownHome) }
+var unknownLimits = BrowserCacheLimits(); unknownLimits.unknownFoldersListed = 3
+let unknownBounded = browser(run(unknownHome, limits: unknownLimits).report, "chrome")
+expect(unknownBounded.unknownFolders == ["unknown-00", "unknown-01", "unknown-02"] && unknownBounded.notes.contains { $0.contains("العدد الكلي") }, "Unknown folder output is bounded and admits omitted names")
+let indexLinkHome = chromeHome("index-link")
+let indexLinkRoot = indexLinkHome.appendingPathComponent("\(support)/Google/Chrome")
+let indexTarget = indexLinkHome.appendingPathComponent("names.json")
+try Data(#"{"profile":{"info_cache":{"Default":{"name":"Injected"}}}}"#.utf8).write(to: indexTarget)
+try fm.createSymbolicLink(at: indexLinkRoot.appendingPathComponent("Local State"), withDestinationURL: indexTarget)
+let indexLinked = browser(run(indexLinkHome).report, "chrome")
+expect(indexLinked.status == .partial && indexLinked.profiles.first?.displayName == "Default", "Linked Chromium index is refused with honest folder-name fallback")
+let excludedIndexHome = chromeHome("excluded-index")
+write(#"{"profile":{"info_cache":{"Default":{"name":"Private"}}}}"#, "\(support)/Google/Chrome/Local State", in: excludedIndexHome)
+let indexExcluded = browser(run(excludedIndexHome, exclusions: [excludedIndexHome.appendingPathComponent("\(support)/Google/Chrome/Local State")]).report, "chrome")
+expect(indexExcluded.profiles.first?.displayName == "Default" && indexExcluded.status == .partial, "An excluded index is not read for display names")
+let foxLimitsHome = folder("fox-limit", in: base)
+for name in ["first", "second"] {
+    file("\(support)/Firefox/Profiles/\(name)/places.sqlite", in: foxLimitsHome)
+    file("\(caches)/Firefox/Profiles/\(name)/cache2/entries/a", in: foxLimitsHome)
+}
+write("[Profile0]\nIsRelative=1\nPath=Profiles/first\n[Profile1]\nIsRelative=1\nPath=Profiles/second\n", "\(support)/Firefox/profiles.ini", in: foxLimitsHome)
+var oneFox = BrowserCacheLimits(); oneFox.profilesPerBrowser = 1
+let cappedFox = browser(run(foxLimitsHome, limits: oneFox).report, "firefox")
+expect(cappedFox.profiles.count == 1 && cappedFox.notes.contains { $0.contains("حد الملفات") }, "Firefox profile truncation is explicit instead of silently discarding sections")
+let nulFoxHome = folder("fox-nul", in: base)
+file("\(support)/Firefox/Profiles/first/places.sqlite", in: nulFoxHome)
+file("\(caches)/Firefox/Profiles/first/cache2/entries/a", in: nulFoxHome)
+write("[Profile0]\nIsRelative=1\nPath=Profiles/first\0ignored\n", "\(support)/Firefox/profiles.ini", in: nulFoxHome)
+expect(run(nulFoxHome).report.items.isEmpty, "NUL-bearing Firefox paths cannot be truncated by filesystem calls")
+let noisyFox = folder("fox-noise", in: base)
+write(String(repeating: "unused=value\n", count: 1000), "\(support)/Firefox/profiles.ini", in: noisyFox)
+var parserBudget = BrowserCacheLimits(); parserBudget.discoveryEntries = 30
+let noisyResult = run(noisyFox, limits: parserBudget)
+expect(noisyResult.report.workLimitReached && noisyResult.scan.progress.inspected <= 30 && noisyResult.report.items.isEmpty, "Large irrelevant indexes obey parsing and cancellation work budgets")
+var negativeLimits = BrowserCacheLimits(); negativeLimits.profilesPerBrowser = -1; negativeLimits.unknownFoldersListed = -1
+expect(run(normalHome, limits: negativeLimits).report.items.isEmpty, "Nonpositive output caps cannot crash prefix or allocate without bounds")
+
+let lockLinksHome = chromeHome("runtime-links")
+for name in ["SingletonLock", "SingletonCookie", "SingletonSocket", "RunningChromeVersion"] {
+    try fm.createSymbolicLink(at: lockLinksHome.appendingPathComponent("\(support)/Google/Chrome/\(name)"), withDestinationURL: URL(fileURLWithPath: "/nonexistent/runtime"))
+}
+expect(browser(run(lockLinksHome).report, "chrome").status == .covered, "Unrelated Chromium runtime links do not falsely imply incomplete profile coverage")
+let unreadableProfileHome = chromeHome("unreadable-profile")
+let privateProfile = folder("\(support)/Google/Chrome/Profile Hidden", in: unreadableProfileHome)
+try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: privateProfile.path)
+let unreadableProfile = browser(run(unreadableProfileHome).report, "chrome")
+try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: privateProfile.path)
+expect(unreadableProfile.status == .partial && !unreadableProfile.notes.isEmpty, "An unreadable candidate profile cannot silently look fully covered")
+
+let tooManyLinksHome = chromeHome("many-links")
+for n in 0..<70 {
+    try fm.createSymbolicLink(at: tooManyLinksHome.appendingPathComponent("\(support)/Google/Chrome/link-\(n)"), withDestinationURL: URL(fileURLWithPath: "/nonexistent/runtime"))
+}
+let tooManyLinks = browser(run(tooManyLinksHome).report, "chrome")
+expect(tooManyLinks.status == .partial && tooManyLinks.notes.contains { $0.contains("خارج حد التحقق") }, "Truncating linked-name attribution is explicit rather than silently complete")
+
 print("\(checks) checks, \(failures) failures")
 try? fm.removeItem(at: base)
 exit(failures == 0 ? 0 : 1)
