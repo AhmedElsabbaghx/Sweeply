@@ -2,16 +2,18 @@ import SwiftUI
 import AppKit
 
 enum Theme {
-    static let accent = Color(red: 0.07, green: 0.60, blue: 0.53)
-    static let deep = Color(red: 0.04, green: 0.33, blue: 0.40)
-    static let mint = Color(red: 0.36, green: 0.88, blue: 0.66)
-    static let brand = LinearGradient(colors: [deep, accent, mint], startPoint: .bottomLeading, endPoint: .topTrailing)
-    static let background = Color(nsColor: .windowBackgroundColor)
-    static let card = Color(nsColor: .controlBackgroundColor)
-    /// System orange is about 2:1 on light backgrounds, too faint for small warning text.
-    static let warningText = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .systemOrange : NSColor(srgbRed: 0.62, green: 0.30, blue: 0, alpha: 1)
-    })
+    static let accent = Color(nsColor: SweeplyPalette.accent)
+    static let deep = Color(red: 0.03, green: 0.28, blue: 0.23)
+    static let mint = Color(red: 0.45, green: 0.89, blue: 0.72)
+    static let brand = LinearGradient(colors: [deep, Color(red: 0.03, green: 0.57, blue: 0.43), mint], startPoint: .bottomLeading, endPoint: .topTrailing)
+    static let background = Color(nsColor: SweeplyPalette.background)
+    static let card = Color(nsColor: SweeplyPalette.card)
+    static let warningText = Color(nsColor: SweeplyPalette.warning)
+    // Additive aliases; existing component APIs remain source-compatible.
+    static let subtle = Color(nsColor: SweeplyPalette.subtle)
+    static let border = Color(nsColor: SweeplyPalette.border)
+    static let secondaryText = Color(nsColor: SweeplyPalette.secondary)
+    static let onAccent = Color(nsColor: SweeplyPalette.onAccent)
 }
 
 /// The Sweeply mark: a rounded tile with a sweeping arc and a sparkle.
@@ -20,6 +22,7 @@ struct LogoMark: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(Theme.brand)
+                .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).strokeBorder(.white.opacity(0.18)))
             Circle()
                 .trim(from: 0.08, to: 0.42)
                 .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
@@ -42,8 +45,9 @@ struct IconTile: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-            .fill(LinearGradient(colors: [tint, tint.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white))
+            .fill(tint.opacity(0.13))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).strokeBorder(tint.opacity(0.18)))
+            .overlay(Image(systemName: symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(tint))
             .frame(width: size, height: size)
     }
 }
@@ -56,8 +60,8 @@ struct PaneHeader<Trailing: View>: View {
         HStack(spacing: 14) {
             IconTile(symbol: pane.symbol, tint: pane.tint, size: 46)
             VStack(alignment: .leading, spacing: 3) {
-                Text(pane.title).font(.title2.bold())
-                Text(pane.subtitle).foregroundStyle(.secondary)
+                Text(pane.title).font(.system(size: 25, weight: .semibold))
+                Text(pane.subtitle).font(.callout).foregroundStyle(Theme.secondaryText)
             }
             Spacer()
             trailing
@@ -76,14 +80,17 @@ struct BrandButtonStyle: ButtonStyle {
     private struct BrandButton: View {
         let configuration: ButtonStyleConfiguration
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         var body: some View {
             configuration.label
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 18)
-                .padding(.vertical, 9)
-                .background(Theme.brand, in: Capsule())
-                .foregroundStyle(.white)
-                .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+                .padding(.vertical, 10)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .foregroundStyle(Theme.onAccent)
+                .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.42)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
         }
     }
 }
@@ -94,11 +101,13 @@ struct EmptyStateView: View {
     let message: String
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 46)).foregroundStyle(Theme.brand)
-            Text(title).font(.title3.bold())
-            Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
+        VStack(spacing: 16) {
+            IconTile(symbol: symbol, tint: Theme.accent, size: 68).accessibilityHidden(true)
+            Text(title).font(.system(size: 20, weight: .semibold))
+            Text(message).font(.callout).foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center).frame(maxWidth: 420)
         }
+        .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -106,10 +115,16 @@ struct EmptyStateView: View {
 struct ScanningView: View {
     let text: String
     var body: some View {
-        VStack(spacing: 14) {
-            ProgressView().controlSize(.large)
-            Text(text).foregroundStyle(.secondary)
+        VStack(spacing: 20) {
+            ZStack {
+                Circle().fill(Theme.subtle).frame(width: 88, height: 88)
+                Image(systemName: "doc.text.magnifyingglass").font(.system(size: 32, weight: .light)).foregroundStyle(Theme.accent)
+            }.accessibilityHidden(true)
+            ProgressView().controlSize(.regular)
+            Text(text).font(.callout).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center).frame(maxWidth: 380)
+            Text("فحص فقط؛ انت بتراجع وتختار قبل أي نقل.").font(.caption).foregroundStyle(Theme.secondaryText)
         }
+        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -152,7 +167,7 @@ struct ItemRow: View {
             .buttonStyle(.borderless)
             .help("اعرضه في Finder")
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 6)
     }
 
     private func detailsSheet(_ detail: String) -> some View {
@@ -224,14 +239,15 @@ private struct GroupSection: View {
                     .toggleStyle(.checkbox).labelsHidden()
                 Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(group.title).font(.headline)
-                    Text(group.subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(group.title).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
+                    Text(group.subtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).help(group.subtitle)
                 }
                 Spacer()
                 let picked = group.items.filter { selected.contains($0.id) }.totalSize
-                Text("\(picked.bytes) من \(group.total.bytes)").monospacedDigit().foregroundStyle(.secondary)
+                Text("\(picked.bytes) من \(group.total.bytes)").font(.caption).monospacedDigit()
+                    .foregroundStyle(Theme.secondaryText).lineLimit(1).layoutPriority(1)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 8).padding(.horizontal, 12)
         }
     }
 }
