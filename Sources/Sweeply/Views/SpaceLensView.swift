@@ -10,6 +10,9 @@ struct SpaceLensView: View {
     }
 
     @State private var mode: Mode = .map
+    /// Only user actions in this pane claim focus; opening the pane must leave the sidebar's arrows alone.
+    @State private var claimContentFocus = false
+    @FocusState private var listFocused: Bool
     @State private var focusedID: String?
     @State private var quickLookURL: URL?
     @State private var path: [URL] = [FS.home]
@@ -28,7 +31,7 @@ struct SpaceLensView: View {
         VStack(spacing: 0) {
             PaneHeader(pane: .spaceLens) {
                 Button { chooseFolder() } label: { Label("اختار فولدر", systemImage: "folder") }.disabled(stillMeasuring)
-                Button { load() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(stillMeasuring)
+                Button { claimContentFocus = true; load(selecting: focusedID) } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(stillMeasuring)
             }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
@@ -41,12 +44,11 @@ struct SpaceLensView: View {
             } else {
                 switch mode {
                 case .map:
-                    SpaceMapView(entries: sorted, focusedID: $focusedID, reviewed: $selected,
+                    SpaceMapView(entries: sorted, focusedID: $focusedID, reviewed: $selected, claimFocus: $claimContentFocus,
                                  locked: stillMeasuring || scanJob.scopeChanged,
-                                 onOpen: open, onShowList: { mode = .list }, onQuickLook: { quickLookURL = $0 })
+                                 onOpen: open, onShowList: { show(.list) }, onQuickLook: { quickLookURL = $0 })
                 case .list:
-                    List(sorted) { entry in row(entry) }
-                        .listStyle(.inset)
+                    list
                 }
             }
             Divider()
@@ -62,12 +64,41 @@ struct SpaceLensView: View {
         .quickLookPreview($quickLookURL)
     }
 
+    private var list: some View {
+        ScrollViewReader { proxy in
+            // Row selection only follows the preview; review for Trash stays on each row's checkbox.
+            List(sorted, selection: $focusedID) { entry in row(entry) }
+                .listStyle(.inset)
+                .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() }, primaryAction: { ids in
+                    if let id = ids.first, let entry = sorted.first(where: { $0.id == id }), entry.isDirectory { open(entry.url) }
+                })
+                .focused($listFocused)
+                .onKeyPress(.space) {
+                    guard let id = focusedID, let entry = sorted.first(where: { $0.id == id }), !entry.isDirectory else { return .ignored }
+                    quickLookURL = entry.url
+                    return .handled
+                }
+                .onAppear {
+                    if let focusedID { proxy.scrollTo(focusedID) }
+                    guard claimContentFocus else { return }
+                    claimContentFocus = false
+                    listFocused = true
+                }
+        }
+    }
+
+    private func show(_ next: Mode) {
+        guard next != mode else { return }
+        claimContentFocus = true
+        mode = next
+    }
+
     private var breadcrumb: some View {
         HStack(spacing: 8) {
             Button { goUp() } label: { Label("لفوق", systemImage: "chevron.right") }
                 .disabled(path.count < 2)
             crumbs
-            Picker("طريقة العرض", selection: $mode) {
+            Picker("طريقة العرض", selection: Binding(get: { mode }, set: { show($0) })) {
                 ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -84,8 +115,10 @@ struct SpaceLensView: View {
                 ForEach(Array(path.enumerated()), id: \.offset) { index, url in
                     if index > 0 { Image(systemName: "chevron.left").font(.caption).foregroundStyle(.tertiary) }
                     Button(url == FS.home ? "الرئيسية" : url.lastPathComponent) {
+                        let child = index + 1 < path.count ? path[index + 1].standardizedFileURL.path : focusedID
                         path = Array(path.prefix(index + 1))
-                        load()
+                        claimContentFocus = true
+                        load(selecting: child)
                     }
                     .buttonStyle(.borderless)
                     .fontWeight(index == path.count - 1 ? .bold : .regular)
@@ -106,12 +139,14 @@ struct SpaceLensView: View {
                     get: { selected.contains(entry.id) },
                     set: { if $0 { selected.insert(entry.id) } else { selected.remove(entry.id) } }))
                     .toggleStyle(.checkbox).labelsHidden()
+                    .accessibilityLabel("ضيف " + entry.url.lastPathComponent + " لمراجعة النقل للسلة")
                     .disabled(stillMeasuring || scanJob.scopeChanged)
             } else {
                 Image(systemName: "lock.fill").foregroundStyle(.tertiary).frame(width: 14)
                     .help(entry.complete ? (SafetyGuard.reason(entry.url) ?? "") : "الحجم المقاس جزئي؛ أعد الفحص بعد مراجعة مشاكل القراءة")
+                    .accessibilityLabel(entry.complete ? "محمي من النقل" : "حجم جزئي، مش متاح للنقل")
             }
-            Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 24, height: 24)
+            Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 GeometryReader { geo in
@@ -122,6 +157,7 @@ struct SpaceLensView: View {
                         }
                 }
                 .frame(height: 6)
+                .accessibilityHidden(true)
             }
             Group {
                 Text(entry.size.bytes + (entry.complete ? "" : " — جزئي")).monospacedDigit()
@@ -131,25 +167,29 @@ struct SpaceLensView: View {
                 Button { open(entry.url) } label: { Image(systemName: "chevron.left.circle.fill") }
                     .disabled(stillMeasuring)
                     .buttonStyle(.borderless).help("افتح الفولدر")
+                    .accessibilityLabel("افتح الفولدر " + entry.url.lastPathComponent)
             } else {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) } label: { Image(systemName: "magnifyingglass") }
                     .buttonStyle(.borderless).help("اعرضه في Finder")
+                    .accessibilityLabel("اعرض " + entry.url.lastPathComponent + " في Finder")
             }
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) { if entry.isDirectory { open(entry.url) } }
     }
 
     private func goUp() {
         guard path.count > 1, !scanJob.isRunning else { return }
+        let child = current.standardizedFileURL.path
         path.removeLast()
-        load()
+        claimContentFocus = true
+        load(selecting: child)
     }
 
     private func open(_ url: URL) {
         guard !scanJob.isRunning else { return }
         path.append(url)
+        claimContentFocus = true
         load()
     }
 
@@ -159,18 +199,25 @@ struct SpaceLensView: View {
         panel.canChooseFiles = false
         if panel.runModal() == .OK, let url = panel.url {
             path = [url]
+            claimContentFocus = true
             load()
         }
     }
 
-    private func load() {
+    private func load(selecting target: String? = nil) {
         guard !scanJob.isRunning else { return }
         selected = []; entries = []; focusedID = nil
         let dir = current
+        let announce = claimContentFocus
         Task {
             let report = await scanJob.run { SpaceScanner.scan(dir, context: $0) }
             guard current == dir else { return }
             entries = report.outcome == .cancelled ? [] : report.value
+            if let target, entries.contains(where: { $0.id == target }) { focusedID = target }
+            // An empty result draws nothing that can take focus, and a stale claim must not fire later.
+            if entries.isEmpty { claimContentFocus = false }
+            guard announce else { return }
+            AccessibilityNotification.Announcement(dir.lastPathComponent + "، \(entries.count) عنصر").post()
         }
     }
 }

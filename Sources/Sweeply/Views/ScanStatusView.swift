@@ -26,46 +26,20 @@ struct ScanStatusView<Value>: View {
                 }
                 if scan.isRestored {
                     Text("نتيجة محفوظة للمراجعة فقط؛ الاختيارات متصفّرة والتنظيف متوقف لحد فحص جديد.")
-                        .font(.callout).foregroundStyle(.orange)
+                        .font(.callout).foregroundStyle(Theme.warningText)
                 }
                 if scan.scopeChanged {
-                    Text("الاستثناءات اتغيّرت بعد الفحص؛ افحص تاني قبل التنفيذ.").font(.callout).foregroundStyle(.orange)
+                    Text("الاستثناءات اتغيّرت بعد الفحص؛ افحص تاني قبل التنفيذ.").font(.callout).foregroundStyle(Theme.warningText)
                 }
-                if let message = scan.persistenceMessage { Text(message).font(.caption).foregroundStyle(.orange) }
+                if let message = scan.persistenceMessage { Text(message).font(.caption).foregroundStyle(Theme.warningText) }
                 if scan.progress.issueCount > 0 {
-                    DisclosureGroup(isExpanded: $showIssues) {
-                        ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(scan.progress.issues) { issue in
-                                HStack(alignment: .top, spacing: 8) {
-                                    Image(systemName: issue.kind == .permission ? "lock.fill" : "exclamationmark.circle")
-                                        .foregroundStyle(.secondary)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(issue.title).font(.callout).help(issue.message)
-                                        Text(issue.url.path).font(.caption).foregroundStyle(.secondary)
-                                            .environment(\.layoutDirection, .leftToRight)
-                                            .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                                    }
-                                }
-                            }
-                            if scan.progress.issueCount > scan.progress.issues.count {
-                                Text("بنعرض أول \(scan.progress.issues.count) مشكلة من \(scan.progress.issueCount).")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            if scan.progress.issues.contains(where: { $0.kind == .permission }) {
-                            Button("افتح إعدادات صلاحيات القراءة") {
-                                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                                    NSWorkspace.shared.open(url)
-                                }
-                            }
-                            }
-                        }
-                        .padding(.top, 8)
-                        }
-                        .frame(height: min(220, CGFloat(scan.progress.issues.count * 65 + 56)))
-                    } label: {
-                        Text("تفاصيل \(scan.progress.issueCount) مشكلة أثناء الفحص").font(.callout)
+                    Button { showIssues = true } label: {
+                        Label("تفاصيل \(scan.progress.issueCount) مشكلة أثناء الفحص", systemImage: "list.bullet.rectangle")
+                            .font(.callout)
                     }
+                    .buttonStyle(.borderless)
+                    // Inline details inflated NavigationSplitView's fitting height and clipped the window.
+                    .sheet(isPresented: $showIssues) { issuesSheet }
                 }
             }
             .padding(16)
@@ -75,6 +49,48 @@ struct ScanStatusView<Value>: View {
             // Fills before sibling lists without a fixed height, which inflates the split view's fitting size.
             .layoutPriority(1)
         }
+    }
+
+    private var issuesSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Label("مشاكل أثناء الفحص", systemImage: "list.bullet.rectangle").font(.title2.bold())
+                Spacer()
+                Button("تم") { showIssues = false }.keyboardShortcut(.cancelAction)
+            }
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(scan.progress.issues) { issue in
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: issue.kind == .permission ? "lock.fill" : "exclamationmark.circle")
+                                .foregroundStyle(.secondary).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(issue.title).font(.callout).help(issue.message)
+                                Text(issue.url.path).font(.caption).foregroundStyle(.secondary)
+                                    .environment(\.layoutDirection, .leftToRight)
+                                    .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                            }
+                        }
+                    }
+                    if scan.progress.issueCount > scan.progress.issues.count {
+                        Text("بنعرض أول \(scan.progress.issues.count) مشكلة من \(scan.progress.issueCount).")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if scan.progress.issues.contains(where: { $0.kind == .permission }) {
+                Divider()
+                Button("افتح إعدادات صلاحيات القراءة") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+        }
+        .padding(24).frame(width: 560, height: 400)
+        .environment(\.layoutDirection, .rightToLeft)
     }
 
     private var title: String {

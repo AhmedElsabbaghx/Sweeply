@@ -8,6 +8,10 @@ enum Theme {
     static let brand = LinearGradient(colors: [deep, accent, mint], startPoint: .bottomLeading, endPoint: .topTrailing)
     static let background = Color(nsColor: .windowBackgroundColor)
     static let card = Color(nsColor: .controlBackgroundColor)
+    /// System orange is about 2:1 on light backgrounds, too faint for small warning text.
+    static let warningText = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .systemOrange : NSColor(srgbRed: 0.62, green: 0.30, blue: 0, alpha: 1)
+    })
 }
 
 /// The Sweeply mark: a rounded tile with a sweeping arc and a sparkle.
