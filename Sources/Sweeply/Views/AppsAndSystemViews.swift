@@ -140,42 +140,96 @@ struct UninstallerView: View {
 // MARK: - Login items & launch agents
 
 struct LoginItemsView: View {
-    @StateObject private var scanJob = ScanCoordinator<[LaunchItem]>()
+    @StateObject private var scanJob = ScanCoordinator<StartupReport>()
     @ObservedObject private var exclusions = ScanExclusions.shared
-    @State private var items: [LaunchItem] = []
+    @State private var report: StartupReport?
     @State private var selected: Set<UUID> = []
+    @State private var focusedID: UUID?
+    @State private var settingsFailed = false
+    @State private var stopWarnings: [String] = []
+    @State private var loadToken = 0
+    @State private var loadTask: Task<Void, Never>?
+    private let stopLog = StartupStopLog()
+
+    private var items: [LaunchItem] { report?.items ?? [] }
+    private var problems: [StartupFileProblem] { report?.problems ?? [] }
+    /// A cancelled or out-of-scope result stays readable, but nothing in it can go to review.
+    private var reviewLocked: Bool { scanJob.isRunning || scanJob.scopeChanged || scanJob.report?.outcome == .cancelled }
+    private var editableItems: [LaunchItem] { reviewLocked ? [] : items.filter(\.editable) }
 
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .login) {
-                Button { LoginItemsService.openSystemSettings() } label: { Label("Login Items في الإعدادات", systemImage: "gearshape") }
+                Button { settingsFailed = !LoginItemsService.openSystemSettings() } label: { Label("Login Items في الإعدادات", systemImage: "gearshape") }
                 Button { reload() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
             }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
+            notes
             Divider()
             if scanJob.isRunning {
                 ScanningView(text: "براجع ملفات بدء التشغيل…")
-            } else if items.isEmpty {
+            } else if items.isEmpty && problems.isEmpty {
                 EmptyStateView(symbol: "power", title: "مفيش نتائج معروضة", message: "النتيجة تخص ملفات الخدمات في المسارات المحددة؛ راجع حالة الفحص ومشاكل القراءة فوق.")
             } else {
-                List {
-                    section(.user, note: "تقدر تشيلها. هنوقفها وننقل ملفها للسلة.")
+                List(selection: $focusedID) {
+                    section(.user, note: "تقدر تراجع وتشيل بتاعتك. هنحاول نوقفها وننقل ملفها للسلة، وخدمات Apple للعرض بس.")
                     section(.allUsers, note: "للعرض بس — بتاعة النظام كله ومحتاجة صلاحيات admin.")
                     section(.daemon, note: "للعرض بس — خدمات بتشتغل قبل تسجيل الدخول.")
+                    problemSection
                 }
                 .listStyle(.inset)
+                .onKeyPress(keys: [.space]) { press in
+                    guard press.modifiers.intersection([.control, .option, .command]).isEmpty,
+                          let focusedID, editableItems.contains(where: { $0.id == focusedID }) else { return .ignored }
+                    if selected.contains(focusedID) { selected.remove(focusedID) } else { selected.insert(focusedID) }
+                    return .handled
+                }
             }
             Divider()
-            TrashActionBar(items: items.filter { $0.editable && selected.contains($0.id) }.map(\.item),
-                           before: { list in list.forEach { LoginItemsService.bootout($0.url) } },
-                           onDone: { _ in reload() },
-                           selectableCount: items.filter(\.editable).count,
-                           onSelectAll: { on in selected = on ? Set(items.filter(\.editable).map(\.id)) : [] })
-                .disabled(scanJob.isRunning || scanJob.scopeChanged)
+            TrashActionBar(items: editableItems.filter { selected.contains($0.id) }.map(\.item),
+                           before: stopBeforeTrash,
+                           onDone: { _ in stopWarnings = stopLog.drain(); reload() },
+                           selectableCount: editableItems.count,
+                           onSelectAll: { on in selected = on ? Set(editableItems.map(\.id)) : [] })
+                .disabled(reviewLocked)
         }
         .onAppear(perform: reload)
-        .onDisappear { scanJob.cancel() }
+        .onDisappear { loadToken += 1; scanJob.cancel() }
+    }
+
+    /// Runs on the Trash worker, so it takes a copy of the labels rather than reading view state.
+    private var stopBeforeTrash: @Sendable ([CleanItem]) -> Void {
+        let labels = Dictionary(items.map { ($0.item.url, $0.label) }, uniquingKeysWith: { kept, _ in kept })
+        return { [stopLog] list in
+            for item in list {
+                let label = labels[item.url] ?? item.url.deletingPathExtension().lastPathComponent
+                if let warning = LoginItemsService.stopBeforeTrash(url: item.url, label: label) { stopLog.add(warning) }
+            }
+        }
+    }
+
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label("بنعرض ملفات launchd بس. التطبيقات اللي بتتسجل بنفسها بتظهر في إعدادات النظام، ومن هناك بتتحكم فيها.", systemImage: "info.circle")
+                .foregroundStyle(.secondary)
+            if report?.launchdStateKnown == false {
+                Label("مقدرناش نقرا سجل launchd، فحالة الإيقاف من الملف نفسه وممكن تكون مختلفة.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
+            }
+            if report?.limitReached == true {
+                Label("الفولدر فيه ملفات أكتر من الحد، فبنعرض أول \(LoginItemsService.maxFilesPerFolder) بس.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
+            }
+            if settingsFailed {
+                Label("مقدرناش نفتح الإعدادات؛ افتح System Settings ثم General ثم Login Items يدويًا.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
+            }
+            ForEach(stopWarnings, id: \.self) { warning in
+                Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
+                    .lineLimit(1).truncationMode(.middle).help(warning)
+            }
+        }
+        .font(.caption)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.bottom, 8)
     }
 
     @ViewBuilder private func section(_ scope: LaunchItem.Scope, note: String) -> some View {
@@ -184,24 +238,35 @@ struct LoginItemsView: View {
             Section {
                 ForEach(list) { item in
                     HStack(spacing: 10) {
-                        if item.editable {
+                        if item.editable && !reviewLocked {
                             Toggle("", isOn: Binding(
                                 get: { selected.contains(item.id) },
                                 set: { if $0 { selected.insert(item.id) } else { selected.remove(item.id) } }))
                                 .toggleStyle(.checkbox).labelsHidden()
+                                .accessibilityLabel("ضيف \(item.label) لمراجعة النقل للسلة")
                         } else {
                             Image(systemName: "lock.fill").foregroundStyle(.tertiary).frame(width: 14)
+                                .help(item.blockReason ?? "للعرض بس")
+                                .accessibilityLabel(item.blockReason ?? "للعرض بس")
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.label).lineLimit(1)
+                            Text(item.label).lineLimit(1).truncationMode(.middle).help(item.label)
+                            Text(item.owner.map { "من \($0)" } ?? "المصدر مش محدد").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             Text(item.program).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                .help(item.program).environment(\.layoutDirection, .leftToRight)
                         }
                         Spacer()
-                        if item.disabled { badge("متوقف", .gray) }
+                        if item.programState == .missing { badge("البرنامج مش موجود", .orange) }
+                        if item.disabled { badge(item.disabledByLaunchd == true ? "متوقف من launchd" : "متوقف", .gray) }
+                        else if item.disabledByLaunchd == false { badge("مفعّل", Theme.accent) }
                         if item.runAtLoad { badge("بيشتغل مع الدخول", Pane.login.tint) }
+                        if item.keepAlive { badge("بيفضل شغال", Pane.login.tint) }
+                        ForEach(item.triggers, id: \.self) { badge($0, .gray) }
                         Button { NSWorkspace.shared.activateFileViewerSelecting([item.item.url]) } label: { Image(systemName: "magnifyingglass") }
                             .buttonStyle(.borderless)
+                            .accessibilityLabel("اعرض ملف \(item.label) في Finder")
                     }
+                    .tag(item.id)
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -212,19 +277,54 @@ struct LoginItemsView: View {
         }
     }
 
+    @ViewBuilder private var problemSection: some View {
+        if !problems.isEmpty {
+            Section {
+                ForEach(problems) { problem in
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 14).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(problem.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(problem.url.path)
+                            Text(problem.scope.rawValue + " — " + problem.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([problem.url]) } label: { Image(systemName: "magnifyingglass") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("اعرض \(problem.url.lastPathComponent) في Finder")
+                    }
+                    .accessibilityElement(children: .combine)
+                    .selectionDisabled()
+                }
+            } header: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("ملفات مقدرناش نفهمها").font(.headline)
+                    Text("حالتها مش معروفة ومفيش إجراء ليها هنا.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     private func badge(_ text: String, _ color: Color) -> some View {
-        Text(text).font(.caption2.bold())
+        Text(text).font(.caption2.bold()).lineLimit(1)
             .padding(.horizontal, 7).padding(.vertical, 3)
             .background(color.opacity(0.15), in: Capsule())
             .foregroundStyle(color)
     }
 
     private func reload() {
-        guard !scanJob.isRunning else { return }
+        loadToken += 1
+        let token = loadToken
         selected = []
-        Task {
-            let report = await scanJob.run { LoginItemsService.list(context: $0) }
-            items = report.outcome == .cancelled ? [] : report.value
+        focusedID = nil
+        report = nil
+        scanJob.cancel()
+        let previous = loadTask
+        loadTask = Task {
+            await previous?.value
+            guard token == loadToken else { return }
+            let result = await scanJob.run { LoginItemsService.inspect(context: $0) }
+            guard token == loadToken else { return }
+            report = result.value
         }
     }
 }
