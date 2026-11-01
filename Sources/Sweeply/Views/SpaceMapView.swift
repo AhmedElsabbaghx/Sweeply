@@ -8,7 +8,12 @@ struct SpaceMapView: View {
     @Binding var reviewed: Set<String>
     /// Set by the parent after a user action, because the map is rebuilt by every scan and mode switch.
     @Binding var claimFocus: Bool
+    /// Blocks review only; browsing stays available while a scan runs or an earlier result is shown.
     let locked: Bool
+    /// Direct children the scanner counted without keeping their names.
+    var omitted: (count: Int, size: Int64) = (0, 0)
+    /// Decided once per scan, because each check touches the disk.
+    let reviewable: Set<String>
     let onOpen: (URL) -> Void
     let onShowList: () -> Void
     let onQuickLook: (URL) -> Void
@@ -17,12 +22,10 @@ struct SpaceMapView: View {
     @FocusState private var keyboardFocused: Bool
 
     private var plan: SpaceTreemap.Plan {
-        SpaceTreemap.plan(entries.map { .init(id: $0.id, size: $0.size, pinned: !$0.complete) })
+        SpaceTreemap.plan(entries.map { .init(id: $0.id, size: $0.size, pinned: !$0.complete) }, omitted: omitted)
     }
-    private var measuredTotal: Int64 { entries.reduce(0) { $0 &+ max($1.size, 0) } }
-    private var byID: [String: SpaceEntry] { Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
-    private var focused: SpaceEntry? { focusedID.flatMap { byID[$0] } }
-    private var ordered: [SpaceEntry] { entries.sorted { $0.size > $1.size } }
+    private var measuredTotal: Int64 { entries.reduce(omitted.size) { $0 &+ max($1.size, 0) } }
+    private var focused: SpaceEntry? { focusedID.flatMap { id in entries.first { $0.id == id } } }
     private static let folderFill = Color(red: 0.06, green: 0.38, blue: 0.60)
     private static let fileFill = Color(red: 0.62, green: 0.40, blue: 0.20)
     private static let groupFill = Color(white: 0.38)
@@ -54,12 +57,16 @@ struct SpaceMapView: View {
         .focusable()
         .focused($keyboardFocused)
         .focusEffectDisabled()
-        .onKeyPress(keys: [.upArrow, .leftArrow, .downArrow, .rightArrow, .return, .space], action: handleKey)
-        .onAppear {
-            guard claimFocus else { return }
-            claimFocus = false
-            keyboardFocused = true
-        }
+        .onKeyPress(keys: [.upArrow, .leftArrow, .downArrow, .rightArrow, .return, .space, .home, .end], action: handleKey)
+        .onAppear(perform: takeClaimedFocus)
+        // A reused result keeps this view alive across navigation, so onAppear alone would miss the claim.
+        .onChange(of: claimFocus) { takeClaimedFocus() }
+    }
+
+    private func takeClaimedFocus() {
+        guard claimFocus else { return }
+        claimFocus = false
+        keyboardFocused = true
     }
 
     // MARK: - Map
@@ -71,6 +78,9 @@ struct SpaceMapView: View {
             let rects = SpaceTreemap.layout(sizes, in: bounds).map { SpaceTreemap.mirrored($0, width: geo.size.width) }
             // Geometry is mirrored explicitly, so tiles are placed in fixed left-to-right coordinates.
             ZStack(alignment: .topLeading) {
+                // Built from the drawn tiles alone, so a dense folder costs the same as a small one on each key press.
+                let drawn = Set(plan.visible.map(\.id))
+                let byID = Dictionary(entries.lazy.filter { drawn.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 ForEach(Array(plan.visible.enumerated()), id: \.element.id) { index, item in
                     if let entry = byID[item.id] { tile(entry, rect: rects[index]) }
                 }
@@ -129,7 +139,7 @@ struct SpaceMapView: View {
         .accessibilityAction { keyboardFocused = true; focusedID = entry.id }
         .accessibilityActions {
             if entry.isDirectory {
-                if !locked { Button("افتح الفولدر") { onOpen(entry.url) } }
+                Button("افتح الفولدر") { onOpen(entry.url) }
             } else {
                 Button("معاينة سريعة") { onQuickLook(entry.url) }
             }
@@ -167,7 +177,7 @@ struct SpaceMapView: View {
         defer { focusedID = entry.id }
         if let lastTap, lastTap.id == entry.id, now.timeIntervalSince(lastTap.time) <= NSEvent.doubleClickInterval {
             self.lastTap = nil
-            if entry.isDirectory, !locked { onOpen(entry.url) }
+            if entry.isDirectory { onOpen(entry.url) }
         } else {
             lastTap = (entry.id, now)
         }
@@ -245,14 +255,14 @@ struct SpaceMapView: View {
             Text("مجموع المقاس هنا").font(.caption).foregroundStyle(.secondary)
             Text(measuredTotal.bytes).font(.title3.bold()).monospacedDigit()
             Text(measuredTotal > 0
-                 ? "\(entries.count) عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر."
-                 : "\(entries.count) عنصر مباشر حجمهم المقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرضهم كلهم.")
+                 ? "\(entries.count + omitted.count) عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر، و Command مع السهم لفوق بيرجعك لفوق."
+                 : "\(entries.count + omitted.count) عنصر مباشر حجمهم المقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرضهم كلهم.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
 
     private func details(_ entry: SpaceEntry) -> some View {
-        let canTrash = entry.complete && SafetyGuard.canTrash(entry.url)
+        let canTrash = reviewable.contains(entry.id)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 32, height: 32).accessibilityHidden(true)
@@ -277,7 +287,7 @@ struct SpaceMapView: View {
                 Label(reason, systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
             }
             if entry.isDirectory {
-                Button { onOpen(entry.url) } label: { Label("افتح الفولدر", systemImage: "chevron.left.circle") }.disabled(locked)
+                Button { onOpen(entry.url) } label: { Label("افتح الفولدر", systemImage: "chevron.left.circle") }
             } else {
                 Button { onQuickLook(entry.url) } label: { Label("معاينة سريعة", systemImage: "eye") }
             }
@@ -298,10 +308,12 @@ struct SpaceMapView: View {
         // Leave VoiceOver and system/application shortcuts to their own handlers.
         guard press.modifiers.intersection([.control, .option, .command]).isEmpty else { return .ignored }
         switch press.key {
+        case .home: moveFocus(by: -entries.count)
+        case .end: moveFocus(by: entries.count)
         case .upArrow, .leftArrow: moveFocus(by: -1)
         case .downArrow, .rightArrow: moveFocus(by: 1)
         case .return:
-            guard let entry = focused, entry.isDirectory, !locked else { return .ignored }
+            guard let entry = focused, entry.isDirectory else { return .ignored }
             onOpen(entry.url)
         case .space:
             guard let entry = focused else { return .ignored }
@@ -313,7 +325,8 @@ struct SpaceMapView: View {
 
     /// Arrows walk items from largest to smallest; tile positions have no stable grid to follow.
     private func moveFocus(by step: Int) {
-        let list = ordered
+        // Entries arrive sorted once by the parent; sorting here would repeat for every key press.
+        let list = entries
         guard !list.isEmpty else { return }
         let target = list.firstIndex(where: { $0.id == focusedID }).map { min(max($0 + step, 0), list.count - 1) } ?? 0
         guard list[target].id != focusedID else { return }

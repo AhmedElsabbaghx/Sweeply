@@ -9,6 +9,11 @@ struct SpaceLensView: View {
         var id: String { rawValue }
     }
 
+    private enum ListOrder: String, CaseIterable, Identifiable {
+        case size = "الحجم", name = "الاسم"
+        var id: String { rawValue }
+    }
+
     @State private var mode: Mode = .map
     /// Only user actions in this pane claim focus; opening the pane must leave the sidebar's arrows alone.
     @State private var claimContentFocus = false
@@ -17,47 +22,65 @@ struct SpaceLensView: View {
     @State private var quickLookURL: URL?
     @State private var path: [URL] = [FS.home]
     @State private var entries: [SpaceEntry] = []
+    /// Same entries in the list's order, rebuilt only when they or the order change.
+    @State private var rows: [SpaceEntry] = []
+    @State private var listOrder: ListOrder = .size
+    @State private var listing: SpaceListing?
+    @State private var reusedAge: TimeInterval?
     @State private var selected: Set<String> = []
-    @StateObject private var scanJob = ScanCoordinator<[SpaceEntry]>()
+    @State private var cache = SpaceResultCache()
+    /// Only the latest navigation may apply its result.
+    @State private var loadToken = 0
+    @State private var loadTask: Task<Void, Never>?
+    @StateObject private var scanJob = ScanCoordinator<SpaceListing>()
     @ObservedObject private var exclusions = ScanExclusions.shared
 
     private var current: URL { path.last ?? FS.home }
-    private var sorted: [SpaceEntry] { entries.sorted { $0.size > $1.size } }
-    private var largest: Int64 { max(entries.map(\.size).max() ?? 1, 1) }
-    private var trashable: [SpaceEntry] { entries.filter { $0.complete && SafetyGuard.canTrash($0.url) } }
+    private var largest: Int64 { max(entries.first?.size ?? 1, 1) }
     private var stillMeasuring: Bool { scanJob.isRunning }
+    private var wasCancelled: Bool { scanJob.report?.outcome == .cancelled }
+    /// Only a finished, fresh scan of this folder can be reviewed; earlier or interrupted results are for reading.
+    private var reviewable: Set<String> {
+        guard !stillMeasuring, !wasCancelled, !scanJob.scopeChanged, reusedAge == nil else { return [] }
+        return listing?.trashableIDs ?? []
+    }
+    private var reviewLocked: Bool { reviewable.isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .spaceLens) {
-                Button { chooseFolder() } label: { Label("اختار فولدر", systemImage: "folder") }.disabled(stillMeasuring)
+                Button { chooseFolder() } label: { Label("اختار فولدر", systemImage: "folder") }
                 Button { claimContentFocus = true; load(selecting: focusedID) } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(stillMeasuring)
             }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
-            breadcrumb.disabled(stillMeasuring)
+            breadcrumb
+            notes
             Divider()
-            if stillMeasuring {
+            if stillMeasuring && entries.isEmpty {
                 ScanningView(text: "بحسب أحجام المجلدات؛ تقدر تلغي الفحص من فوق…")
             } else if entries.isEmpty {
-                EmptyStateView(symbol: "folder", title: scanJob.report?.outcome == .cancelled ? "الفحص اتلغى" : "مفيش نتائج في النطاق اللي اتقرا", message: scanJob.report?.outcome == .partial ? "فيه مشكلة قراءة؛ راجع تفاصيل الفحص فوق." : "المسارات المستثناة مش بتظهر. تقدر تختار مجلد تاني أو تعيد الفحص.")
+                EmptyStateView(symbol: "folder", title: wasCancelled ? "الفحص اتلغى" : "مفيش نتائج في النطاق اللي اتقرا", message: scanJob.report?.outcome == .partial ? "فيه مشكلة قراءة؛ راجع تفاصيل الفحص فوق." : "المسارات المستثناة مش بتظهر. تقدر تختار مجلد تاني أو تعيد الفحص.")
             } else {
                 switch mode {
                 case .map:
-                    SpaceMapView(entries: sorted, focusedID: $focusedID, reviewed: $selected, claimFocus: $claimContentFocus,
-                                 locked: stillMeasuring || scanJob.scopeChanged,
-                                 onOpen: open, onShowList: { show(.list) }, onQuickLook: { quickLookURL = $0 })
+                    SpaceMapView(entries: entries, focusedID: $focusedID, reviewed: $selected, claimFocus: $claimContentFocus,
+                                 locked: reviewLocked,
+                                 omitted: (listing?.omittedCount ?? 0, listing?.omittedSize ?? 0),
+                                 reviewable: reviewable,
+                                 onOpen: open, onShowList: { switchMode(.list) }, onQuickLook: { quickLookURL = $0 })
                 case .list:
                     list
                 }
             }
             Divider()
-            TrashActionBar(items: sorted.filter { selected.contains($0.id) }
+            // A stale selection is filtered here as well, so it cannot reach review once results change.
+            TrashActionBar(items: entries.filter { selected.contains($0.id) && reviewable.contains($0.id) }
                                 .map(\.item),
-                           onDone: { _ in load() },
-                           selectableCount: trashable.count,
-                           onSelectAll: { on in selected = on ? Set(trashable.map(\.id)) : [] })
-                .disabled(stillMeasuring || scanJob.scopeChanged)
+                           onDone: { _ in cache.removeAll(); load() },
+                           selectableCount: reviewable.count,
+                           onSelectAll: { on in selected = on ? reviewable : [] })
+                .disabled(reviewLocked)
         }
         .onAppear { if entries.isEmpty { load() } }
         .onDisappear { scanJob.cancel() }
@@ -67,28 +90,70 @@ struct SpaceLensView: View {
     private var list: some View {
         ScrollViewReader { proxy in
             // Row selection only follows the preview; review for Trash stays on each row's checkbox.
-            List(sorted, selection: $focusedID) { entry in row(entry) }
+            List(rows, selection: $focusedID) { entry in row(entry) }
                 .listStyle(.inset)
                 .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() }, primaryAction: { ids in
-                    if let id = ids.first, let entry = sorted.first(where: { $0.id == id }), entry.isDirectory { open(entry.url) }
+                    if let id = ids.first, let entry = rows.first(where: { $0.id == id }), entry.isDirectory { open(entry.url) }
                 })
                 .focused($listFocused)
                 .onKeyPress(keys: [.space]) { press in
                     guard press.modifiers.intersection([.control, .option, .command]).isEmpty else { return .ignored }
-                    guard let id = focusedID, let entry = sorted.first(where: { $0.id == id }), !entry.isDirectory else { return .ignored }
+                    guard let id = focusedID, let entry = rows.first(where: { $0.id == id }), !entry.isDirectory else { return .ignored }
                     quickLookURL = entry.url
                     return .handled
                 }
                 .onAppear {
-                    if let focusedID { proxy.scrollTo(focusedID) }
-                    guard claimContentFocus else { return }
-                    claimContentFocus = false
-                    listFocused = true
+                    if let focusedID { Task { @MainActor in proxy.scrollTo(focusedID) } }
+                    takeClaimedListFocus()
                 }
+                // A reused result keeps the list alive across navigation.
+                .onChange(of: claimContentFocus) { takeClaimedListFocus() }
+                // Deferred: selection changes can arrive from inside the table's own update.
+                .onChange(of: focusedID) { if let focusedID { Task { @MainActor in proxy.scrollTo(focusedID) } } }
         }
     }
 
-    private func show(_ next: Mode) {
+    private func takeClaimedListFocus() {
+        guard claimContentFocus, mode == .list else { return }
+        claimContentFocus = false
+        listFocused = true
+    }
+
+    /// What this result is not: earlier, interrupted, or cut short. Single lines, so the pane's height stays bounded.
+    @ViewBuilder private var notes: some View {
+        let lines = noteLines
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(lines, id: \.self) { line in
+                    Label(line, systemImage: "info.circle").font(.caption).foregroundStyle(Theme.warningText)
+                        .lineLimit(1).truncationMode(.tail).help(line)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private var noteLines: [String] {
+        var lines: [String] = []
+        if let reusedAge {
+            let age = reusedAge < 60 ? "أقل من دقيقة" : "\(Int(reusedAge / 60)) دقيقة"
+            lines.append("نتيجة سابقة من \(age)، للعرض بس؛ المراجعة والنقل متوقفين لحد فحص جديد.")
+        } else if wasCancelled, !entries.isEmpty {
+            lines.append("الفحص اتلغى؛ ده اللي اتقاس قبل الإلغاء بس، ومش كل محتوى الفولدر.")
+        }
+        guard let listing, reusedAge == nil else { return lines }
+        if listing.omittedCount > 0 {
+            let unknown = listing.omittedIncomplete > 0 ? "، ومنهم \(listing.omittedIncomplete) قياسهم جزئي" : ""
+            lines.append("بنعرض أكبر \(listing.entries.count) عنصر؛ \(listing.omittedCount) عنصر تاني محسوب في المجموع من غير أسماء\(unknown).")
+        }
+        if listing.workLimitReached { lines.append("وصلنا لحد الفحص قبل قياس كل حاجة، فالأحجام أقل من الحقيقة.") }
+        if listing.skippedVolumes > 0 { lines.append("اتخطينا \(listing.skippedVolumes) وحدة تخزين تانية، ومش محسوبة في الأحجام.") }
+        return lines
+    }
+
+    private func switchMode(_ next: Mode) {
         guard next != mode else { return }
         claimContentFocus = true
         mode = next
@@ -98,8 +163,18 @@ struct SpaceLensView: View {
         HStack(spacing: 8) {
             Button { goUp() } label: { Label("لفوق", systemImage: "chevron.right") }
                 .disabled(path.count < 2)
+                .keyboardShortcut(.upArrow, modifiers: .command)
+                .help("ارجع للفولدر اللي فوق (Command مع السهم لفوق)")
             crumbs
-            Picker("طريقة العرض", selection: Binding(get: { mode }, set: { show($0) })) {
+            if mode == .list {
+                Picker("رتّب القايمة حسب", selection: $listOrder) {
+                    ForEach(ListOrder.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 90)
+                .onChange(of: listOrder) { rebuildRows() }
+            }
+            Picker("طريقة العرض", selection: Binding(get: { mode }, set: { switchMode($0) })) {
                 ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -111,6 +186,7 @@ struct SpaceLensView: View {
     }
 
     private var crumbs: some View {
+        ScrollViewReader { proxy in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 ForEach(Array(path.enumerated()), id: \.offset) { index, url in
@@ -123,6 +199,7 @@ struct SpaceLensView: View {
                     }
                     .buttonStyle(.borderless)
                     .fontWeight(index == path.count - 1 ? .bold : .regular)
+                    .id(index)
                 }
                 if stillMeasuring {
                     ProgressView().controlSize(.small).padding(.leading, 8)
@@ -130,10 +207,13 @@ struct SpaceLensView: View {
                 }
             }
         }
+        // A deep path must keep the current folder in view.
+        .onChange(of: path.count) { proxy.scrollTo(path.count - 1) }
+        }
     }
 
     private func row(_ entry: SpaceEntry) -> some View {
-        let canTrash = entry.complete && SafetyGuard.canTrash(entry.url)
+        let canTrash = entry.complete && !entry.isReused && (listing?.trashableIDs.contains(entry.id) ?? false)
         return HStack(spacing: 10) {
             if canTrash {
                 Toggle("", isOn: Binding(
@@ -141,11 +221,11 @@ struct SpaceLensView: View {
                     set: { if $0 { selected.insert(entry.id) } else { selected.remove(entry.id) } }))
                     .toggleStyle(.checkbox).labelsHidden()
                     .accessibilityLabel("ضيف " + entry.url.lastPathComponent + " لمراجعة النقل للسلة")
-                    .disabled(stillMeasuring || scanJob.scopeChanged)
+                    .disabled(reviewLocked)
             } else {
                 Image(systemName: "lock.fill").foregroundStyle(.tertiary).frame(width: 14)
-                    .help(entry.complete ? (SafetyGuard.reason(entry.url) ?? "") : "الحجم المقاس جزئي؛ أعد الفحص بعد مراجعة مشاكل القراءة")
-                    .accessibilityLabel(entry.complete ? "محمي من النقل" : "حجم جزئي، مش متاح للنقل")
+                    .help(entry.isReused ? "نتيجة سابقة؛ استنى الفحص الجديد" : entry.complete ? (SafetyGuard.reason(entry.url) ?? "") : "الحجم المقاس جزئي؛ أعد الفحص بعد مراجعة مشاكل القراءة")
+                    .accessibilityLabel(entry.isReused ? "نتيجة سابقة، مش متاحة للنقل" : entry.complete ? "محمي من النقل" : "حجم جزئي، مش متاح للنقل")
             }
             Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
@@ -166,7 +246,6 @@ struct SpaceLensView: View {
             .frame(width: 80, alignment: .trailing)
             if entry.isDirectory {
                 Button { open(entry.url) } label: { Image(systemName: "chevron.left.circle.fill") }
-                    .disabled(stillMeasuring)
                     .buttonStyle(.borderless).help("افتح الفولدر")
                     .accessibilityLabel("افتح الفولدر " + entry.url.lastPathComponent)
             } else {
@@ -180,7 +259,7 @@ struct SpaceLensView: View {
     }
 
     private func goUp() {
-        guard path.count > 1, !scanJob.isRunning else { return }
+        guard path.count > 1 else { return }
         let child = current.standardizedFileURL.path
         path.removeLast()
         claimContentFocus = true
@@ -188,7 +267,6 @@ struct SpaceLensView: View {
     }
 
     private func open(_ url: URL) {
-        guard !scanJob.isRunning else { return }
         path.append(url)
         claimContentFocus = true
         load()
@@ -205,16 +283,54 @@ struct SpaceLensView: View {
         }
     }
 
+    private func show(_ newEntries: [SpaceEntry], selecting target: String?) {
+        entries = newEntries
+        rebuildRows()
+        if let focusedID, newEntries.contains(where: { $0.id == focusedID }) { return }
+        focusedID = target.flatMap { id in newEntries.contains { $0.id == id } ? id : nil }
+    }
+
+    private func rebuildRows() {
+        rows = listOrder == .size ? entries : entries.sorted {
+            $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending
+        }
+    }
+
+    /// Navigation supersedes a running scan, whose result is then ignored. An earlier result of this folder
+    /// is displayed at once when available, and every visit still rescans before anything can be reviewed.
     private func load(selecting target: String? = nil) {
-        guard !scanJob.isRunning else { return }
-        selected = []; entries = []; focusedID = nil
+        loadToken += 1
+        let token = loadToken
+        selected = []; focusedID = nil; listing = nil
         let dir = current
+        let policy = ExclusionPolicy.current
         let announce = claimContentFocus
-        Task {
-            let report = await scanJob.run { SpaceScanner.scan(dir, context: $0) }
-            guard current == dir else { return }
-            entries = report.outcome == .cancelled ? [] : report.value
-            if let target, entries.contains(where: { $0.id == target }) { focusedID = target }
+        if let reused = cache.lookup(dir, policy: policy) {
+            reusedAge = reused.age
+            show(reused.entries, selecting: target)
+        } else {
+            reusedAge = nil
+            show([], selecting: nil)
+        }
+        scanJob.cancel()
+        let previous = loadTask
+        loadTask = Task {
+            await previous?.value
+            guard token == loadToken else { return }
+            let report = await scanJob.run(exclusions: policy) { SpaceScanner.scanListing(dir, context: $0) }
+            guard token == loadToken else { return }
+            if report.outcome == .cancelled {
+                // An earlier complete picture stays on screen; otherwise show what was measured, marked as interrupted.
+                if reusedAge == nil {
+                    listing = report.value
+                    show(report.value.entries, selecting: target)
+                }
+            } else {
+                reusedAge = nil
+                listing = report.value
+                cache.store(report.value, policy: policy)
+                show(report.value.entries, selecting: target)
+            }
             // An empty result draws nothing that can take focus, and a stale claim must not fire later.
             if entries.isEmpty { claimContentFocus = false }
             guard announce else { return }
