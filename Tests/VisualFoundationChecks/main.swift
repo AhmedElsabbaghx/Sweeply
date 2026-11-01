@@ -31,7 +31,7 @@ for name in [NSAppearance.Name.aqua, .darkAqua] {
     for (label, surface) in [("card", SweeplyPalette.card), ("background", SweeplyPalette.background), ("subtle", SweeplyPalette.subtle)] {
         expect(contrast(SweeplyPalette.secondary, surface, appearance: appearance) >= 4.5, "Secondary normal text meets AA on \(label) in \(name.rawValue)")
         expect(contrast(SweeplyPalette.warning, surface, appearance: appearance) >= 4.5, "Warning normal text meets AA on \(label) in \(name.rawValue)")
-        expect(contrast(SweeplyPalette.accent, surface, appearance: appearance) >= 3, "Accent graphical indicators distinguish \(label) in \(name.rawValue)")
+        expect(contrast(SweeplyPalette.accent, surface, appearance: appearance) >= 4.5, "Accent text and indicators meet AA on \(label) in \(name.rawValue)")
     }
 }
 let light = rgba(SweeplyPalette.background, NSAppearance(named: .aqua)!)

@@ -28,3 +28,9 @@ zsh test-browser-io.sh
 
 # Browser review presentation and selection rules.
 zsh test-browser-review-ui.sh
+
+# Adaptive palette contrast and dashboard evidence states.
+zsh test-visual-foundation.sh
+
+# Advisor presentation rules.
+zsh test-advisor-ui.sh

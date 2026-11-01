@@ -58,7 +58,7 @@ struct PaneHeader<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            IconTile(symbol: pane.symbol, tint: pane.tint, size: 46)
+            IconTile(symbol: pane.symbol, tint: Theme.accent, size: 46)
             VStack(alignment: .leading, spacing: 3) {
                 Text(pane.title).font(.system(size: 25, weight: .semibold))
                 Text(pane.subtitle).font(.callout).foregroundStyle(Theme.secondaryText)

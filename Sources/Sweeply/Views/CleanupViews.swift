@@ -94,7 +94,7 @@ struct SmartScanView: View {
                           systemImage: "magnifyingglass")
                 }
                 .buttonStyle(BrandButtonStyle()).disabled(model.isScanningJunk)
-                Button("راجع الأدوات") { model.pane = .junk }.buttonStyle(.bordered)
+                Button("راجع الملفات") { model.pane = .junk }.buttonStyle(.bordered)
             }
             if model.isScanningJunk {
                 HStack(spacing: 8) {
@@ -143,7 +143,7 @@ private struct SummaryCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    IconTile(symbol: pane.symbol, tint: pane.tint, size: 38).accessibilityHidden(true)
+                    IconTile(symbol: pane.symbol, tint: Theme.accent, size: 38).accessibilityHidden(true)
                     Spacer()
                     Image(systemName: "chevron.left").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondaryText).accessibilityHidden(true)
                 }
@@ -235,6 +235,11 @@ struct LargeFilesView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .large) {
+                Button { Task { await scan() } } label: { Label("افحص", systemImage: "magnifyingglass") }
+                    .buttonStyle(BrandButtonStyle())
+                    .disabled(scanning)
+            }
+            HStack(spacing: 16) {
                 Picker("الحجم", selection: $minMB) {
                     ForEach(sizes, id: \.self) { Text($0 >= 1000 ? "+\($0 / 1000) GB" : "+\($0) MB").tag($0) }
                 }
@@ -243,10 +248,8 @@ struct LargeFilesView: View {
                     ForEach(ages, id: \.0) { Text($0.1).tag($0.0) }
                 }
                 .frame(width: 230).disabled(scanning)
-                Button { Task { await scan() } } label: { Label("افحص", systemImage: "magnifyingglass") }
-                    .buttonStyle(BrandButtonStyle())
-                    .disabled(scanning)
-            }
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 24).padding(.bottom, 12)
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
             Divider()

@@ -184,7 +184,7 @@ private struct AdvisorCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(raised ? Theme.accent.opacity(0.1) : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(raised ? Theme.accent.opacity(0.45) : Color.primary.opacity(0.1)))
+                .strokeBorder(raised ? Theme.accent.opacity(0.45) : Theme.border))
     }
 }
 
