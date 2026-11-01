@@ -16,6 +16,7 @@ struct PerformanceSample: Sendable {
 struct PerformanceReport: Sendable {
     let capturedAt: Date
     let samples: [PerformanceSample]
+    var requestedWindow: PerformanceWindow? = nil
     var duration: TimeInterval { max(0, (samples.last?.uptime ?? 0) - (samples.first?.uptime ?? 0)) }
     var cpuValues: [Double] { samples.compactMap(\.cpu).filter { $0.isFinite && (0...1).contains($0) } }
     private var intervals: [(seconds: Double, cpu: Double?)] {
@@ -35,8 +36,17 @@ struct PerformanceReport: Sendable {
         guard seconds > 0 else { return nil }
         return valid.reduce(0) { $0 + $1.seconds * ($1.cpu ?? 0) } / seconds
     }
+    var cpuCoverage: Double {
+        guard validTimeline, duration > 0 else { return 0 }
+        return intervals.filter { $0.cpu != nil }.reduce(0) { $0 + $1.seconds } / duration
+    }
+    var matchesRequestedWindow: Bool {
+        guard let requestedWindow else { return true } // Older in-memory reports remain supported.
+        return samples.count == requestedWindow.targetSamples && abs(duration - requestedWindow.seconds) <= 3
+    }
     var isSufficient: Bool {
-        validTimeline && intervals.filter { $0.cpu != nil }.count >= max(5, Int(ceil(Double(intervals.count) * 0.8)))
+        validTimeline && matchesRequestedWindow && cpuCoverage >= 0.8
+            && intervals.filter { $0.cpu != nil }.count >= max(5, Int(ceil(Double(intervals.count) * 0.8)))
     }
     var sustainedHighCPU: Bool {
         guard isSufficient else { return false }
@@ -125,7 +135,8 @@ struct PerformanceReport: Sendable {
               let first = before.averageCPU, let second = after.averageCPU else {
             return "المقارنة محتاجة قياسين كاملين بالترتيب، بفاصل أقل من نص ساعة وقياس أخير حديث." 
         }
-        guard before.samples.count == after.samples.count,
+        guard before.requestedWindow == nil || after.requestedWindow == nil || before.requestedWindow == after.requestedWindow,
+              before.samples.count == after.samples.count,
               abs(before.duration - after.duration) <= 3 else {
             return "المقارنة محتاجة نفس مدة القياس قبل وبعد؛ أعد القياس بنفس الإعدادات."
         }

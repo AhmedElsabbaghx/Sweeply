@@ -4,6 +4,7 @@ import AppKit
 struct AdvisorView: View {
     @EnvironmentObject var model: AppModel
     @State private var evidenceExpanded = false
+    @State private var evidenceDate = Date()
     private var query: String { model.advisorQuery }
     private var goal: DiagnosisGoal { model.advisorGoal }
     @State private var disk = DiskInfo.current()
@@ -18,7 +19,7 @@ struct AdvisorView: View {
         }
         return DiagnosisEngine.plan(goal: goal, evidence: .init(diskTotal: disk.total, diskFree: disk.free,
             cleanupState: state, cleanupBytes: model.junkTotal, scannedAt: model.junkScan.report?.finishedAt,
-            performance: model.performance.report))
+            performance: model.performance.report), now: evidenceDate)
     }
 
     var body: some View {
@@ -96,6 +97,8 @@ struct AdvisorView: View {
                 .padding(24)
             }
         }
+        .onReceive(model.performance.$report) { _ in evidenceDate = Date() }
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { evidenceDate = $0 }
     }
 
     private func analyze() {
