@@ -1065,6 +1065,41 @@ final class SafetyChecks {
         expectEqual(FS.fm.fileExists(atPath: original.path), false)
     }
 
+    func testInPlaceContentChangeIsRejectedWithoutReplacingIdentity() throws {
+        let original = try fixtureFile("data/file.txt", content: "original bytes")
+        let item = CleanItem(url: original, size: 14)
+        let handle = try FileHandle(forWritingTo: original)
+        try handle.write(contentsOf: Data("modified bytes".utf8))
+        try handle.close()
+        expectEqual(try FileSnapshot.read(original).identityKey, item.snapshot?.identityKey)
+        var calls = 0
+        let result = TrashService.moveToTrash([item], journal: OperationJournal(directory: root.appendingPathComponent("journal")), move: { _ in calls += 1; return nil })
+        expectEqual(calls, 0)
+        expectEqual(result.trashed.count, 0)
+        expectEqual(result.failed.count, 1)
+        expectEqual(try String(contentsOf: original, encoding: .utf8), "modified bytes")
+    }
+
+    func testNewExclusionAlsoBlocksRestoreWithoutChangingMovedStatus() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let destination = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.argumentDomain) }
+        var arguments = previous
+        arguments[ExclusionPolicy.defaultsKey] = [original.path]
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+        expectEqual(FS.fm.fileExists(atPath: destination.path), true)
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+    }
+
     func testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest() {
         expectEqual(DiagnosisEngine.inferGoal("المساحة بتخلص"), .storage)
         expectEqual(DiagnosisEngine.inferGoal("الماك بطيء"), .slowdown)
@@ -1201,6 +1236,8 @@ var cases: [(String, () throws -> Void)] = [
     ("Execution-time exclusion refuses move and records failure", checks.testNewExclusionAtExecutionPreventsMoveAndRecordsFailure),
     ("Missing source is never a successful move", checks.testMissingSourceNeverReachesMoverOrSuccessJournal),
     ("Missing restore parent does not invent success", checks.testRestoreRefusesMissingOriginalParentWithoutInventingSuccess),
+    ("In-place content edit never reaches mover", checks.testInPlaceContentChangeIsRejectedWithoutReplacingIdentity),
+    ("New exclusion also blocks restore", checks.testNewExclusionAlsoBlocksRestoreWithoutChangingMovedStatus),
     ("Goal routing and unsupported diagnostic requests", checks.testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest),
     ("Partial and stale evidence limits", checks.testDiagnosisDoesNotTrustPartialOrStaleMeasurements),
 ]
