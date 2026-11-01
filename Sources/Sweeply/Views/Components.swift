@@ -120,6 +120,7 @@ struct ItemRow: View {
     let item: CleanItem
     @Binding var isOn: Bool
     var showCheckbox = true
+    @State private var showDetails = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -132,6 +133,13 @@ struct ItemRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
+            if let detail = item.detail, !detail.isEmpty {
+                Button { showDetails = true } label: { Image(systemName: "info.circle") }
+                    .buttonStyle(.borderless)
+                    .help("اقرأ التفاصيل كاملة")
+                    .accessibilityLabel("تفاصيل " + item.name)
+                    .sheet(isPresented: $showDetails) { detailsSheet(detail) }
+            }
             if let date = item.modified {
                 Text(date, format: .dateTime.year().month().day()).font(.caption).foregroundStyle(.secondary)
             }
@@ -146,6 +154,33 @@ struct ItemRow: View {
         }
         .padding(.vertical, 2)
     }
+
+    private func detailsSheet(_ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("تفاصيل العنصر").font(.title2.bold())
+                Spacer()
+                Button("تم") { showDetails = false }.keyboardShortcut(.cancelAction)
+            }
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(item.name).font(.headline).textSelection(.enabled)
+                    Text(detail).textSelection(.enabled)
+                    Divider()
+                    Text("المسار").font(.caption).foregroundStyle(.secondary)
+                    Text(item.url.path).font(.caption).foregroundStyle(.secondary)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(24)
+        .frame(width: 560, height: 360)
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
 }
 
 struct GroupedChecklist: View {
