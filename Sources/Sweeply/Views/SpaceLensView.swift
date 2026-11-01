@@ -73,7 +73,8 @@ struct SpaceLensView: View {
                     if let id = ids.first, let entry = sorted.first(where: { $0.id == id }), entry.isDirectory { open(entry.url) }
                 })
                 .focused($listFocused)
-                .onKeyPress(.space) {
+                .onKeyPress(.space) { press in
+                    guard press.modifiers.intersection([.control, .option, .command]).isEmpty else { return .ignored }
                     guard let id = focusedID, let entry = sorted.first(where: { $0.id == id }), !entry.isDirectory else { return .ignored }
                     quickLookURL = entry.url
                     return .handled
