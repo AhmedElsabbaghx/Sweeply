@@ -12,7 +12,7 @@ struct SmartScanView: View {
     private var evidence: DashboardEvidence {
         .resolve(running: model.isScanningJunk, cancelling: model.junkScan.isCancelling,
                  restored: model.junkScan.isRestored, scopeChanged: model.junkScan.scopeChanged,
-                 outcome: model.junkScan.report?.outcome)
+                 outcome: model.junkScan.report?.outcome, itemCount: model.junkScanned ? model.junkCount : 1)
     }
 
     var body: some View {
@@ -175,7 +175,7 @@ struct JunkView: View {
     private var evidence: DashboardEvidence {
         .resolve(running: model.isScanningJunk, cancelling: model.junkScan.isCancelling,
                  restored: model.junkScan.isRestored, scopeChanged: model.junkScan.scopeChanged,
-                 outcome: model.junkScan.report?.outcome)
+                 outcome: model.junkScan.report?.outcome, itemCount: model.junkScanned ? model.junkCount : 1)
     }
 
     var body: some View {
@@ -190,7 +190,7 @@ struct JunkView: View {
             }
             HStack(spacing: 12) {
                 ScanEvidencePill(evidence: evidence)
-                Text("راجع الأسباب والاختيارات. النقل للسلة خطوة مستقلة.")
+                Text(evidence == .nothingFound ? "مفيش حاجة تتراجع في النتيجة دي." : "راجع الأسباب والاختيارات. النقل للسلة خطوة مستقلة.")
                     .font(.caption).foregroundStyle(Theme.secondaryText)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 24).padding(.bottom, 12)
@@ -232,6 +232,7 @@ struct LargeFilesView: View {
     @StateObject private var scanJob = ScanCoordinator<[CleanItem]>()
     @State private var scanned = false
     private var scanning: Bool { scanJob.isRunning }
+    private var reviewLocked: Bool { scanning || scanJob.isRestored || scanJob.scopeChanged }
 
     private let sizes = [50, 100, 500, 1000]
     private let ages = [(0, "أي وقت"), (90, "أقدم من 3 شهور"), (180, "أقدم من 6 شهور"), (365, "أقدم من سنة"), (730, "أقدم من سنتين")]
@@ -265,12 +266,7 @@ struct LargeFilesView: View {
             } else if items.isEmpty {
                 EmptyStateView(symbol: "checkmark.seal", title: "مفيش نتائج بالمواصفات دي", message: scanJob.report?.outcome == .partial ? "الفحص جزئي. راجع تفاصيل القراءة قبل تغيير الفلاتر." : "ده اللي ظهر في نطاق الفحص الحالي. جرّب حجم أصغر أو عمر أقل.")
             } else {
-                List(items) { item in
-                    ItemRow(item: item, isOn: Binding(
-                        get: { selected.contains(item.id) },
-                        set: { if $0 { selected.insert(item.id) } else { selected.remove(item.id) } }))
-                }
-                .listStyle(.inset)
+                ItemChecklist(items: items, selected: $selected, selectionEnabled: !reviewLocked)
             }
             Divider()
             TrashActionBar(items: items.filter { selected.contains($0.id) }, onDone: { r in
@@ -278,8 +274,9 @@ struct LargeFilesView: View {
             },
                            selectableCount: items.count,
                            onSelectAll: { on in selected = on ? Set(items.map(\.id)) : [] })
-                .disabled(scanning || scanJob.isRestored || scanJob.scopeChanged)
+                .disabled(reviewLocked)
         }
+        .onChange(of: reviewLocked) { _, locked in if locked { selected = [] } }
         .onDisappear { scanJob.cancel() }
         .task {
             await scanJob.restoreCached(key: .large, configuration: "large-\(minMB)-\(age)")
@@ -310,6 +307,7 @@ struct DuplicatesView: View {
     @StateObject private var scanJob = ScanCoordinator<[CleanGroup]>()
     @State private var scanned = false
     private var scanning: Bool { scanJob.isRunning }
+    private var reviewLocked: Bool { scanning || scanJob.isRestored || scanJob.scopeChanged }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -324,10 +322,11 @@ struct DuplicatesView: View {
                 HStack {
                     ForEach(roots, id: \.self) { root in
                         HStack(spacing: 6) {
-                            Image(systemName: "folder.fill").foregroundStyle(Pane.duplicates.tint)
+                            Image(systemName: "folder.fill").foregroundStyle(Pane.duplicates.tint).accessibilityHidden(true)
                             Text(root.lastPathComponent)
                             Button { roots.removeAll { $0 == root } } label: { Image(systemName: "xmark.circle.fill") }
                                 .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(scanning)
+                                .accessibilityLabel("شيل مجلد \(root.lastPathComponent) من الفحص")
                         }
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Theme.card, in: Capsule())
@@ -347,15 +346,16 @@ struct DuplicatesView: View {
             } else if groups.isEmpty {
                 EmptyStateView(symbol: "checkmark.seal", title: "ملقيناش تكرار في الفحص الحالي", message: scanJob.report?.outcome == .partial ? "الفحص جزئي. فيه أماكن أو ملفات مقدرناش نقراها." : "النتيجة تخص المجلدات والملفات اللي اتفحصت بس.")
             } else {
-                GroupedChecklist(groups: groups, selected: $selected, expandedByDefault: true)
+                GroupedChecklist(groups: groups, selected: $selected, expandedByDefault: true, selectionEnabled: !reviewLocked)
             }
             Divider()
             TrashActionBar(items: groups.flatMap(\.items).filter { selected.contains($0.id) },
                            validate: validate, onDone: { _ in Task { await scan() } },
                            selectableCount: groups.reduce(0) { $0 + $1.items.count - 1 },
                            onSelectAll: { on in selected = on ? Set(groups.flatMap { $0.items.dropFirst().map(\.id) }) : [] })
-                .disabled(scanning || scanJob.isRestored || scanJob.scopeChanged)
+                .disabled(reviewLocked)
         }
+        .onChange(of: reviewLocked) { _, locked in if locked { selected = [] } }
         .onDisappear { scanJob.cancel() }
         .task {
             await scanJob.restoreCached(key: .duplicates, configuration: DuplicateFinder.configuration(roots: roots))
@@ -412,6 +412,7 @@ struct TrashView: View {
                 Image(systemName: "trash.circle.fill")
                     .font(.system(size: 96))
                     .foregroundStyle(Pane.trash.tint.gradient)
+                    .accessibilityHidden(true)
                 if model.trashScan.isRunning {
                     ProgressView()
                 } else if model.trashScan.report?.outcome == .cancelled {

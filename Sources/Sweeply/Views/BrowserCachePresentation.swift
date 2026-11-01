@@ -119,10 +119,17 @@ struct BrowserResultSummary: Equatable, Sendable {
             detail = "ده يخص المسارات المعروفة لكل متصفح بس، مش كل ملفات المتصفح على الجهاز."
         } else {
             kind = .partial
-            title = "نتيجة جزئية"
-            detail = report?.workLimitReached == true
-                ? "الفحص وصل لحده قبل قياس كل حاجة. اللي ماتقاسش مجهول، ومش معناه إنه نضيف."
-                : "فيه أماكن ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف."
+            if report?.workLimitReached == true {
+                title = "نتيجة جزئية"
+                detail = "الفحص وصل لحده قبل قياس كل حاجة. اللي ماتقاسش مجهول، ومش معناه إنه نضيف."
+            } else if outcome == .completed {
+                // The scan finished; only browser coverage is limited, so the title must not contradict the status card.
+                title = "تغطية محدودة للمتصفحات"
+                detail = "الفحص خلص، لكن فيه أماكن في المتصفحات ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف."
+            } else {
+                title = "نتيجة جزئية"
+                detail = "فيه أماكن ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف."
+            }
         }
     }
 

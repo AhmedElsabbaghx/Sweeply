@@ -229,7 +229,7 @@ struct SpaceLensView: View {
             }
             Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(entry.url.lastPathComponent)
                 GeometryReader { geo in
                     Capsule().fill(Pane.spaceLens.tint.opacity(0.12))
                         .overlay(alignment: .leading) {

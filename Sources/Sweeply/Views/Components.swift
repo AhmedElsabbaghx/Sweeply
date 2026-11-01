@@ -131,36 +131,44 @@ struct ScanningView: View {
 
 // MARK: - Item rows & checklists
 
+private extension String {
+    /// Slashes and "~" are neutral characters, so a path inside right-to-left text reads scrambled.
+    var looksLikePath: Bool { hasPrefix("~/") || hasPrefix("/") }
+}
+
 struct ItemRow: View {
     let item: CleanItem
     @Binding var isOn: Bool
     var showCheckbox = true
     var selectionEnabled = true
-    @State private var showDetails = false
+    let showDetails: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
             if showCheckbox {
                 Toggle("", isOn: $isOn).toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
+                    .accessibilityLabel("ضيف \(item.name) لمراجعة النقل للسلة")
             }
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().frame(width: 24, height: 24)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).lineLimit(1).truncationMode(.middle)
-                Text(item.detail ?? item.url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~"))
+                Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name)
+                let location = item.detail ?? item.url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~")
+                Text(location)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .environment(\.layoutDirection, location.looksLikePath ? .leftToRight : .rightToLeft)
             }
             Spacer()
-            if let detail = item.detail, !detail.isEmpty {
-                Button { showDetails = true } label: { Image(systemName: "info.circle") }
-                    .buttonStyle(.borderless)
-                    .help("اقرأ التفاصيل كاملة")
-                    .accessibilityLabel("تفاصيل " + item.name)
-                    .sheet(isPresented: $showDetails) { detailsSheet(detail) }
-            }
+            // Always available, so a truncated name stays readable without a pointer and while selection is locked.
+            Button(action: showDetails) { Image(systemName: "info.circle") }
+                .buttonStyle(.borderless)
+                .help("اقرأ التفاصيل كاملة")
+                .accessibilityLabel("تفاصيل " + item.name)
             if let date = item.modified {
                 Text(date, format: .dateTime.year().month().day()).font(.caption).foregroundStyle(.secondary)
+                    .frame(minWidth: 88, alignment: .trailing)
             }
             Text(item.size.bytes).monospacedDigit().frame(minWidth: 72, alignment: .trailing)
             Button {
@@ -170,22 +178,32 @@ struct ItemRow: View {
             }
             .buttonStyle(.borderless)
             .help("اعرضه في Finder")
+            .accessibilityLabel("اعرض \(item.name) في Finder")
         }
         .padding(.vertical, 6)
     }
+}
 
-    private func detailsSheet(_ detail: String) -> some View {
+/// Full name, reason and path for one item. Escape closes it.
+struct ItemDetailSheet: View {
+    let item: CleanItem
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("تفاصيل العنصر").font(.title2.bold())
+                Text("تفاصيل العنصر").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("تم") { showDetails = false }.keyboardShortcut(.cancelAction)
+                Button("تم") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Divider()
-            ScrollView {
+            KeyboardScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(item.name).font(.headline).textSelection(.enabled)
-                    Text(detail).textSelection(.enabled)
+                    if let detail = item.detail, !detail.isEmpty {
+                        Text(detail).textSelection(.enabled)
+                            .environment(\.layoutDirection, detail.looksLikePath ? .leftToRight : .rightToLeft)
+                    }
                     Divider()
                     Text("المسار").font(.caption).foregroundStyle(.secondary)
                     Text(item.url.path).font(.caption).foregroundStyle(.secondary)
@@ -193,13 +211,130 @@ struct ItemRow: View {
                         .textSelection(.enabled)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 12)
             }
         }
         .padding(24)
         .frame(width: 560, height: 360)
         .environment(\.layoutDirection, .rightToLeft)
     }
+}
 
+/// Bounded native scrolling that also follows arrows and Page Up/Down without Full Keyboard Access.
+struct KeyboardScrollView<Content: View>: View {
+    @ViewBuilder let content: Content
+    @StateObject private var scrolling = KeyboardScrolling()
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollView {
+            content.background(KeyboardScrollLocator(scrolling: scrolling).accessibilityHidden(true))
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown], phases: [.down, .repeat]) { press in
+            guard press.modifiers.intersection([.control, .option, .command]).isEmpty else { return .ignored }
+            return scrolling.move(forward: press.key == .downArrow || press.key == .pageDown,
+                                  page: press.key == .pageUp || press.key == .pageDown) ? .handled : .ignored
+        }
+        .onAppear { focused = true }
+    }
+}
+
+/// Scroll by visible distance, so a single section longer than the viewport remains keyboard-readable.
+@MainActor
+private final class KeyboardScrolling: ObservableObject {
+    weak var scrollView: NSScrollView?
+
+    func move(forward: Bool, page: Bool) -> Bool {
+        guard let scrollView, let document = scrollView.documentView else { return false }
+        let clip = scrollView.contentView
+        let line = max(1, scrollView.verticalLineScroll)
+        let distance = page ? max(line, clip.bounds.height - scrollView.verticalPageScroll) : line
+        let minimum = document.bounds.minY
+        let maximum = max(minimum, document.bounds.maxY - clip.bounds.height)
+        var origin = clip.bounds.origin
+        origin.y = min(max(origin.y + (forward == document.isFlipped ? distance : -distance), minimum), maximum)
+        clip.scroll(to: origin)
+        scrollView.reflectScrolledClipView(clip)
+        return true
+    }
+}
+
+/// Locates this view's own enclosing native scroller; it installs no window/global event monitor.
+private struct KeyboardScrollLocator: NSViewRepresentable {
+    let scrolling: KeyboardScrolling
+    func makeNSView(context: Context) -> Locator {
+        let view = Locator(); view.scrolling = scrolling; return view
+    }
+    func updateNSView(_ view: Locator, context: Context) { view.scrolling = scrolling; view.connect() }
+
+    final class Locator: NSView {
+        weak var scrolling: KeyboardScrolling?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); connect() }
+        override func viewDidMoveToSuperview() { super.viewDidMoveToSuperview(); connect() }
+        func connect() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.scrolling?.scrollView = self.enclosingScrollView
+            }
+        }
+    }
+}
+
+/// Keyboard parity for review lists: arrows move, Space toggles, Return reads, Escape comes back to the same row.
+private struct ChecklistKeyboard: ViewModifier {
+    @Binding var detail: CleanItem?
+    let rowID: UUID?
+    /// Returns false when Space has nothing to do on this row, so it stays with the system.
+    let toggle: (UUID) -> Bool
+    /// Returns false when Return has nothing to do on this row.
+    let activate: (UUID) -> Bool
+    @FocusState private var listFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($listFocused)
+            // Down only, so holding a key cannot flip a checkbox repeatedly. Modified keys stay with VoiceOver and the system.
+            .onKeyPress(keys: [.space, .return], phases: .down) { press in
+                guard press.modifiers.intersection([.control, .option, .command]).isEmpty, let rowID else { return .ignored }
+                return (press.key == .return ? activate(rowID) : toggle(rowID)) ? .handled : .ignored
+            }
+            .sheet(item: $detail, onDismiss: { listFocused = true }) { ItemDetailSheet(item: $0) }
+    }
+}
+
+/// A flat review list. Reading stays available when selection is locked.
+struct ItemChecklist: View {
+    let items: [CleanItem]
+    @Binding var selected: Set<UUID>
+    var selectionEnabled = true
+    @State private var rowID: UUID?
+    @State private var detail: CleanItem?
+
+    var body: some View {
+        List(items, selection: $rowID) { item in
+            ItemRow(item: item, isOn: Binding(
+                get: { selected.contains(item.id) },
+                set: {
+                    guard selectionEnabled else { return }
+                    if $0 { selected.insert(item.id) } else { selected.remove(item.id) }
+                }), selectionEnabled: selectionEnabled, showDetails: { detail = item })
+                .tag(item.id)
+        }
+        .listStyle(.inset)
+        .modifier(ChecklistKeyboard(detail: $detail, rowID: rowID, toggle: { id in
+            guard selectionEnabled, items.contains(where: { $0.id == id }) else { return false }
+            if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+            return true
+        }, activate: { id in
+            guard let item = items.first(where: { $0.id == id }) else { return false }
+            detail = item
+            return true
+        }))
+    }
 }
 
 struct GroupedChecklist: View {
@@ -207,30 +342,56 @@ struct GroupedChecklist: View {
     @Binding var selected: Set<UUID>
     var expandedByDefault = false
     var selectionEnabled = true
+    @State private var rowID: UUID?
+    @State private var detail: CleanItem?
+    /// Keyed by title: a new scan makes new group IDs and must not fold what the person opened.
+    @State private var flipped: Set<String> = []
 
     var body: some View {
-        List {
+        List(selection: $rowID) {
             ForEach(groups) { group in
-                GroupSection(group: group, selected: $selected, expanded: expandedByDefault,
-                             selectionEnabled: selectionEnabled)
+                GroupSection(group: group, selected: $selected, expanded: expansion(group),
+                             selectionEnabled: selectionEnabled, showDetails: { detail = $0 })
             }
         }
         .listStyle(.inset(alternatesRowBackgrounds: false))
+        .modifier(ChecklistKeyboard(detail: $detail, rowID: rowID, toggle: toggle, activate: activate))
+    }
+
+    private func expansion(_ group: CleanGroup) -> Binding<Bool> {
+        Binding(get: { flipped.contains(group.title) != expandedByDefault },
+                set: { if $0 == expandedByDefault { flipped.remove(group.title) } else { flipped.insert(group.title) } })
+    }
+
+    private func toggle(_ id: UUID) -> Bool {
+        guard selectionEnabled else { return false }
+        if let group = groups.first(where: { $0.id == id }) {
+            let on = !group.items.allSatisfy { selected.contains($0.id) }
+            group.items.forEach { if on { selected.insert($0.id) } else { selected.remove($0.id) } }
+            return true
+        }
+        guard groups.contains(where: { $0.items.contains { $0.id == id } }) else { return false }
+        if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+        return true
+    }
+
+    private func activate(_ id: UUID) -> Bool {
+        if let group = groups.first(where: { $0.id == id }) {
+            expansion(group).wrappedValue.toggle()
+            return true
+        }
+        guard let item = groups.lazy.flatMap(\.items).first(where: { $0.id == id }) else { return false }
+        detail = item
+        return true
     }
 }
 
 private struct GroupSection: View {
     let group: CleanGroup
     @Binding var selected: Set<UUID>
-    @State var expanded: Bool
+    @Binding var expanded: Bool
     let selectionEnabled: Bool
-
-    init(group: CleanGroup, selected: Binding<Set<UUID>>, expanded: Bool, selectionEnabled: Bool) {
-        self.group = group
-        self._selected = selected
-        self._expanded = State(initialValue: expanded)
-        self.selectionEnabled = selectionEnabled
-    }
+    let showDetails: (CleanItem) -> Void
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
@@ -240,7 +401,8 @@ private struct GroupSection: View {
                     set: {
                         guard selectionEnabled else { return }
                         if $0 { selected.insert(item.id) } else { selected.remove(item.id) }
-                    }), selectionEnabled: selectionEnabled)
+                    }), selectionEnabled: selectionEnabled, showDetails: { showDetails(item) })
+                    .tag(item.id)
             }
         } label: {
             HStack(spacing: 10) {
@@ -252,7 +414,8 @@ private struct GroupSection: View {
                     }))
                     .toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
-                Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22)
+                    .accessibilityLabel("اختار كل عناصر \(group.title)")
+                Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(group.title).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
                     Text(group.subtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).help(group.subtitle)
@@ -263,6 +426,7 @@ private struct GroupSection: View {
                     .foregroundStyle(Theme.secondaryText).lineLimit(1).layoutPriority(1)
             }
             .padding(.vertical, 8).padding(.horizontal, 12)
+            .tag(group.id)
         }
     }
 }
@@ -290,34 +454,29 @@ struct TrashActionBar: View {
     private var reviewedItems: [CleanItem] { FileActionValidator.normalized(items) }
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(reviewedItems.count) عنصر للمراجعة").font(.caption).foregroundStyle(.secondary)
-                Text(reviewedItems.totalSize.bytes).font(.title3.bold()).monospacedDigit()
+        // A narrow detail column can't hold everything on one row; wrap instead of clipping the action.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                summary
+                selectAllButton
+                Spacer()
+                reversibleHint
+                if working { ProgressView().controlSize(.small) }
+                trashButton
             }
-            if let onSelectAll {
-                let allPicked = selectableCount > 0 && items.count >= selectableCount
-                Button {
-                    onSelectAll(!allPicked)
-                } label: {
-                    Label(allPicked ? "شيل الاختيار" : "اختار الكل",
-                          systemImage: allPicked ? "checklist.unchecked" : "checklist.checked")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    summary
+                    Spacer()
+                    selectAllButton
                 }
-                .keyboardShortcut(selectAllShortcut ? KeyboardShortcut("a") : nil)
-                .disabled(selectableCount == 0 || working)
-                .help(selectAllShortcut ? "اختار الكل (⌘A)" : "اختار الكل")
+                HStack(spacing: 10) {
+                    reversibleHint.lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if working { ProgressView().controlSize(.small) }
+                    trashButton
+                }
             }
-            Spacer()
-            Label("كل حاجة بتروح السلة وتقدر ترجعها", systemImage: "arrow.uturn.backward.circle")
-                .font(.caption).foregroundStyle(.secondary)
-            if working { ProgressView().controlSize(.small) }
-            Button {
-                if let msg = validate?() { blockMessage = msg } else { showConfirm = true }
-            } label: {
-                Label("راجع وانقل للسلة", systemImage: "trash")
-            }
-            .buttonStyle(BrandButtonStyle())
-            .disabled(items.isEmpty || working)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -341,6 +500,43 @@ struct TrashActionBar: View {
         } message: {
             Text(resultMessage)
         }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(reviewedItems.count) عنصر للمراجعة").font(.caption).foregroundStyle(.secondary)
+            Text(reviewedItems.totalSize.bytes).font(.title3.bold()).monospacedDigit()
+        }
+    }
+
+    @ViewBuilder private var selectAllButton: some View {
+        if let onSelectAll {
+            let allPicked = selectableCount > 0 && items.count >= selectableCount
+            Button {
+                onSelectAll(!allPicked)
+            } label: {
+                Label(allPicked ? "شيل الاختيار" : "اختار الكل",
+                      systemImage: allPicked ? "checklist.unchecked" : "checklist.checked")
+            }
+            .keyboardShortcut(selectAllShortcut ? KeyboardShortcut("a") : nil)
+            .disabled(selectableCount == 0 || working)
+            .help(selectAllShortcut ? "اختار الكل (⌘A)" : "اختار الكل")
+        }
+    }
+
+    private var reversibleHint: some View {
+        Label("كل حاجة بتروح السلة وتقدر ترجعها", systemImage: "arrow.uturn.backward.circle")
+            .font(.caption).foregroundStyle(.secondary)
+    }
+
+    private var trashButton: some View {
+        Button {
+            if let msg = validate?() { blockMessage = msg } else { showConfirm = true }
+        } label: {
+            Label("راجع وانقل للسلة", systemImage: "trash")
+        }
+        .buttonStyle(BrandButtonStyle())
+        .disabled(items.isEmpty || working)
     }
 
     private var resultMessage: String {
@@ -412,7 +608,7 @@ struct ConfirmTrashSheet: View {
                 ForEach(allowed) { item in
                     HStack {
                         Text(item.url.path.replacingOccurrences(of: FS.home.path, with: "~"))
-                            .lineLimit(1).truncationMode(.middle)
+                            .lineLimit(1).truncationMode(.middle).help(item.url.path)
                         Spacer()
                         Text(item.size.bytes).monospacedDigit().foregroundStyle(.secondary)
                     }
@@ -421,7 +617,7 @@ struct ConfirmTrashSheet: View {
                 if !blocked.isEmpty {
                     Section("محمي — مش هيتلمس") {
                         ForEach(blocked) { item in
-                            Label(item.url.path, systemImage: "lock.fill").foregroundStyle(.secondary).lineLimit(1)
+                            Label(item.url.path, systemImage: "lock.fill").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(item.url.path)
                         }
                     }
                 }
