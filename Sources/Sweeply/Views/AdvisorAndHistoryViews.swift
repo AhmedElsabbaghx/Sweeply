@@ -3,7 +3,6 @@ import AppKit
 
 struct AdvisorView: View {
     @EnvironmentObject var model: AppModel
-    @State private var evidenceExpanded = false
     @State private var evidenceDate = Date()
     private var query: String { model.advisorQuery }
     private var goal: DiagnosisGoal { model.advisorGoal }
@@ -22,83 +21,139 @@ struct AdvisorView: View {
             performance: model.performance.report), now: evidenceDate)
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            PaneHeader(pane: .advisor)
-            ScanStatusView(scan: model.junkScan)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("إيه اللي عايز تحسّنه؟").font(.title2.bold())
-                        HStack {
-                            TextField("مثال: المساحة بتخلص، أو الماك بطيء", text: $model.advisorQuery)
-                                .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
-                                .environment(\.layoutDirection, .leftToRight).onSubmit { analyze() }
-                            Button("حلّل المشكلة") { analyze() }.buttonStyle(BrandButtonStyle())
-                        }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160))], alignment: .leading, spacing: 10) {
-                            ForEach(DiagnosisGoal.allCases.filter { $0 != .unsupported }) { option in
-                                Button {
-                                    model.advisorGoal = option
-                                    model.advisorQuery = option.title
-                                    disk = DiskInfo.current()
-                                } label: {
-                                    Label(option.title, systemImage: goal == option ? "checkmark.circle.fill" : "circle")
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                        Text("مساعد محلي بقواعد ومؤشرات واضحة. سؤالك وأسماء ملفاتك مش بتترفع لخادم، ومفيش حذف تلقائي.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(20).background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+    private var shown: AdvisorPresentation {
+        AdvisorPresentation(plan: plan, scanNotCounted: model.junkScan.report != nil && (model.junkScan.isRestored || model.junkScan.scopeChanged))
+    }
 
-                    Text(plan.title).font(.title2.bold())
-                    if goal == .slowdown || goal == .general {
-                        PerformanceCaptureView(capture: model.performance)
-                    }
-                    if let limitation = plan.limitations.first {
-                        Label(limitation, systemImage: "info.circle")
-                            .font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    DisclosureGroup(isExpanded: $evidenceExpanded) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            if !plan.facts.isEmpty {
-                                Text("اللي عندنا عليه بيانات").font(.headline)
-                                ForEach(plan.facts, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
-                            }
-                            if !plan.limitations.isEmpty {
-                                Text("اللي لسه محتاج تحقق").font(.headline)
-                                ForEach(plan.limitations, id: \.self) { Text($0).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                            }
-                        }.padding(.top, 12)
-                    } label: {
-                        Label("بيانات التشخيص وحدوده", systemImage: "list.bullet.rectangle")
-                    }
-                    .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
-                    Text("الخطوات المقترحة بالترتيب").font(.title3.bold())
-                    ForEach(Array(plan.steps.enumerated()), id: \.element.id) { index, step in
-                        HStack(alignment: .top, spacing: 14) {
-                            Text("\(index + 1)").font(.headline).foregroundStyle(Theme.accent)
-                                .frame(width: 28, height: 28).background(Theme.accent.opacity(0.12), in: Circle())
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(step.action.title).font(.headline)
-                                Text(step.reason).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer(minLength: 8)
-                            Button(step.action == .cleanup ? "ابدأ الفحص" : "افتح الأداة") { open(step.action) }
-                                .disabled(step.action == .cleanup && model.isScanningJunk)
-                        }
-                        .padding(18).background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
-                    }
+    var body: some View {
+        let shown = shown
+        return VStack(spacing: 0) {
+            PaneHeader(pane: .advisor)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    goalSection
+                    evidenceSection(shown)
+                    nextSection(shown)
                 }
-                .padding(24)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
             }
         }
         .onReceive(model.performance.$report) { _ in evidenceDate = Date() }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { evidenceDate = $0 }
+    }
+
+    private var goalSection: some View {
+        AdvisorCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("إيه اللي عايز تحسّنه؟").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 12) {
+                    TextField("مثال: المساحة بتخلص، أو الماك بطيء", text: $model.advisorQuery)
+                        .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+                        .environment(\.layoutDirection, .leftToRight).onSubmit { analyze() }
+                        .accessibilityLabel("اوصف المشكلة")
+                    Button("حلّل المشكلة") { analyze() }.buttonStyle(BrandButtonStyle())
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8)], alignment: .leading, spacing: 8) {
+                    ForEach(DiagnosisGoal.allCases.filter { $0 != .unsupported }) { option in
+                        Button {
+                            model.advisorGoal = option
+                            model.advisorQuery = option.title
+                            disk = DiskInfo.current()
+                        } label: {
+                            Label(option.title, systemImage: goal == option ? "checkmark.circle.fill" : "circle")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(goal == option ? Theme.accent : nil)
+                        .accessibilityAddTraits(goal == option ? .isSelected : [])
+                    }
+                }
+                Text("مساعد محلي بقواعد ومؤشرات واضحة. سؤالك وأسماء ملفاتك مش بتترفع لخادم، ومفيش حذف تلقائي.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func evidenceSection(_ shown: AdvisorPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AdvisorSectionTitle(title: "الأدلة", detail: shown.evidenceTitle,
+                                symbol: shown.evidenceLevel == .available ? "doc.text.magnifyingglass" : "exclamationmark.triangle",
+                                warns: shown.evidenceLevel != .available)
+            // Sits with the evidence because the scan is evidence; its own margins are cancelled to align the cards.
+            ScanStatusView(scan: model.junkScan).padding(.horizontal, -20).padding(.vertical, -12)
+            HStack(alignment: .top, spacing: 12) {
+                AdvisorCard { evidenceColumn("اللي عندنا عليه بيانات", shown.facts, empty: "مفيش بيانات مقروءة دلوقتي.", symbol: "checkmark.circle", tint: Theme.accent) }
+                AdvisorCard { evidenceColumn("اللي لسه محتاج تحقق", shown.limitations, empty: "مفيش حدود مسجلة للبيانات المعروضة.", symbol: "questionmark.circle", tint: Theme.warningText) }
+            }
+        }
+    }
+
+    private func evidenceColumn(_ title: String, _ lines: [String], empty: String, symbol: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            if lines.isEmpty {
+                Text(empty).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(lines, id: \.self) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true)
+                    Text(line).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func nextSection(_ shown: AdvisorPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AdvisorSectionTitle(title: "الخطوة الجاية", detail: shown.planTitle, symbol: "arrow.forward.circle", warns: false)
+            if let step = shown.nextStep {
+                AdvisorCard(raised: true) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(step.action.title).font(.headline)
+                            Text(step.reason).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        Button(AdvisorPresentation.actionTitle(step.action)) { open(step.action) }
+                            .buttonStyle(BrandButtonStyle())
+                            .disabled(step.action == .cleanup && model.isScanningJunk)
+                            .accessibilityLabel(step.action.title)
+                    }
+                }
+            }
+            if goal == .slowdown || goal == .general {
+                PerformanceCaptureView(capture: model.performance)
+            }
+            if !shown.laterSteps.isEmpty {
+                Text("بعد كده").font(.headline).padding(.top, 4).accessibilityAddTraits(.isHeader)
+                ForEach(Array(shown.laterSteps.enumerated()), id: \.element.id) { index, step in
+                    laterStep(step, number: index + 2)
+                }
+            }
+            Text(AdvisorPresentation.caution).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func laterStep(_ step: DiagnosticStep, number: Int) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(number)").font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: 24, height: 24).background(.quaternary, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(step.action.title).font(.body.weight(.semibold))
+                Text(step.reason).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            Button(AdvisorPresentation.actionTitle(step.action)) { open(step.action) }
+                .disabled(step.action == .cleanup && model.isScanningJunk)
+                .accessibilityLabel(step.action.title)
+        }
+        .padding(.vertical, 8)
     }
 
     private func analyze() {
@@ -115,6 +170,36 @@ struct AdvisorView: View {
         case .applications: model.pane = .uninstaller
         case .duplicates: model.pane = .duplicates
         case .history: model.pane = .history
+        }
+    }
+}
+
+private struct AdvisorCard<Content: View>: View {
+    var raised = false
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(raised ? Theme.accent.opacity(0.1) : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(raised ? Theme.accent.opacity(0.45) : Color.primary.opacity(0.1)))
+    }
+}
+
+private struct AdvisorSectionTitle: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let warns: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Label(detail, systemImage: symbol).font(.callout)
+                .foregroundStyle(warns ? Theme.warningText : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

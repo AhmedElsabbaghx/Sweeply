@@ -81,11 +81,13 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $model.pane) {
                 Section("نظرة عامة") { row(.smart); row(.advisor); row(.monitor); row(.history) }
-                Section("تنظيف") { row(.junk); row(.browserCache); row(.large); row(.spaceLens); row(.duplicates); row(.trash) }
-                Section("التطبيقات") { row(.uninstaller); row(.login) }
+                Section("تنظيف") { row(.junk); row(.browserCache); row(.large); row(.duplicates) }
+                Section("المساحة والتطبيقات") { row(.spaceLens); row(.trash); row(.uninstaller); row(.login) }
             }
+            .listStyle(.sidebar)
+            .tint(Theme.accent)
             .safeAreaInset(edge: .top) { brand }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 320)
+            .navigationSplitViewColumnWidth(min: 220, ideal: 232, max: 280)
         } detail: {
             detail
                 .background(Theme.background)
@@ -93,24 +95,29 @@ struct ContentView: View {
     }
 
     private var brand: some View {
-        HStack(spacing: 10) {
-            LogoMark(size: 34)
+        HStack(spacing: 12) {
+            LogoMark(size: 32).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Sweeply").font(.system(size: 18, weight: .heavy, design: .rounded))
+                Text("Sweeply").font(.headline)
                 Text("ماكك نضيف وخفيف").font(.caption).foregroundStyle(.secondary)
             }
+            .accessibilityElement(children: .combine)
             Spacer()
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
     }
 
     private func row(_ pane: Pane) -> some View {
+        // One quiet symbol color, so selection is the strongest thing in the column.
         Label {
-            Text(pane.title)
+            Text(pane.title).lineLimit(1)
         } icon: {
-            IconTile(symbol: pane.symbol, tint: pane.tint, size: 22)
+            Image(systemName: pane.symbol).accessibilityHidden(true)
         }
+        .listItemTint(Theme.accent)
+        .help(pane.subtitle)
+        .accessibilityHint(pane.subtitle)
         .tag(pane)
     }
 
