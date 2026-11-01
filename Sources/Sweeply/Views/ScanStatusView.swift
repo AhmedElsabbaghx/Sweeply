@@ -3,6 +3,10 @@ import AppKit
 
 struct ScanStatusView<Value>: View {
     @ObservedObject var scan: ScanCoordinator<Value>
+    /// Names what was scanned when a pane shows more than one status.
+    var scope: String? = nil
+    /// Drops the explanation so a secondary status doesn't squeeze the list at small sizes.
+    var compact = false
     @ObservedObject private var exclusions = ScanExclusions.shared
     @State private var showIssues = false
 
@@ -11,10 +15,10 @@ struct ScanStatusView<Value>: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     if scan.isRunning { ProgressView().controlSize(.small) }
-                    else { Image(systemName: symbol).foregroundStyle(tint) }
+                    else { Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(title).font(.headline)
-                        Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                        Text(scope.map { "\($0): \(title)" } ?? title).font(.headline)
+                        if !compact { Text(subtitle).font(.callout).foregroundStyle(.secondary) }
                     }
                     Spacer(minLength: 12)
                     if scan.isRunning {
@@ -59,7 +63,7 @@ struct ScanStatusView<Value>: View {
                 Button("تم") { showIssues = false }.keyboardShortcut(.cancelAction)
             }
             Divider()
-            ScrollView {
+            KeyboardScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(scan.progress.issues) { issue in
                         HStack(alignment: .top, spacing: 8) {

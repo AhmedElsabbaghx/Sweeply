@@ -105,7 +105,7 @@ struct PerformanceCaptureView: View {
                 Button("تم") { showEvidence = false }.keyboardShortcut(.cancelAction)
             }
             Divider()
-            ScrollView {
+            KeyboardScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let report = capture.report {
                         Text(report.capturedAt, format: .dateTime.day().month().hour().minute().second())

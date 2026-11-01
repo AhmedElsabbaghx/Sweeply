@@ -29,7 +29,7 @@ struct ScanExclusionsView: View {
                     Text("لسه مفيش مسارات مستثناة.").foregroundStyle(.secondary)
                     Spacer()
                 } else {
-                    ScrollView {
+                    KeyboardScrollView {
                         VStack(alignment: .leading, spacing: 14) {
                             ForEach(exclusions.paths, id: \.self) { path in
                                 HStack(alignment: .top) {
@@ -37,6 +37,7 @@ struct ScanExclusionsView: View {
                                         .environment(\.layoutDirection, .leftToRight)
                                     Spacer(minLength: 10)
                                     Button("إزالة الاستثناء") { exclusions.remove(path) }
+                                        .accessibilityLabel("إزالة استثناء \(path)")
                                 }
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)

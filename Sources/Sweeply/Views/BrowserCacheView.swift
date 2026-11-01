@@ -261,7 +261,7 @@ struct BrowserCacheView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(location.name).lineLimit(1).truncationMode(.middle)
+                Text(location.name).lineLimit(1).truncationMode(.middle).help(location.name)
                 Text(location.url.path).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).help(location.url.path)
                     .environment(\.layoutDirection, .leftToRight)
@@ -344,8 +344,6 @@ private struct BrowserDetailSheet: View {
     let detail: BrowserDetail
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
-    @StateObject private var scrolling = BrowserDetailScrolling()
-    @FocusState private var scrollFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -354,7 +352,7 @@ private struct BrowserDetailSheet: View {
             Text("التفاصيل لقطة وقت فتح النافذة؛ الحالة ممكن تتغيّر. الاختيار والنقل من القائمة بعد إغلاقها.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
-            ScrollView {
+            KeyboardScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(detail.sections) { section in
                         VStack(alignment: .leading, spacing: 4) {
@@ -370,15 +368,6 @@ private struct BrowserDetailSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.trailing, 12)
-                .background(BrowserDetailScrollLocator(scrolling: scrolling).accessibilityHidden(true))
-            }
-            .focusable()
-            .focusEffectDisabled()
-            .focused($scrollFocused)
-            .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown], phases: [.down, .repeat]) { press in
-                guard press.modifiers.intersection([.control, .option, .command]).isEmpty else { return .ignored }
-                return scrolling.move(forward: press.key == .downArrow || press.key == .pageDown,
-                                      page: press.key == .pageUp || press.key == .pageDown) ? .handled : .ignored
             }
             Divider()
             HStack {
@@ -394,48 +383,5 @@ private struct BrowserDetailSheet: View {
         .padding(22)
         .frame(width: 560, height: 420)
         .environment(\.layoutDirection, .rightToLeft)
-        .onAppear { scrollFocused = true }
-    }
-}
-
-/// Scroll by visible distance, so a single section longer than the viewport remains keyboard-readable.
-@MainActor
-private final class BrowserDetailScrolling: ObservableObject {
-    weak var scrollView: NSScrollView?
-
-    func move(forward: Bool, page: Bool) -> Bool {
-        guard let scrollView, let document = scrollView.documentView else { return false }
-        let clip = scrollView.contentView
-        let line = max(1, scrollView.verticalLineScroll)
-        let distance = page ? max(line, clip.bounds.height - scrollView.verticalPageScroll) : line
-        let minimum = document.bounds.minY
-        let maximum = max(minimum, document.bounds.maxY - clip.bounds.height)
-        var origin = clip.bounds.origin
-        origin.y = min(max(origin.y + (forward == document.isFlipped ? distance : -distance), minimum), maximum)
-        clip.scroll(to: origin)
-        scrollView.reflectScrolledClipView(clip)
-        return true
-    }
-}
-
-/// Locates this sheet's own enclosing native scroller; it installs no window/global event monitor.
-private struct BrowserDetailScrollLocator: NSViewRepresentable {
-    let scrolling: BrowserDetailScrolling
-    func makeNSView(context: Context) -> Locator {
-        let view = Locator(); view.scrolling = scrolling; return view
-    }
-    func updateNSView(_ view: Locator, context: Context) { view.scrolling = scrolling; view.connect() }
-
-    final class Locator: NSView {
-        weak var scrolling: BrowserDetailScrolling?
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); connect() }
-        override func viewDidMoveToSuperview() { super.viewDidMoveToSuperview(); connect() }
-        func connect() {
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.scrolling?.scrollView = self.enclosingScrollView
-            }
-        }
     }
 }

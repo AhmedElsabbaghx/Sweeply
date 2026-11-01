@@ -16,6 +16,7 @@ struct UninstallerView: View {
     @State private var leftovers: [CleanItem] = []
     @State private var selected: Set<UUID> = []
     private var loadingLeftovers: Bool { leftoverJob.isRunning }
+    private var leftoversLocked: Bool { loadingLeftovers || loading || leftoverJob.report?.outcome == .cancelled || leftoverJob.scopeChanged }
 
     private var filtered: [AppInfo] {
         search.isEmpty ? apps : apps.filter { $0.name.localizedCaseInsensitiveContains(search) }
@@ -27,8 +28,8 @@ struct UninstallerView: View {
                 Button { Task { await load() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(loading)
             }
             ScanExclusionsView()
-            ScanStatusView(scan: appJob)
-            ScanStatusView(scan: leftoverJob)
+            ScanStatusView(scan: appJob, scope: "قايمة التطبيقات", compact: chosen != nil && !loading)
+            ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق")
             Divider()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
@@ -40,9 +41,9 @@ struct UninstallerView: View {
                     } else {
                         List(filtered, selection: Binding(get: { chosen?.id }, set: { id in pick(apps.first { $0.id == id }) })) { app in
                             HStack(spacing: 10) {
-                                Image(nsImage: app.icon).resizable().frame(width: 28, height: 28)
+                                Image(nsImage: app.icon).resizable().frame(width: 28, height: 28).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(app.name).lineLimit(1)
+                                    Text(app.name).lineLimit(1).truncationMode(.middle).help(app.name)
                                     Text(app.version).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -57,6 +58,7 @@ struct UninstallerView: View {
                 detail.frame(maxWidth: .infinity)
             }
         }
+        .onChange(of: leftoversLocked) { _, locked in if locked { selected = [] } }
         .task { if apps.isEmpty { await load() } }
         .onDisappear { appJob.cancel(); leftoverJob.cancel(); pickID = UUID() }
     }
@@ -65,13 +67,13 @@ struct UninstallerView: View {
         if let app = chosen {
             VStack(spacing: 0) {
                 HStack(spacing: 14) {
-                    Image(nsImage: app.icon).resizable().frame(width: 64, height: 64)
+                    Image(nsImage: app.icon).resizable().frame(width: 64, height: 64).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(app.name).font(.title2.bold())
                         Text(app.bundleID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         if app.isRunning {
                             Label("التطبيق شغال — اقفله الأول", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption).foregroundStyle(Theme.warningText)
                         }
                     }
                     Spacer()
@@ -85,12 +87,7 @@ struct UninstallerView: View {
                 if loadingLeftovers {
                     ScanningView(text: "بدوّر على بواقي التطبيق…")
                 } else {
-                    List(leftovers) { item in
-                        ItemRow(item: item, isOn: Binding(
-                            get: { selected.contains(item.id) },
-                            set: { if $0 { selected.insert(item.id) } else { selected.remove(item.id) } }))
-                    }
-                    .listStyle(.inset)
+                    ItemChecklist(items: leftovers, selected: $selected, selectionEnabled: !leftoversLocked)
                 }
                 Divider()
                 TrashActionBar(items: leftovers.filter { selected.contains($0.id) },
@@ -106,7 +103,7 @@ struct UninstallerView: View {
                                selectableCount: leftovers.count,
                                onSelectAll: { on in selected = on ? Set(leftovers.map(\.id)) : [] },
                                selectAllShortcut: false)
-                    .disabled(loadingLeftovers || loading || leftoverJob.report?.outcome == .cancelled || leftoverJob.scopeChanged)
+                    .disabled(leftoversLocked)
             }
         } else {
             EmptyStateView(symbol: "app.dashed", title: "اختار تطبيق",
@@ -256,7 +253,7 @@ struct LoginItemsView: View {
                                 .help(item.program).environment(\.layoutDirection, .leftToRight)
                         }
                         Spacer()
-                        if item.programState == .missing { badge("البرنامج مش موجود", .orange) }
+                        if item.programState == .missing { badge("البرنامج مش موجود", Theme.warningText) }
                         if item.disabled { badge(item.disabledByLaunchd == true ? "متوقف من launchd" : "متوقف", .gray) }
                         else if item.disabledByLaunchd == false { badge("مفعّل", Theme.accent) }
                         if item.runAtLoad { badge("بيشتغل مع الدخول", Pane.login.tint) }
@@ -305,10 +302,11 @@ struct LoginItemsView: View {
     }
 
     private func badge(_ text: String, _ color: Color) -> some View {
+        // Text stays at readable contrast on the pale fill in both appearances; the color only tints the fill.
         Text(text).font(.caption2.bold()).lineLimit(1)
             .padding(.horizontal, 7).padding(.vertical, 3)
             .background(color.opacity(0.15), in: Capsule())
-            .foregroundStyle(color)
+            .foregroundStyle(.primary)
     }
 
     private func reload() {
@@ -384,6 +382,7 @@ struct MonitorView: View {
 }
 
 private struct UsageRing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let value: Double
     let title: String
     let detail: String
@@ -398,7 +397,7 @@ private struct UsageRing: View {
                     .stroke(LinearGradient(colors: [tint.opacity(0.6), tint], startPoint: .top, endPoint: .bottom),
                             style: StrokeStyle(lineWidth: 14, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.easeInOut(duration: 0.6), value: value)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: value)
                 Text("\(Int((value * 100).rounded()))%")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
