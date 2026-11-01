@@ -272,6 +272,19 @@ final class SafetyChecks {
         expectEqual(context.snapshot.issueCount, 1) // UI issues deduplicate; inventory safety must not.
     }
 
+    func testBundleWithoutInfoReportsTheMissingFile() throws {
+        let apps = root.appendingPathComponent("Apps")
+        let wrapped = apps.appendingPathComponent("Wrapped.app")
+        try FileManager.default.createDirectory(at: wrapped.appendingPathComponent("Wrapper"), withIntermediateDirectories: true)
+        let context = ScanContext()
+        let inventory = ApplicationInventory.read(roots: [apps], context: context)
+        expectEqual(inventory.complete, false)
+        expectEqual(inventory.gaps.first?.kind, .invalidMetadata)
+        expectEqual(inventory.gaps.first?.url.lastPathComponent, "Wrapped.app")
+        expectEqual(context.snapshot.issues.first?.kind, .missing)
+        expectEqual(context.snapshot.issues.first?.url.path.hasSuffix("Wrapped.app/Contents/Info.plist"), true)
+    }
+
     func testDeepGroupedOwnersBlockDataAndExecution() throws {
         let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
         let app = try application(apps)
@@ -1175,6 +1188,7 @@ var cases: [(String, () throws -> Void)] = [
     ("Space/app cancellation and space read errors", checks.testSpaceScanCancellationAndPermissionReports),
     ("Uninstaller strict names and manual data selection", checks.testUninstallerUsesStrictPatternsAndManualDataSelection),
     ("Repeated ownership errors remain incomplete", checks.testOwnershipRepeatedErrorsStayIncomplete),
+    ("A bundle without Info names the missing file", checks.testBundleWithoutInfoReportsTheMissingFile),
     ("Deep grouped owners protect scan and execution", checks.testDeepGroupedOwnersBlockDataAndExecution),
     ("Application aliases are ownership only", checks.testApplicationAliasesAreOwnershipOnlyAndDeduplicated),
     ("Alias retargeting rechecks ownership", checks.testUnrelatedAliasAllowsDataButRetargetedOwnerBlocksExecution),

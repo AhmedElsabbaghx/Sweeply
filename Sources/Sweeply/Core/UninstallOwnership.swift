@@ -44,10 +44,10 @@ struct ApplicationInventory: Sendable {
         var pending = roots.map { (url: $0.standardizedFileURL, depth: 0, optional: true) }
         var cursor = 0
         var entryLimitReached = false
-        func gap(_ url: URL, _ kind: Gap.Kind, error: Error? = nil) {
+        func gap(_ url: URL, _ kind: Gap.Kind, error: Error? = nil, issueURL: URL? = nil) {
             gapCount += 1
             if gaps.count < 12 { gaps.append(.init(url: url, kind: kind)) }
-            context.record(url, error: error ?? CocoaError(.fileReadUnknown))
+            context.record(issueURL ?? url, error: error ?? CocoaError(.fileReadUnknown))
         }
         func inspect(_ url: URL, removable: Bool) {
             do {
@@ -56,7 +56,10 @@ struct ApplicationInventory: Sendable {
                 let key = app.url.standardizedFileURL.path
                 // A direct occurrence can upgrade metadata discovered earlier via an alias.
                 if result[key]?.canRemove != true { result[key] = app }
-            } catch { gap(url, .invalidMetadata, error: error) }
+            } catch {
+                // Name the file that failed: wrapped iOS apps exist but have no Contents/Info.plist.
+                gap(url, .invalidMetadata, error: error, issueURL: url.appendingPathComponent("Contents/Info.plist"))
+            }
         }
         func inspectAlias(_ url: URL, identity: FileSnapshot) {
             // Never traverse directory aliases. App aliases contribute ownership only.
