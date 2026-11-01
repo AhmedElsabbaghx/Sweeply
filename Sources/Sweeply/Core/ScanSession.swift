@@ -126,27 +126,34 @@ final class ScanCoordinator<Value>: ObservableObject {
         progress = context.snapshot
         isRunning = true
         isCancelling = false
-        let task = Task.detached(priority: .userInitiated) {
-            ScanReport(value: operation(context), context: context)
+        // All consumers await publication, not just the detached calculation. Otherwise
+        // a late accepted cancellation can leave joined callers with a completed report.
+        let task = Task { @MainActor [self] in
+            let calculation = Task.detached(priority: .userInitiated) {
+                ScanReport(value: operation(context), context: context)
+            }
+            let updates = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    self.progress = context.snapshot
+                    do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+                }
+            }
+            let result = await calculation.value
+            updates.cancel()
+            // A cancel action can be handled after the worker finishes but before this
+            // main-actor continuation publishes it. Honour that accepted cancellation.
+            let final = context.isCancelled ? ScanReport(value: result.value, context: context) : result
+            progress = final.progress
+            report = final
+            worker = nil
+            self.context = nil
+            isRunning = false
+            isCancelling = false
+            return final
         }
         worker = task
-        let updates = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                guard let self else { return }
-                self.progress = context.snapshot
-                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
-            }
-        }
-        let result = await task.value
-        updates.cancel()
-        let final = result
-        progress = final.progress
-        report = final
-        worker = nil
-        self.context = nil
-        isRunning = false
-        isCancelling = false
-        return final
+        return await task.value
     }
 
     func restore(_ saved: ScanReport<Value>, exclusions: ExclusionPolicy = .init(urls: [])) {

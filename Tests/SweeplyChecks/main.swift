@@ -970,6 +970,101 @@ final class SafetyChecks {
         expectEqual(result.failed.count, 1)
     }
 
+    func testMixedMoveResultsAreJournaledIndependently() throws {
+        let good = try fixtureFile("data/good.txt")
+        let bad = try fixtureFile("data/bad.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let result = TrashService.moveToTrash([CleanItem(url: good, size: 12), CleanItem(url: bad, size: 12)], journal: journal, move: { url in
+            if url == bad { throw CocoaError(.fileWriteUnknown) }
+            let destination = trash.appendingPathComponent(url.lastPathComponent)
+            try FS.fm.moveItem(at: url, to: destination)
+            return destination
+        })
+        expectEqual(result.trashed, [good])
+        expectEqual(result.failed.map(\.url), [bad])
+        expectEqual(result.freed, 12)
+        let entries = try journal.listing().entries
+        expectEqual(entries.count, 2)
+        expectEqual(Set(entries.map(\.batchID)).count, 1)
+        expectEqual(entries.first { $0.originalURL == good }?.status, .moved)
+        expectEqual(entries.first { $0.originalURL == bad }?.status, .failed)
+        expectEqual(FS.fm.fileExists(atPath: bad.path), true)
+        let moved = entries.first { $0.originalURL == good }!
+        expectEqual(try journal.restore(moved.id, trashRoot: trash), good)
+    }
+
+    func testPostMoveJournalFailureIsWarningNotFalseMoveFailure() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let history = root.appendingPathComponent("journal")
+        let retainedHistory = root.appendingPathComponent("retained-journal")
+        let journal = OperationJournal(directory: history)
+        let result = TrashService.moveToTrash([CleanItem(url: original, size: 12)], journal: journal, move: { url in
+            try FS.fm.moveItem(at: history, to: retainedHistory)
+            try Data("synthetic journal write failure".utf8).write(to: history)
+            let destination = trash.appendingPathComponent(url.lastPathComponent)
+            try FS.fm.moveItem(at: url, to: destination)
+            return destination
+        })
+        expectEqual(result.trashed, [original])
+        expectEqual(result.failed.count, 0)
+        expectEqual(result.warnings.count, 1)
+        expectEqual(result.freed, 12)
+        expectEqual(try OperationJournal(directory: retainedHistory).listing().entries.first?.status, .planned)
+        expectEqual(FS.fm.fileExists(atPath: trash.appendingPathComponent("file.txt").path), true)
+    }
+
+    func testNewExclusionAtExecutionPreventsMoveAndRecordsFailure() throws {
+        let original = try fixtureFile("data/file.txt")
+        let item = CleanItem(url: original, size: 12)
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.argumentDomain) }
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        var calls = 0
+        let result = TrashService.moveToTrash([item], before: { _ in
+            var arguments = previous
+            arguments[ExclusionPolicy.defaultsKey] = [original.path]
+            UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }, journal: journal, move: { _ in calls += 1; return nil })
+        expectEqual(calls, 0)
+        expectEqual(result.failed.count, 1)
+        expectEqual(result.trashed.count, 0)
+        expectEqual(try journal.listing().entries.first?.status, .failed)
+        expectEqual(FS.fm.fileExists(atPath: original.path), true)
+    }
+
+    func testMissingSourceNeverReachesMoverOrSuccessJournal() throws {
+        let original = try fixtureFile("data/file.txt")
+        let item = CleanItem(url: original, size: 12)
+        try FS.fm.removeItem(at: original)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        var calls = 0
+        let result = TrashService.moveToTrash([item], journal: journal, move: { _ in calls += 1; return nil })
+        expectEqual(calls, 0)
+        expectEqual(result.failed.count, 1)
+        expectEqual(result.freed, 0)
+        expectEqual(try journal.listing().entries.isEmpty, true)
+    }
+
+    func testRestoreRefusesMissingOriginalParentWithoutInventingSuccess() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let destination = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        try FS.fm.removeItem(at: original.deletingLastPathComponent())
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+        expectEqual(FS.fm.fileExists(atPath: destination.path), true)
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+    }
+
     func testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest() {
         expectEqual(DiagnosisEngine.inferGoal("المساحة بتخلص"), .storage)
         expectEqual(DiagnosisEngine.inferGoal("الماك بطيء"), .slowdown)
@@ -998,6 +1093,9 @@ final class SafetyChecks {
     func testRealTrashRoundTripForOwnedFixtureOnly() throws {
         let original = try fixtureFile("owned-trash-roundtrip-" + root.lastPathComponent + ".txt")
         let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        // Register this owned path in the captured evidence log before the OS move.
+        print("OWNED_REAL_TRASH_SOURCE " + original.path)
+        fflush(stdout)
         let result = TrashService.moveToTrash([CleanItem(url: original, size: 12)], journal: journal)
         let entries = try journal.listing().entries
         // Never enumerate or delete arbitrary Trash contents, including if this check fails.
@@ -1098,6 +1196,11 @@ var cases: [(String, () throws -> Void)] = [
     ("Journal failure blocks move", checks.testJournalFailureBlocksMoveBeforeItStarts),
     ("One move per parent and recorded destination", checks.testExecutorMovesParentOnlyOnceAndRecordsDestination),
     ("Stale file never reaches mover", checks.testChangedReviewedFileNeverReachesMover),
+    ("Mixed batch move/failure journal and restore", checks.testMixedMoveResultsAreJournaledIndependently),
+    ("Post-move history failure stays a warning", checks.testPostMoveJournalFailureIsWarningNotFalseMoveFailure),
+    ("Execution-time exclusion refuses move and records failure", checks.testNewExclusionAtExecutionPreventsMoveAndRecordsFailure),
+    ("Missing source is never a successful move", checks.testMissingSourceNeverReachesMoverOrSuccessJournal),
+    ("Missing restore parent does not invent success", checks.testRestoreRefusesMissingOriginalParentWithoutInventingSuccess),
     ("Goal routing and unsupported diagnostic requests", checks.testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest),
     ("Partial and stale evidence limits", checks.testDiagnosisDoesNotTrustPartialOrStaleMeasurements),
 ]
@@ -1171,6 +1274,63 @@ func testCoordinator() async {
     expectEqual(job.isCancelling, false)
     print("PASS A cancelled job can restart cleanly")
 }
+// Deliberately block only the test's actor to exercise a queued publication.
+// Keep blocking primitives in this synchronous helper, not an async function.
+func finishWorkerBeforePublication(_ gate: DispatchSemaphore, returned: DispatchSemaphore) -> DispatchTimeoutResult {
+    gate.signal()
+    let result = returned.wait(timeout: .now() + 5)
+    Thread.sleep(forTimeInterval: 0.05)
+    return result
+}
+
+@MainActor
+func testCancellationBeforePublication() async throws {
+    let previousFailures = failures
+    let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        .appendingPathComponent(".late-cancel-cache-" + UUID().uuidString)
+    defer { try? FS.fm.removeItem(at: directory) }
+    let cache = ScanCache(directory: directory)
+    let policy = ExclusionPolicy(urls: [])
+    try await cache.save(ScanReport(value: 55, context: ScanContext()), key: .junk,
+                         configuration: "late-cancel", exclusions: policy)
+    let gate = DispatchSemaphore(value: 0)
+    let returned = DispatchSemaphore(value: 0)
+    let job = ScanCoordinator<Int>()
+    let work = Task { @MainActor in
+        await job.run { context in
+            _ = gate.wait(timeout: .now() + 5)
+            context.visit()
+            returned.signal()
+            return 73
+        }
+    }
+    while !job.isRunning { await Task.yield() }
+    var joined = false
+    let observer = Task { @MainActor in
+        joined = true
+        return await job.run { _ in -1 }
+    }
+    while !joined { await Task.yield() }
+    // Hold only the test's main actor while the worker finishes. This reproduces a
+    // cancel action handled before the queued completion is published to the UI.
+    expectEqual(finishWorkerBeforePublication(gate, returned: returned), .success)
+    job.cancel()
+    expectEqual(job.isCancelling, true)
+    let result = await work.value
+    expectEqual(result.outcome, .cancelled)
+    let observed = await observer.value
+    expectEqual(observed.outcome, .cancelled)
+    expectEqual(job.report?.outcome, .cancelled)
+    try await cache.save(observed, key: .junk, configuration: "late-cancel", exclusions: policy)
+    expectEqual(try await cache.load(Int.self, key: .junk, configuration: "late-cancel", exclusions: policy)?.value, 55)
+    let next = await job.run { _ in 84 }
+    expectEqual(next.outcome, .completed)
+    expectEqual(next.value, 84)
+    expectEqual(job.report?.value, 84)
+    if failures == previousFailures { print("PASS Cancellation accepted before publication reaches all consumers and restarts cleanly") }
+}
+try await testCancellationBeforePublication()
+
 @MainActor
 func testScanPersistence() async throws {
     let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".cache-check-" + UUID().uuidString)
@@ -1276,5 +1436,5 @@ let livePerformance = ProcessInfo.processInfo.environment["SWEEPLY_TEST_LIVE_PER
 if livePerformance { await testLivePerformanceMeasurements() }
 await testPerformanceCaptureCancellation()
 await testCoordinator()
-print("\(cases.count + 9 + (livePerformance ? 2 : 0)) checks, \(failures) failures")
+print("\(cases.count + 10 + (livePerformance ? 2 : 0)) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)
