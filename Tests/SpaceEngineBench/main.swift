@@ -37,12 +37,14 @@ func legacyScan(_ directory: URL, context: ScanContext) -> [SpaceEntry] {
 }
 
 let start = DispatchTime.now()
-let entries = engine == "legacy" ? legacyScan(root, context: context) : SpaceScanner.scan(root, context: context)
+let listing = engine == "legacy" ? nil : SpaceScanner.scanListing(root, context: context)
+let entries = listing?.entries ?? legacyScan(root, context: context)
+let measuredTotal = entries.reduce(Int64(0)) { $0 + $1.size } + (listing?.omittedSize ?? 0)
 let end = DispatchTime.now()
 var usage = rusage(); getrusage(RUSAGE_SELF, &usage)
 let seconds = { (a: DispatchTime, b: DispatchTime) in Double(b.uptimeNanoseconds &- a.uptimeNanoseconds) / 1e9 }
 let cpu = Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
 print(String(format: "%@ wall=%.3f cpu=%.3f rssMB=%.1f entries=%d total=%lld visited=%d issues=%d cancelLatency=%@",
     engine, seconds(start, end), cpu, Double(usage.ru_maxrss) / 1048576, entries.count,
-    entries.reduce(Int64(0)) { $0 + $1.size }, context.snapshot.inspected, context.snapshot.issueCount,
+    measuredTotal, context.snapshot.inspected, context.snapshot.issueCount,
     cancelledAt.map { String(format: "%.3f", seconds($0, end)) } ?? "-"))

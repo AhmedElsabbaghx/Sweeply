@@ -214,5 +214,37 @@ for index in 0..<4 {
 }
 expect(small.folderCount == 2 && small.lookup(base.appendingPathComponent("c0"), policy: policy, now: start) == nil, "The cache is bounded")
 
+// Integration regressions: cache identity must remain unusable even outside the view's review filter.
+cache.store(treeResult, policy: policy, now: start)
+let cachedItems = cache.lookup(branch, policy: policy, now: start)?.entries.map(\.item) ?? []
+expect(!cachedItems.isEmpty && cachedItems.allSatisfy { $0.snapshot == nil }, "Reused entries never manufacture fresh execution identities")
+expect(cachedItems.allSatisfy { FileActionValidator.reason($0, selection: cachedItems) != nil }, "The executor refuses every display-only cached item")
+var moveAttempts = 0
+let cacheMove = TrashService.moveToTrash(cachedItems, journal: OperationJournal(directory: base.appendingPathComponent("cache-journal")), move: { _ in moveAttempts += 1; return nil })
+expect(moveAttempts == 0 && cacheMove.trashed.isEmpty, "Cached items cannot reach a mover even if handed directly to execution")
+
+// Joining an aliased filesystem root must not introduce a double slash and bypass exclusions.
+let filesystemAlias = base.appendingPathComponent("filesystem-root-alias")
+try fm.createSymbolicLink(at: filesystemAlias, withDestinationURL: URL(fileURLWithPath: "/"))
+let rootFilter = SpaceExclusionFilter(policy: .init(urls: [URL(fileURLWithPath: "/Users")]), root: filesystemAlias)
+expect(rootFilter.excludes(filesystemAlias.appendingPathComponent("Users/hidden").path), "Canonical root exclusions work through a filesystem-root alias")
+expect(!rootFilter.excludes(filesystemAlias.appendingPathComponent("Users-neighbor/file").path), "Canonical root alias matching keeps component boundaries")
+
+// Every encountered directory entry consumes the work budget, even if excluded or a symlink.
+let symlinkOnly = folder("symlink-budget")
+let individuallyExcluded = folder("excluded-budget")
+var excludedNames: [URL] = []
+for index in 0..<100 {
+    try fm.createSymbolicLink(at: symlinkOnly.appendingPathComponent("s\(index)"), withDestinationURL: normal)
+    file("x\(index)", in: individuallyExcluded, bytes: 0)
+    excludedNames.append(individuallyExcluded.appendingPathComponent("x\(index)"))
+}
+var tinyWork = SpaceLimits(); tinyWork.visited = 5
+let linkBudget = scan(symlinkOnly, limits: tinyWork)
+expect(linkBudget.0.workLimitReached && linkBudget.1.outcome == .partial && linkBudget.1.progress.inspected <= 6, "Symlink-only folders respect the enumeration budget")
+let excludeBudget = scan(individuallyExcluded, exclusions: excludedNames, limits: tinyWork)
+expect(excludeBudget.0.workLimitReached && excludeBudget.1.outcome == .partial && excludeBudget.1.progress.inspected <= 6, "Excluded entries also consume the enumeration budget")
+expect(linksResult.0.previews[linked.path]?.contains { $0.name == "symlink" } != true, "Display previews omit physical-walk symlinks too")
+
 print("\(checks) checks, \(failures) failures")
 if failures > 0 { try? fm.removeItem(at: base); exit(1) }

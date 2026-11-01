@@ -8,8 +8,7 @@ struct SpaceEntry: Identifiable, Sendable {
     let size: Int64
     let item: CleanItem
     let complete: Bool
-    /// Shown from an earlier result. CleanItem reads a fresh identity when given none,
-    /// so a reused size must never be paired with it in review.
+    /// Shown from an earlier result. Reused items have no actionable identity and remain display-only.
     let isReused: Bool
 
     init(url: URL, isDirectory: Bool, size: Int64, item: CleanItem, complete: Bool, isReused: Bool = false) {
@@ -74,7 +73,9 @@ struct SpaceExclusionFilter: Sendable {
 
     func excludes(_ path: String) -> Bool {
         guard !paths.isEmpty else { return false }
-        let canonical = canonicalRoot + path.dropFirst(lexicalRoot.count)
+        guard Self.covers(lexicalRoot, path) else { return true }
+        let suffix = path.dropFirst(lexicalRoot.count)
+        let canonical = canonicalRoot == "/" ? "/" + suffix.drop(while: { $0 == "/" }) : canonicalRoot + suffix
         return paths.contains { Self.covers($0, path) || Self.covers($0, canonical) }
     }
 
@@ -105,11 +106,18 @@ enum SpaceScanner {
         let slots = DispatchSemaphore(value: max(limits.concurrentFolders, 1))
         let queue = DispatchQueue.global(qos: .userInitiated)
 
-        while !context.isCancelled, !shared.overBudget, let raw = readdir(stream) {
+        while !context.isCancelled, !shared.overBudget {
+            errno = 0
+            guard let raw = readdir(stream) else {
+                if errno != 0 { context.record(directory, error: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)) }
+                break
+            }
             let name = withUnsafePointer(to: &raw.pointee.d_name) {
                 $0.withMemoryRebound(to: CChar.self, capacity: Int(raw.pointee.d_namlen) + 1) { String(cString: $0) }
             }
             guard name != ".", name != ".." else { continue }
+            shared.visit(context)
+            if shared.overBudget { break }
             let path = root == "/" ? "/" + name : root + "/" + name
             guard !filter.excludes(path) else { continue }
             autoreleasepool {
@@ -133,12 +141,13 @@ enum SpaceScanner {
                 case S_IFLNK:
                     break
                 default:
-                    shared.visit(context)
                     let url = URL(fileURLWithPath: path)
                     let identity = try? FileSnapshot.read(url)
                     let size = shared.countedFileSize(info)
+                    let complete = identity.map { !$0.isSymbolicLink && $0.matches(url) } ?? false
+                    if !complete { context.record(url, error: CocoaError(.fileReadUnknown)) }
                     shared.finish(.init(url: url, isDirectory: false, size: size,
-                        item: CleanItem(url: url, size: size, recommended: false, snapshot: identity), complete: true),
+                        item: CleanItem(url: url, size: size, recommended: false, snapshot: identity, captureIdentity: false), complete: complete),
                         previews: nil, context: context)
                 }
             }
@@ -166,7 +175,9 @@ enum SpaceScanner {
         context.setPhase("بحسب حجم " + url.lastPathComponent)
         // Identity is captured before measuring, never manufactured at button-click time.
         let identity = try? FileSnapshot.read(url)
-        guard let duplicated = strdup(path) else { return }
+        guard let duplicated = strdup(path) else {
+            context.record(url, error: POSIXError(.ENOMEM)); return
+        }
         defer { free(duplicated) }
         var arguments: [UnsafeMutablePointer<CChar>?] = [duplicated, nil]
         guard let walker = fts_open(&arguments, FTS_PHYSICAL | FTS_NOCHDIR, nil) else {
@@ -176,7 +187,8 @@ enum SpaceScanner {
         defer { fts_close(walker) }
 
         var total: Int64 = 0
-        var complete = true
+        var complete = identity?.isDirectory == true
+        if !complete { context.record(url, error: CocoaError(.fileReadUnknown)) }
         var links = Set<LinkIdentity>()
         var previews: [SpacePreviewItem]? = []
         var currentName: String?, currentIsDirectory = false, currentSize: Int64 = 0, currentComplete = true
@@ -213,8 +225,9 @@ enum SpaceScanner {
                 if context.isCancelled { return }
                 if shared.overBudget { stopped = true; break }
             }
+            shared.visit(context)
             let info = Int32(entry.pointee.fts_info)
-            if info == FTS_DP { continue }
+            if info == FTS_DP || info == FTS_SL || info == FTS_SLNONE { continue }
             let level = entry.pointee.fts_level
             if level > 0 {
                 let entryPath = String(cString: entry.pointee.fts_path)
@@ -228,7 +241,6 @@ enum SpaceScanner {
                     currentIsDirectory = info == FTS_D || info == FTS_DNR
                 }
             }
-            shared.visit(context)
             switch info {
             case FTS_D:
                 if entry.pointee.fts_statp.pointee.st_dev != device {
@@ -256,11 +268,15 @@ enum SpaceScanner {
         }
         if context.isCancelled { return }
         if stopped { complete = false }
+        if identity?.matches(url) != true {
+            complete = false
+            context.record(url, error: CocoaError(.fileReadUnknown))
+        }
         closeCurrent()
 
         let isPackage = (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
         shared.finish(.init(url: url, isDirectory: !isPackage, size: total,
-            item: CleanItem(url: url, size: total, recommended: false, snapshot: identity), complete: complete),
+            item: CleanItem(url: url, size: total, recommended: false, snapshot: identity, captureIdentity: false), complete: complete),
             previews: isPackage ? nil : previews, context: context)
     }
 
@@ -387,7 +403,7 @@ struct SpaceResultCache {
             var isDirectory = item.isDirectory
             if isDirectory, (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true { isDirectory = false }
             return SpaceEntry(url: url, isDirectory: isDirectory, size: item.size,
-                              item: CleanItem(url: url, size: item.size, recommended: false, snapshot: nil), complete: item.complete, isReused: true)
+                              item: CleanItem(url: url, size: item.size, recommended: false, snapshot: nil, captureIdentity: false), complete: item.complete, isReused: true)
         }
         return Reused(entries: entries.sorted { ($0.size, $1.id) > ($1.size, $0.id) }, age: age)
     }

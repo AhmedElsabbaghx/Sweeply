@@ -15,13 +15,13 @@ struct CleanItem: Identifiable, Hashable, Sendable, Codable {
     var uninstallProof: UninstallProof?
 
     init(url: URL, size: Int64, modified: Date? = nil, detail: String? = nil,
-         recommended: Bool = true, snapshot: FileSnapshot? = nil, duplicateProof: DuplicateProof? = nil, uninstallProof: UninstallProof? = nil) {
+         recommended: Bool = true, snapshot: FileSnapshot? = nil, captureIdentity: Bool = true, duplicateProof: DuplicateProof? = nil, uninstallProof: UninstallProof? = nil) {
         self.url = url
         self.size = size
         self.modified = modified
         self.detail = detail
         self.recommended = recommended
-        self.snapshot = snapshot ?? (try? FileSnapshot.read(url))
+        self.snapshot = snapshot ?? (captureIdentity ? (try? FileSnapshot.read(url)) : nil)
         self.duplicateProof = duplicateProof
         self.uninstallProof = uninstallProof
     }

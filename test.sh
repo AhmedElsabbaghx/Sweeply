@@ -13,3 +13,6 @@ swiftc -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
 
 # Keep the independent map geometry checks in the standard validation path.
 zsh test-space-map.sh
+
+# Engine safety, bounded work and display-only cache regressions.
+zsh test-space-engine.sh
