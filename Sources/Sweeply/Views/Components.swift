@@ -147,7 +147,7 @@ struct ItemRow: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().frame(width: 24, height: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).lineLimit(1).truncationMode(.middle)
+                Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name)
                 Text(item.detail ?? item.url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~"))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }

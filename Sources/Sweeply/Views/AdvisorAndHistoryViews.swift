@@ -239,9 +239,11 @@ struct CleanupHistoryView: View {
                             .foregroundStyle(Theme.accent).font(.title2)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(entry.originalURL.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
+                                .help(entry.originalURL.lastPathComponent)
                             Text(entry.statusTitle).font(.callout)
                             Text(entry.originalURL.path).font(.caption).foregroundStyle(.secondary)
                                 .environment(\.layoutDirection, .leftToRight).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                                .help(entry.originalURL.path)
                             if let text = entry.message { Text(text).font(.caption).foregroundStyle(.secondary) }
                             if let restored = entry.restoredURL {
                                 Button("اعرض العنصر المسترجع") { NSWorkspace.shared.activateFileViewerSelecting([restored]) }

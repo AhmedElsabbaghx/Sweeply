@@ -2,16 +2,16 @@ import Foundation
 
 /// Presentation-only evidence priority. A saved result or a changed scope is never labelled current.
 enum DashboardEvidence: Equatable {
-    case initial, scanning, stopping, historical, scopeChanged, partial, completed, cancelled
+    case initial, scanning, stopping, historical, scopeChanged, partial, completed, nothingFound, cancelled
 
     static func resolve(running: Bool, cancelling: Bool, restored: Bool, scopeChanged: Bool,
-                        outcome: ScanReport<[CleanGroup]>.Outcome?) -> Self {
+                        outcome: ScanReport<[CleanGroup]>.Outcome?, itemCount: Int = 1) -> Self {
         if cancelling { return .stopping }
         if running { return .scanning }
         if scopeChanged { return .scopeChanged }
         if restored { return .historical }
         switch outcome {
-        case .completed: return .completed
+        case .completed: return itemCount == 0 ? .nothingFound : .completed
         case .partial: return .partial
         case .cancelled: return .cancelled
         case nil: return .initial
@@ -26,6 +26,7 @@ enum DashboardEvidence: Equatable {
         case .scopeChanged: "النطاق اتغيّر"
         case .partial: "نتيجة جزئية"
         case .completed: "جاهز للمراجعة"
+        case .nothingFound: "مفيش عناصر للمراجعة"
         case .cancelled: "الفحص اتلغى"
         }
     }
@@ -36,12 +37,12 @@ enum DashboardEvidence: Equatable {
         case .stopping, .cancelled: "pause.circle"
         case .historical: "clock.arrow.circlepath"
         case .scopeChanged, .partial: "exclamationmark.triangle"
-        case .completed: "checkmark.circle"
+        case .completed, .nothingFound: "checkmark.circle"
         }
     }
     var needsAttention: Bool { [.historical, .scopeChanged, .partial, .cancelled].contains(self) }
     var hasCurrentResult: Bool { self == .completed || self == .partial }
-    var showsMeasuredBytes: Bool { hasCurrentResult || self == .historical || self == .scopeChanged }
+    var showsMeasuredBytes: Bool { hasCurrentResult || self == .nothingFound || self == .historical || self == .scopeChanged }
     var measurementLabel: String {
         switch self {
         case .historical, .scopeChanged: "حجم في النتيجة السابقة"
@@ -58,6 +59,7 @@ enum DashboardEvidence: Equatable {
         case .scopeChanged: "الاستثناءات اتغيّرت. افحص تاني قبل مراجعة أي نقل."
         case .partial: "النتيجة بتغطي اللي اتقرا بس. راجع الأماكن غير المقروءة قبل الاختيار."
         case .completed: "الفحص خلص في الأماكن المحددة. راجع الأسباب والاختيارات قبل ما تقرر."
+        case .nothingFound: "الفحص ملقاش عناصر تنظيف في الأماكن المحددة. ده مش تقييم شامل لحالة الجهاز."
         case .cancelled: "النتيجة غير المكتملة مش متاحة للتنظيف. تقدر تبدأ من جديد."
         }
     }

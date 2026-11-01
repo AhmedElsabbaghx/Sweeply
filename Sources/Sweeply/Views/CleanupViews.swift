@@ -12,7 +12,7 @@ struct SmartScanView: View {
     private var evidence: DashboardEvidence {
         .resolve(running: model.isScanningJunk, cancelling: model.junkScan.isCancelling,
                  restored: model.junkScan.isRestored, scopeChanged: model.junkScan.scopeChanged,
-                 outcome: model.junkScan.report?.outcome)
+                 outcome: model.junkScan.report?.outcome, itemCount: model.junkCount)
     }
 
     var body: some View {
@@ -175,7 +175,7 @@ struct JunkView: View {
     private var evidence: DashboardEvidence {
         .resolve(running: model.isScanningJunk, cancelling: model.junkScan.isCancelling,
                  restored: model.junkScan.isRestored, scopeChanged: model.junkScan.scopeChanged,
-                 outcome: model.junkScan.report?.outcome)
+                 outcome: model.junkScan.report?.outcome, itemCount: model.junkCount)
     }
 
     var body: some View {
@@ -190,7 +190,7 @@ struct JunkView: View {
             }
             HStack(spacing: 12) {
                 ScanEvidencePill(evidence: evidence)
-                Text("راجع الأسباب والاختيارات. النقل للسلة خطوة مستقلة.")
+                Text(evidence == .nothingFound ? "مفيش حاجة تتراجع في النتيجة دي." : "راجع الأسباب والاختيارات. النقل للسلة خطوة مستقلة.")
                     .font(.caption).foregroundStyle(Theme.secondaryText)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 24).padding(.bottom, 12)
