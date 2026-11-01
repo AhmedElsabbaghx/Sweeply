@@ -3,8 +3,6 @@ import AppKit
 
 /// Manual review of known browser cache folders, through the shared Trash route.
 struct BrowserCacheView: View {
-    private static let tint = Color(red: 0.25, green: 0.60, blue: 0.90)
-
     @StateObject private var scanJob = ScanCoordinator<BrowserCacheReport>()
     @ObservedObject private var exclusions = ScanExclusions.shared
     @State private var report: BrowserCacheReport?
@@ -49,7 +47,9 @@ struct BrowserCacheView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            PaneHeader(pane: .browserCache) {
+                Button { load() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
+            }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
             Divider()
@@ -77,40 +77,26 @@ struct BrowserCacheView: View {
         .sheet(item: $detail, onDismiss: { listFocused = true }) { BrowserDetailSheet(detail: $0) }
     }
 
-    private var header: some View {
-        HStack(spacing: 14) {
-            IconTile(symbol: "globe", tint: Self.tint, size: 46)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("كاش المتصفحات").font(.title2.bold())
-                Text("مسارات كاش معروفة لكل متصفح وملف شخصي، بمراجعتك اليدوية").foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button { load() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
-        }
-        .padding(20)
-    }
-
     private var list: some View {
         List(selection: $focusedID) {
             Section {
-                summaryRow.selectionDisabled()
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("كلمات السر والكوكيز والسجل والجلسات والعلامات المرجعية والإضافات وقواعد البيانات مش بتتعرض هنا ومش بتتنقل.", systemImage: "lock.shield")
-                    Label("الحجم مقاس وقت الفحص، والمتصفح بيبني الكاش تاني وقت التصفح، فده مش وعد بمساحة دايمة.", systemImage: "info.circle")
-                }
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .selectionDisabled()
-                if report?.workLimitReached == true {
-                    Label("وصلنا لحد الفحص قبل قياس كل حاجة؛ العناصر اللي ماتقاستش مش متاحة للمراجعة.", systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Theme.warningText).selectionDisabled()
-                }
+                summaryRow
+                    .selectionDisabled()
+                    .listRowSeparator(.hidden)
             }
+            // Plain rows instead of section headers: a pinned header painted over the rows sliding under it.
             ForEach(visibleBrowsers) { browser in
-                Section { browserRows(browser) } header: { browserHeader(browser) }
+                Section {
+                    browserHeader(browser)
+                        .selectionDisabled()
+                        .listRowSeparator(.hidden)
+                    browserRows(browser)
+                }
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .tint(Theme.accent)
         .focused($listFocused)
         // Down only, so holding a key cannot flip a checkbox repeatedly. Modified keys stay with VoiceOver and the system.
         .onKeyPress(keys: [.space, .return], phases: .down) { press in
@@ -128,17 +114,33 @@ struct BrowserCacheView: View {
 
     private var summaryRow: some View {
         let summary = summary
-        return VStack(alignment: .leading, spacing: 4) {
-            Label(summary.title, systemImage: summarySymbol(summary.kind)).font(.subheadline.bold())
+        return VStack(alignment: .leading, spacing: 8) {
+            Label(summary.title, systemImage: summarySymbol(summary.kind)).font(.headline)
                 .foregroundStyle(summary.kind == .complete ? Color.primary : Theme.warningText)
-            Text(summary.detail).font(.caption).foregroundStyle(.secondary)
+            Text(summary.detail).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !summary.counts.isEmpty {
-                Text(summary.counts.joined(separator: "  ·  ")).font(.caption)
+                Text(summary.counts.joined(separator: "  ·  ")).font(.callout.weight(.medium)).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if report?.workLimitReached == true {
+                Label("وصلنا لحد الفحص قبل قياس كل حاجة؛ العناصر اللي ماتقاستش مش متاحة للمراجعة.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(Theme.warningText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 4) {
+                Label("كلمات السر والكوكيز والسجل والجلسات والعلامات المرجعية والإضافات وقواعد البيانات مش بتتعرض هنا ومش بتتنقل.", systemImage: "lock.shield")
+                Label("الحجم مقاس وقت الفحص، والمتصفح بيبني الكاش تاني وقت التصفح، فده مش وعد بمساحة دايمة.", systemImage: "info.circle")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 2)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 
@@ -178,12 +180,14 @@ struct BrowserCacheView: View {
     private func browserHeader(_ browser: BrowserCoverage) -> some View {
         HStack(spacing: 8) {
             Text(browser.browser.name).font(.headline)
-            badge(statusTitle(browser), browser.status == .covered ? Theme.accent : .orange,
+            badge(statusTitle(browser), browser.status == .covered ? .ready : .warning,
                   symbol: browser.status == .covered ? "checkmark" : "exclamationmark.triangle")
-            if isRunning(browser.browser) { badge("شغال — اقفله الأول", .orange, symbol: "lock.fill") }
+            if isRunning(browser.browser) { badge("شغال — اقفله الأول", .warning, symbol: "lock.fill") }
             Spacer()
         }
+        .padding(.top, 8)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func statusTitle(_ browser: BrowserCoverage) -> String {
@@ -252,7 +256,7 @@ struct BrowserCacheView: View {
                     .toggleStyle(.checkbox).labelsHidden()
                     .accessibilityLabel("ضيف \(location.name) لمراجعة النقل للسلة")
             } else {
-                Image(systemName: "lock.fill").foregroundStyle(.tertiary).frame(width: 14)
+                Image(systemName: "lock.fill").foregroundStyle(.secondary).frame(width: 14)
                     .help(state.lockReasons.joined(separator: "\n"))
                     .accessibilityHidden(true)
             }
@@ -270,7 +274,7 @@ struct BrowserCacheView: View {
             .accessibilityValue(location.url.path)
             Spacer(minLength: 8)
             if state.tone != .ready {
-                badge(state.statusTitle, state.tone == .warning ? .orange : .gray,
+                badge(state.statusTitle, state.tone,
                       symbol: state.tone == .warning ? "exclamationmark.triangle" : "minus.circle")
                     .accessibilityHidden(true)
             }
@@ -285,11 +289,18 @@ struct BrowserCacheView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func badge(_ text: String, _ color: Color, symbol: String) -> some View {
-        Label(text, systemImage: symbol).font(.caption2.bold()).lineLimit(1)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(color.opacity(0.15), in: Capsule())
-            .foregroundStyle(color)
+    private func badge(_ text: String, _ tone: BrowserRowPresentation.Tone, symbol: String) -> some View {
+        // Small text stays at readable contrast on the pale fill; the accent only colors the symbol.
+        let fill: Color = tone == .ready ? Theme.accent : tone == .warning ? Theme.warningText : Color.secondary
+        let ink: Color = tone == .ready ? .primary : tone == .warning ? Theme.warningText : .secondary
+        return Label {
+            Text(text).foregroundStyle(ink)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(tone == .ready ? Theme.accent : ink)
+        }
+        .font(.caption.weight(.semibold)).lineLimit(1)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(fill.opacity(0.14), in: Capsule())
     }
 
     private func toggle(_ id: String) {

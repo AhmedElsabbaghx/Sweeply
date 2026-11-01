@@ -203,7 +203,7 @@ struct BrowserDetail: Identifiable, Equatable, Sendable {
     static func location(_ location: BrowserCacheLocation, profile: BrowserProfile, browser: BrowserCoverage,
                          browserRunning: Bool, lock: BrowserReviewLock?) -> Self {
         let row = BrowserRowPresentation(location: location, browserRunning: browserRunning, lock: lock)
-        var sections = [Section(heading: "الحالة", body: row.statusTitle)]
+        var sections = [Section(heading: "الاسم", body: location.name), Section(heading: "الحالة", body: row.statusTitle)]
         if !row.lockReasons.isEmpty { sections.append(.init(heading: "ليه مقفول", body: row.lockReasons.joined(separator: "\n"))) }
         sections.append(.init(heading: "الحجم وقت الفحص", body: row.sizeText))
         sections.append(.init(heading: "المتصفح", body: browser.browser.name))
