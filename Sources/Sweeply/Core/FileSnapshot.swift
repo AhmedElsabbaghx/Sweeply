@@ -29,6 +29,14 @@ struct FileSnapshot: Codable, Hashable, Sendable {
     }
 
     func matches(_ url: URL) -> Bool { (try? Self.read(url)) == self }
+
+    /// macOS updates a Trash item's change time on its own seconds after the move, so restore cannot
+    /// compare it. Identity, type, size and modification time still catch a replaced or edited item.
+    func matchesTrashItem(_ url: URL) -> Bool {
+        guard let current = try? Self.read(url) else { return false }
+        return current.device == device && current.inode == inode && current.mode == mode && current.size == size
+            && current.modifiedSeconds == modifiedSeconds && current.modifiedNanoseconds == modifiedNanoseconds
+    }
 }
 
 struct DuplicateProof: Codable, Hashable, Sendable {

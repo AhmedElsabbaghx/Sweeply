@@ -103,7 +103,7 @@ final class OperationJournal: @unchecked Sendable {
             }
             guard trash.isFileURL, trashRoot.isFileURL, trash.standardizedFileURL.resolvingSymlinksInPath() != trashRoot.standardizedFileURL.resolvingSymlinksInPath(),
                   FileActionValidator.covers(trashRoot, trash), !snapshot.isSymbolicLink,
-                  snapshot.matches(trash) else {
+                  snapshot.matchesTrashItem(trash) else {
                 throw JournalError(text: "عنصر السلة اختفى أو اتغير، أو السلة اتفضت. مقدرناش نسترجعه تلقائيًا.")
             }
             if let reason = SafetyGuard.reason(entry.originalURL) { throw JournalError(text: reason) }
@@ -127,7 +127,7 @@ final class OperationJournal: @unchecked Sendable {
             try save(entry)
             do {
                 // Recheck immediately before the OS operation. moveItem never overwrites a conflict.
-                guard snapshot.matches(trash) else { throw JournalError(text: "عنصر السلة اتغير أثناء المراجعة.") }
+                guard snapshot.matchesTrashItem(trash) else { throw JournalError(text: "عنصر السلة اتغير أثناء المراجعة.") }
                 try FS.fm.moveItem(at: trash, to: destination)
             } catch {
                 entry.status = .moved; entry.message = error.localizedDescription; entry.updatedAt = Date()

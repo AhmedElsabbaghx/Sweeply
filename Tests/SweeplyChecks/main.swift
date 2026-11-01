@@ -862,6 +862,24 @@ final class SafetyChecks {
         expectEqual(FS.fm.fileExists(atPath: original.path), false)
     }
 
+    func testTrashChangeTimeUpdateDoesNotBlockRestore() throws {
+        let original = try fixtureFile("data/file.txt", content: "same content")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let destination = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        let before = try FileSnapshot.read(destination)
+        // An extended attribute changes only the change time, as macOS does after a Trash move.
+        usleep(20_000)
+        expectEqual(setxattr(destination.path, "app.sweeply.check", "x", 1, 0, 0), 0)
+        expectEqual(before.matches(destination), false)
+        expectEqual(try journal.restore(id, trashRoot: trash), original)
+        expectEqual(try String(contentsOf: original, encoding: .utf8), "same content")
+    }
+
     func testCorruptedJournalIsReportedAndRetained() throws {
         let directory = root.appendingPathComponent("journal")
         try FS.fm.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -1036,6 +1054,7 @@ var cases: [(String, () throws -> Void)] = [
     ("Parent selection preserves duplicate constraints", checks.testOverlappingPlanDoesNotHideDuplicateConstraint),
     ("Persistent restore and conflict preservation", checks.testJournalPersistsAndRestoresWithoutOverwriting),
     ("Changed Trash item and unexpected root rejection", checks.testChangedTrashAndUnexpectedRootsCannotBeRestored),
+    ("Trash change time update does not block restore", checks.testTrashChangeTimeUpdateDoesNotBlockRestore),
     ("Corrupt history retained and reported", checks.testCorruptedJournalIsReportedAndRetained),
     ("Journal failure blocks move", checks.testJournalFailureBlocksMoveBeforeItStarts),
     ("One move per parent and recorded destination", checks.testExecutorMovesParentOnlyOnceAndRecordsDestination),
