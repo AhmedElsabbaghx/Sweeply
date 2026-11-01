@@ -52,6 +52,7 @@ enum BrowserCacheRules {
 struct BrowserCacheLimits: Sendable {
     var visitedEntries = 3_000_000
     var profilesPerBrowser = 64
+    var discoveryEntries = 20_000
     var trackedHardLinks = 200_000
     var profileIndexBytes = 8 * 1024 * 1024
     var unknownFoldersListed = 20
@@ -187,14 +188,22 @@ enum BrowserCacheScanner {
         let limits: BrowserCacheLimits
         let onlyLocation: URL?
         private var visited = 0
-        var overBudget: Bool { visited >= limits.visitedEntries }
+        let discovery: BrowserFileIO.Budget
+        var overBudget: Bool { visited >= limits.visitedEntries || discovery.limitReached }
         private var caches: String { "Library/Caches" }
         private var support: String { "Library/Application Support" }
 
         init(environment: BrowserEnvironment, context: ScanContext, limits: BrowserCacheLimits, onlyLocation: URL?) {
             self.environment = environment
             self.context = context
-            self.limits = limits
+            var bounded = limits
+            bounded.profilesPerBrowser = min(64, max(0, limits.profilesPerBrowser))
+            bounded.unknownFoldersListed = min(20, max(0, limits.unknownFoldersListed))
+            bounded.visitedEntries = min(3_000_000, max(0, limits.visitedEntries))
+            bounded.trackedHardLinks = min(200_000, max(0, limits.trackedHardLinks))
+            bounded.profileIndexBytes = min(8 * 1024 * 1024, max(0, limits.profileIndexBytes))
+            self.limits = bounded
+            self.discovery = BrowserFileIO.Budget(limits.discoveryEntries)
             self.onlyLocation = onlyLocation
         }
 
@@ -229,7 +238,7 @@ enum BrowserCacheScanner {
             }
             let status: BrowserCoverage.Status
             if !dataFound && !installed && notes.isEmpty { status = .notFound }
-            else if !notes.isEmpty || troubled || !unknown.isEmpty || !dataFound { status = .partial }
+            else if !notes.isEmpty || troubled || !unknown.isEmpty || !dataFound || profiles.isEmpty { status = .partial }
             else { status = .covered }
             return BrowserCoverage(browser: browser, installed: installed, wasRunning: running, status: status,
                                    profiles: profiles, unknownFolders: unknown, notes: notes)
@@ -248,26 +257,41 @@ enum BrowserCacheScanner {
             guard rootKind == .directory else {
                 // Without the profile folders, a cache folder cannot be attributed to anyone.
                 if cacheKind == .directory {
-                    unknown = unknownFolders(in: cacheRoot, known: [])
+                    unknown = unknownFolders(in: cacheRoot, known: [], notes: &notes)
                 }
                 return cacheKind == .directory
             }
             let rootURL = url(rootPath)
-            let names = chromiumDisplayNames(rootURL, notes: &notes)
-            var folders: [String] = []
-            for child in FS.children(rootURL, context: context).sorted(by: { $0.path < $1.path }) {
-                let name = child.lastPathComponent
-                guard kind(child) == .directory, kind(child.appendingPathComponent("Preferences")) == .file else {
-                    if kind(child) == .symbolicLink, names[name] != nil {
-                        notes.append("الملف الشخصي \(name) رابط رمزي، فمش بنتابعه.")
+            var selected = BrowserFileIO.Names(limit: limits.profilesPerBrowser)
+            var profileCount = 0
+            var discoveryNotes: [String] = []
+            var linked = BrowserFileIO.Names(limit: limits.profilesPerBrowser)
+            var linkedCount = 0
+            let discoveryFailure = enumerate(rootURL, notes: &notes) { child in
+                if child.isSymbolicLink { linkedCount += 1; linked.insert(child.name); return }
+                guard child.isDirectory else { return }
+                let preferences = kind(child.url.appendingPathComponent("Preferences"))
+                guard preferences == .file else {
+                    if preferences == .unreadable || preferences == .symbolicLink {
+                        appendNote("بيانات ملف شخصي مش متاحة أو فيها رابط رمزي: " + child.name, to: &discoveryNotes)
                     }
-                    continue
+                    return
                 }
-                folders.append(name)
+                profileCount += 1
+                selected.insert(child.name)
             }
-            if folders.count > limits.profilesPerBrowser {
-                notes.append("بنعرض أول \(limits.profilesPerBrowser) ملف شخصي من \(folders.count).")
-                folders = Array(folders.prefix(limits.profilesPerBrowser))
+            for note in discoveryNotes { appendNote(note, to: &notes) }
+            if linkedCount > linked.values.count {
+                appendNote("فيه روابط بيانات إضافية خارج حد التحقق؛ نسبتها لملفات شخصية مش معروفة.", to: &notes)
+            }
+            // A limit keeps verified discovered names, but unstable/unreadable enumeration cannot establish attribution.
+            let folders = discoveryFailure == nil || discoveryFailure == .limit ? selected.values : []
+            if profileCount > limits.profilesPerBrowser {
+                appendNote("بنعرض \(folders.count) ملف شخصي من اللي قدرنا نراجعه؛ فيه ملفات زيادة خارج العرض.", to: &notes)
+            }
+            let names = chromiumDisplayNames(rootURL, folders: folders + linked.values, notes: &notes)
+            for name in linked.values where names[name] != nil {
+                appendNote("الملف الشخصي \(name) رابط رمزي، فمش بنتابعه.", to: &notes)
             }
             for folder in folders {
                 guard !context.isCancelled else { break }
@@ -279,13 +303,13 @@ enum BrowserCacheScanner {
                     locations.append(location(browser, profile: folder, name: name, relative: rootPath + "/" + folder + "/" + name))
                 }
                 profiles.append(BrowserProfile(browserID: browser.id, folder: folder, displayName: names[folder] ?? folder,
-                                               keptPersonalData: keptNames(rootURL.appendingPathComponent(folder)), locations: locations))
+                                               keptPersonalData: keptNames(rootURL.appendingPathComponent(folder), notes: &notes), locations: locations))
             }
-            if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: Set(folders)) }
+            if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: Set(folders), notes: &notes) }
             return true
         }
 
-        private func chromiumDisplayNames(_ root: URL, notes: inout [String]) -> [String: String] {
+        private func chromiumDisplayNames(_ root: URL, folders: [String], notes: inout [String]) -> [String: String] {
             guard let data = boundedIndex(root.appendingPathComponent("Local State"), notes: &notes) else { return [:] }
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 notes.append("ملف أسماء الملفات الشخصية تالف، فبنعرض أسماء الفولدرات.")
@@ -293,8 +317,12 @@ enum BrowserCacheScanner {
             }
             let cache = (object["profile"] as? [String: Any])?["info_cache"] as? [String: Any] ?? [:]
             var names: [String: String] = [:]
-            for (folder, value) in cache {
-                if let name = (value as? [String: Any])?["name"] as? String, !name.isEmpty { names[folder] = name }
+            for folder in folders {
+                guard !context.isCancelled else { break }
+                if let name = (cache[folder] as? [String: Any])?["name"] as? String, !name.isEmpty {
+                    names[folder] = String(name.prefix(512))
+                    if name.count > 512 { appendNote("اسم ملف شخصي طويل جدًا؛ الاسم المعروض مختصر.", to: &notes) }
+                }
             }
             return names
         }
@@ -310,22 +338,22 @@ enum BrowserCacheScanner {
             noteAccess(rootKind, browser: browser, label: "بيانات", notes: &notes)
             noteAccess(cacheKind, browser: browser, label: "كاش", notes: &notes)
             guard rootKind == .directory else {
-                if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: []) }
+                if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: [], notes: &notes) }
                 return cacheKind == .directory
             }
             let rootURL = url(rootPath)
             guard let data = boundedIndex(rootURL.appendingPathComponent("profiles.ini"), notes: &notes) else {
                 notes.append("ملف profiles.ini مش متاح، فمش بنخمّن الملفات الشخصية.")
-                if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: []) }
+                if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: [], notes: &notes) }
                 return true
             }
             guard let text = String(data: data, encoding: .utf8) else {
                 notes.append("ملف profiles.ini تالف، فمش بنخمّن الملفات الشخصية.")
-                if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: []) }
+                if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: [], notes: &notes) }
                 return true
             }
             var known = Set<String>()
-            for entry in parseFirefoxProfiles(text, notes: &notes).prefix(limits.profilesPerBrowser) {
+            for entry in parseFirefoxProfiles(text, notes: &notes) {
                 guard !context.isCancelled else { break }
                 let profileRoot = rootPath + "/Profiles/" + entry.folder
                 guard pathKind(profileRoot) == .directory else {
@@ -337,42 +365,62 @@ enum BrowserCacheScanner {
                     location(browser, profile: entry.folder, name: $0, relative: cacheRoot + "/" + entry.folder + "/" + $0)
                 }
                 profiles.append(BrowserProfile(browserID: browser.id, folder: entry.folder, displayName: entry.name,
-                                               keptPersonalData: keptNames(url(profileRoot)), locations: locations))
+                                               keptPersonalData: keptNames(url(profileRoot), notes: &notes), locations: locations))
             }
-            if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: known) }
+            if cacheKind == .directory { unknown = unknownFolders(in: cacheRoot, known: known, notes: &notes) }
             return true
         }
 
         /// Only relative paths directly under Profiles/ are accepted, so a crafted file cannot aim elsewhere.
         private func parseFirefoxProfiles(_ text: String, notes: inout [String]) -> [(folder: String, name: String)] {
+            var parseNotes: [String] = []
+            defer { for note in parseNotes { appendNote(note, to: &notes) } }
             var out: [(folder: String, name: String)] = []
-            var sections: [[String: String]] = []
             var current: [String: String]?
-            for raw in text.split(whereSeparator: \.isNewline) {
-                let line = raw.trimmingCharacters(in: .whitespaces)
-                if line.hasPrefix("[") {
-                    if let current { sections.append(current) }
-                    current = line.lowercased().hasPrefix("[profile") ? [:] : nil
-                } else if current != nil, let split = line.firstIndex(of: "=") {
-                    current?[String(line[..<split])] = String(line[line.index(after: split)...])
-                }
-            }
-            if let current { sections.append(current) }
             var seen = Set<String>()
-            for section in sections {
-                guard let path = section["Path"] else { continue }
+            func commit() -> Bool {
+                guard let section = current, let path = section["Path"] else { return true }
+                guard path.utf8.count <= 1024, !path.utf8.contains(0) else {
+                    appendNote("مسار ملف شخصي غير صالح أو أطول من الحد، فمش بنتابعه.", to: &parseNotes)
+                    return true
+                }
                 let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
                 guard section["IsRelative"] == "1", parts.count == 2, parts[0] == "Profiles",
                       !parts[1].isEmpty, parts[1] != ".", parts[1] != ".." else {
-                    notes.append("ملف شخصي خارج المسار المعتاد ومش مدعوم: \(path)")
-                    continue
+                    appendNote("ملف شخصي خارج المسار المعتاد ومش مدعوم: " + String(path.prefix(512)), to: &parseNotes)
+                    return true
                 }
-                guard seen.insert(parts[1]).inserted else {
-                    notes.append("ملف شخصي مكرر في الفهرس؛ بنعرضه مرة واحدة: " + parts[1])
-                    continue
+                guard !seen.contains(parts[1]) else {
+                    appendNote("ملف شخصي مكرر في الفهرس؛ بنعرضه مرة واحدة: " + parts[1], to: &parseNotes)
+                    return true
                 }
-                out.append((parts[1], section["Name"] ?? parts[1]))
+                guard out.count < limits.profilesPerBrowser else {
+                    appendNote("وصلنا لحد الملفات الشخصية؛ الملفات الباقية ماتراجعتش.", to: &parseNotes)
+                    return false
+                }
+                seen.insert(parts[1])
+                out.append((parts[1], String((section["Name"] ?? parts[1]).prefix(512))))
+                return true
             }
+            // enumerateLines avoids materializing a line/section array for a crafted large index.
+            var stopped = false
+            text.enumerateLines { raw, stop in
+                guard self.discovery.consume(context: self.context) else {
+                    stopped = true; stop = true; return
+                }
+                let line = raw.trimmingCharacters(in: .whitespaces)
+                if line.hasPrefix("[") {
+                    if !commit() { stopped = true; stop = true; return }
+                    current = line.lowercased().hasPrefix("[profile") ? [:] : nil
+                } else if current != nil, let split = line.firstIndex(of: "=") {
+                    let key = String(line[..<split])
+                    if ["Path", "Name", "IsRelative"].contains(key) {
+                        current?[key] = String(line[line.index(after: split)...])
+                    }
+                }
+            }
+            if !stopped { _ = commit() }
+            if discovery.limitReached { appendNote("وصلنا لحد قراءة فهرس الملفات الشخصية؛ الباقي مش معروف.", to: &parseNotes) }
             return out
         }
 
@@ -533,26 +581,67 @@ enum BrowserCacheScanner {
             if !notes.contains(note) { notes.append(note) }
         }
 
-        private func keptNames(_ profile: URL) -> [String] {
-            FS.children(profile, context: context).map(\.lastPathComponent)
-                .filter(BrowserCacheRules.isProtected).sorted()
+        private func appendNote(_ text: String, to notes: inout [String]) {
+            guard !notes.contains(text) else { return }
+            if notes.count < 31 { notes.append(text) }
+            else if !notes.contains("فيه ملاحظات إضافية خارج حد العرض.") { notes.append("فيه ملاحظات إضافية خارج حد العرض.") }
         }
 
-        private func unknownFolders(in relative: String, known: Set<String>) -> [String] {
-            FS.children(url(relative), context: context).filter { kind($0) == .directory && !known.contains($0.lastPathComponent) }
-                .map(\.lastPathComponent).sorted().prefix(limits.unknownFoldersListed).map { $0 }
+        @discardableResult
+        private func enumerate(_ root: URL, notes: inout [String], visit: (BrowserFileIO.Entry) -> Void) -> BrowserFileIO.Failure? {
+            let observed = BrowserFileIO.enumerate(root, home: environment.home, budget: discovery, context: context, visit: visit)
+            let failure = observed == .missing ? BrowserFileIO.Failure.changed : observed
+            if let failure { report(failure, at: root, notes: &notes) }
+            return failure
         }
 
-        /// Absent is normal. Too large, linked or unreadable is said out loud.
-        private func boundedIndex(_ file: URL, notes: inout [String]) -> Data? {
-            var value = stat()
-            guard lstat(file.path, &value) == 0 else { return nil }
-            guard value.st_mode & S_IFMT == S_IFREG, value.st_size <= limits.profileIndexBytes else {
-                notes.append("تجاهلنا \(file.lastPathComponent) لأنه مش ملف عادي أو أكبر من الحد.")
-                return nil
+        private func keptNames(_ profile: URL, notes: inout [String]) -> [String] {
+            var names = BrowserFileIO.Names(limit: BrowserCacheRules.protectedNames.count)
+            var count = 0
+            let failure = enumerate(profile, notes: &notes) { child in
+                if BrowserCacheRules.isProtected(child.name) { count += 1; names.insert(child.name) }
             }
-            do { return try Data(contentsOf: file) }
-            catch { context.record(file, error: error); return nil }
+            if count > names.values.count { appendNote("قائمة أسماء البيانات المحفوظة مختصرة، وكل البيانات دي تفضل خارج النقل.", to: &notes) }
+            return failure == nil || failure == .limit ? names.values : []
+        }
+
+        private func unknownFolders(in relative: String, known: Set<String>, notes: inout [String]) -> [String] {
+            var selected = BrowserFileIO.Names(limit: limits.unknownFoldersListed)
+            var count = 0
+            let failure = enumerate(url(relative), notes: &notes) { child in
+                if child.isDirectory && !known.contains(child.name) { count += 1; selected.insert(child.name) }
+            }
+            if count > selected.values.count { appendNote("فيه فولدرات إضافية غير منسوبة خارج حد العرض؛ العدد الكلي مش معروض.", to: &notes) }
+            return failure == nil || failure == .limit ? selected.values : []
+        }
+
+        private func report(_ failure: BrowserFileIO.Failure, at file: URL, notes: inout [String]) {
+            let text: String
+            switch failure {
+            case .missing: return // Optional index/root absence is normal.
+            case .cancelled: return
+            case .excluded: text = "مسار بيانات مستثنى، فمش بنقراه: "
+            case .limit: text = "وصلنا لحد قراءة البيانات؛ الباقي مش معروف: "
+            case .changed: text = "بيانات اتغيرت أثناء القراءة، فالقراءة دي مش معتمدة: "
+            case .unsafePath: text = "مسار بيانات غير آمن أو فيه رابط رمزي، فمش بنتابعه: "
+            case .invalidType: text = "الفهرس مش ملف عادي، فمش بنقراه: "
+            case .io(let code):
+                text = "مقدرناش نقرا بيانات المسار: "
+                context.record(file, error: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO))
+            }
+            appendNote(text + file.lastPathComponent, to: &notes)
+            if failure == .changed || failure == .limit {
+                context.record(file, error: CocoaError(.fileReadUnknown))
+            }
+        }
+
+        private func boundedIndex(_ file: URL, notes: inout [String]) -> Data? {
+            guard !context.isCancelled else { return nil }
+            guard !discovery.limitReached else { report(.limit, at: file, notes: &notes); return nil }
+            switch BrowserFileIO.readIndex(file, home: environment.home, maxBytes: limits.profileIndexBytes, context: context) {
+            case .success(let data): return data
+            case .failure(let failure): report(failure, at: file, notes: &notes); return nil
+            }
         }
     }
 }
