@@ -223,7 +223,7 @@ struct CleanupHistoryView: View {
                 .layoutPriority(1)
             if listing.unreadableCount > 0 {
                 Label("فيه \(listing.unreadableCount) سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange).padding(.horizontal, 20).padding(.bottom, 10)
+                    .foregroundStyle(Theme.warningText).padding(.horizontal, 20).padding(.bottom, 10)
             }
             Divider()
             if loading { ScanningView(text: "بقرأ سجل العمليات…") }

@@ -71,6 +71,7 @@ struct MenuBarView: View {
 }
 
 private struct MiniBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let value: Double
     let detail: String
@@ -90,7 +91,7 @@ private struct MiniBar: View {
                     }
             }
             .frame(height: 7)
-            .animation(.easeInOut(duration: 0.5), value: value)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: value)
         }
     }
 }
