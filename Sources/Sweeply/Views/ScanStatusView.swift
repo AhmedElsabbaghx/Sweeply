@@ -73,6 +73,7 @@ struct ScanStatusView<Value>: View {
                             }
                         }
                         .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isStaticText)
                     }
                     if scan.progress.issueCount > scan.progress.issues.count {
                         Text("بنعرض أول \(scan.progress.issues.count) مشكلة من \(scan.progress.issueCount).")
