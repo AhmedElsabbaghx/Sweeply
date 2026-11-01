@@ -135,11 +135,40 @@ struct BrowserEnvironment: Sendable {
     }
 }
 
+/// Carried with the selected item, including permission retries and normalized parent selections.
+/// Recheck the actual allowlisted folder, not only its root's timestamps: deeper content can change
+/// without changing that root. This is a bounded preflight, not an atomic filesystem transaction.
+struct BrowserCacheProof: Codable, Hashable, Sendable {
+    let browserID: String
+    let home: URL
+
+    func refusal(for item: CleanItem, runningBundleIDs: () -> Set<String> = {
+        Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    }) -> String? {
+        guard let browser = BrowserDefinition.catalog.first(where: { $0.id == browserID }) else {
+            return "تعريف المتصفح مش مدعوم؛ افحصه تاني."
+        }
+        func runningReason() -> String? {
+            runningBundleIDs().contains(browser.bundleID) ? browser.name + " شغال دلوقتي؛ اقفله وافحص الكاش تاني." : nil
+        }
+        if let reason = runningReason() { return reason }
+        let environment = BrowserEnvironment(home: home, isInstalled: { _ in false },
+            runningBundleIDs: { [] }, actionReason: { _ in nil })
+        let report = BrowserCacheScanner.scan(context: ScanContext(exclusions: .current), environment: environment,
+                                             catalog: [browser], onlyLocation: item.url)
+        guard let current = report.items.first(where: { $0.url == item.url }),
+              current.snapshot == item.snapshot, item.snapshot?.matches(item.url) == true else {
+            return "محتوى الكاش أو ملفه الشخصي اتغير أو مقدرناش نتحقق منه بالكامل؛ افحصه تاني."
+        }
+        return runningReason()
+    }
+}
+
 enum BrowserCacheScanner {
     static func scan(context: ScanContext = ScanContext(), environment: BrowserEnvironment = .live,
                      catalog: [BrowserDefinition] = BrowserDefinition.catalog,
-                     limits: BrowserCacheLimits = .init()) -> BrowserCacheReport {
-        let walk = Walk(environment: environment, context: context, limits: limits)
+                     limits: BrowserCacheLimits = .init(), onlyLocation: URL? = nil) -> BrowserCacheReport {
+        let walk = Walk(environment: environment, context: context, limits: limits, onlyLocation: onlyLocation)
         let running = environment.runningBundleIDs()
         var report = BrowserCacheReport()
         for browser in catalog {
@@ -156,15 +185,17 @@ enum BrowserCacheScanner {
         let environment: BrowserEnvironment
         let context: ScanContext
         let limits: BrowserCacheLimits
+        let onlyLocation: URL?
         private var visited = 0
         var overBudget: Bool { visited >= limits.visitedEntries }
         private var caches: String { "Library/Caches" }
         private var support: String { "Library/Application Support" }
 
-        init(environment: BrowserEnvironment, context: ScanContext, limits: BrowserCacheLimits) {
+        init(environment: BrowserEnvironment, context: ScanContext, limits: BrowserCacheLimits, onlyLocation: URL?) {
             self.environment = environment
             self.context = context
             self.limits = limits
+            self.onlyLocation = onlyLocation
         }
 
         func inspect(_ browser: BrowserDefinition, running: Bool) -> BrowserCoverage {
@@ -327,12 +358,17 @@ enum BrowserCacheScanner {
                 }
             }
             if let current { sections.append(current) }
+            var seen = Set<String>()
             for section in sections {
                 guard let path = section["Path"] else { continue }
                 let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
                 guard section["IsRelative"] == "1", parts.count == 2, parts[0] == "Profiles",
                       !parts[1].isEmpty, parts[1] != ".", parts[1] != ".." else {
                     notes.append("ملف شخصي خارج المسار المعتاد ومش مدعوم: \(path)")
+                    continue
+                }
+                guard seen.insert(parts[1]).inserted else {
+                    notes.append("ملف شخصي مكرر في الفهرس؛ بنعرضه مرة واحدة: " + parts[1])
                     continue
                 }
                 out.append((parts[1], section["Name"] ?? parts[1]))
@@ -369,6 +405,7 @@ enum BrowserCacheScanner {
             func result(_ state: BrowserCacheLocation.State, size: Int64 = 0, item: CleanItem? = nil) -> BrowserCacheLocation {
                 BrowserCacheLocation(browserID: browser.id, profileID: profile, name: name, url: target, state: state, size: size, item: item)
             }
+            if let onlyLocation, target != onlyLocation { return result(.notMeasured) }
             guard !context.isCancelled, !overBudget else { return result(.notMeasured) }
             switch pathKind(relative) {
             case .missing: return result(.missing)
@@ -391,7 +428,8 @@ enum BrowserCacheScanner {
             if let reason = environment.actionReason(target) { return result(.refused(reason), size: measure.size) }
             let detail = browser.name + " — " + profile + " — " + name
             return result(.ready, size: measure.size, item: CleanItem(url: target, size: measure.size, modified: FS.modified(target),
-                                                                      detail: detail, recommended: false, snapshot: snapshot))
+                                                                      detail: detail, recommended: false, snapshot: snapshot,
+                                                                      browserCacheProof: .init(browserID: browser.id, home: environment.home)))
         }
 
         private struct Measure { var size: Int64 = 0; var complete = true; var protectedName = false; var stopped = false }

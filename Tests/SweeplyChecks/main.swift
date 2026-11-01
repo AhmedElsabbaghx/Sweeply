@@ -880,6 +880,43 @@ final class SafetyChecks {
         expectEqual(try String(contentsOf: original, encoding: .utf8), "same content")
     }
 
+    func testRestoreRefusesReplacedTrashIdentity() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let destination = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        // Keep the old inode alive, so a replacement cannot accidentally reuse it.
+        try FS.fm.moveItem(at: destination, to: trash.appendingPathComponent("held-original"))
+        try Data("same content".utf8).write(to: destination)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+    }
+
+    func testRestoreRefusesSymlinkAndChangedMode() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let destination = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        let before = try FileSnapshot.read(destination)
+        try FS.fm.setAttributes([.posixPermissions: 0o400], ofItemAtPath: destination.path)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        try FS.fm.setAttributes([.posixPermissions: Int(before.mode & 0o777)], ofItemAtPath: destination.path)
+        let held = trash.appendingPathComponent("held-original")
+        try FS.fm.moveItem(at: destination, to: held)
+        try FS.fm.createSymbolicLink(at: destination, withDestinationURL: held)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+    }
+
     func testCorruptedJournalIsReportedAndRetained() throws {
         let directory = root.appendingPathComponent("journal")
         try FS.fm.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -1055,6 +1092,8 @@ var cases: [(String, () throws -> Void)] = [
     ("Persistent restore and conflict preservation", checks.testJournalPersistsAndRestoresWithoutOverwriting),
     ("Changed Trash item and unexpected root rejection", checks.testChangedTrashAndUnexpectedRootsCannotBeRestored),
     ("Trash change time update does not block restore", checks.testTrashChangeTimeUpdateDoesNotBlockRestore),
+    ("Restore rejects a replaced Trash identity", checks.testRestoreRefusesReplacedTrashIdentity),
+    ("Restore rejects mode changes and symlink substitution", checks.testRestoreRefusesSymlinkAndChangedMode),
     ("Corrupt history retained and reported", checks.testCorruptedJournalIsReportedAndRetained),
     ("Journal failure blocks move", checks.testJournalFailureBlocksMoveBeforeItStarts),
     ("One move per parent and recorded destination", checks.testExecutorMovesParentOnlyOnceAndRecordsDestination),

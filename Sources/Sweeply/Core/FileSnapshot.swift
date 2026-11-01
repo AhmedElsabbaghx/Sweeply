@@ -31,7 +31,8 @@ struct FileSnapshot: Codable, Hashable, Sendable {
     func matches(_ url: URL) -> Bool { (try? Self.read(url)) == self }
 
     /// macOS updates a Trash item's change time on its own seconds after the move, so restore cannot
-    /// compare it. Identity, type, size and modification time still catch a replaced or edited item.
+    /// compare it. Identity, type, mode, size and modification time still reject replacements and
+    /// ordinary edits. This is not a cryptographic content check or a recursive directory snapshot.
     func matchesTrashItem(_ url: URL) -> Bool {
         guard let current = try? Self.read(url) else { return false }
         return current.device == device && current.inode == inode && current.mode == mode && current.size == size
@@ -56,8 +57,9 @@ enum FileActionValidator {
     static func reason(_ item: CleanItem, selection: [CleanItem]) -> String? {
         if let reason = identityReason(item) { return reason }
         if let reason = item.uninstallProof?.refusal(for: item) { return reason }
+        if let reason = item.browserCacheProof?.refusal(for: item) { return reason }
         guard let snapshot = item.snapshot else { return "تعذر التحقق من العنصر." }
-        for child in selection where (child.duplicateProof != nil || child.uninstallProof != nil) && child.url != item.url && covers(item.url, child.url) && !covers(child.url, item.url) {
+        for child in selection where (child.duplicateProof != nil || child.uninstallProof != nil || child.browserCacheProof != nil) && child.url != item.url && covers(item.url, child.url) && !covers(child.url, item.url) {
             if let reason = Self.reason(child, selection: selection) { return reason }
         }
         guard let proof = item.duplicateProof else { return nil }

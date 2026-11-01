@@ -13,9 +13,10 @@ struct CleanItem: Identifiable, Hashable, Sendable, Codable {
     let snapshot: FileSnapshot?
     var duplicateProof: DuplicateProof?
     var uninstallProof: UninstallProof?
+    var browserCacheProof: BrowserCacheProof?
 
     init(url: URL, size: Int64, modified: Date? = nil, detail: String? = nil,
-         recommended: Bool = true, snapshot: FileSnapshot? = nil, captureIdentity: Bool = true, duplicateProof: DuplicateProof? = nil, uninstallProof: UninstallProof? = nil) {
+         recommended: Bool = true, snapshot: FileSnapshot? = nil, captureIdentity: Bool = true, duplicateProof: DuplicateProof? = nil, uninstallProof: UninstallProof? = nil, browserCacheProof: BrowserCacheProof? = nil) {
         self.url = url
         self.size = size
         self.modified = modified
@@ -24,6 +25,7 @@ struct CleanItem: Identifiable, Hashable, Sendable, Codable {
         self.snapshot = snapshot ?? (captureIdentity ? (try? FileSnapshot.read(url)) : nil)
         self.duplicateProof = duplicateProof
         self.uninstallProof = uninstallProof
+        self.browserCacheProof = browserCacheProof
     }
 
     var name: String { url.lastPathComponent }

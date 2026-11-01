@@ -401,6 +401,56 @@ expect(LoginItemsService.stopBeforeTrash(url: changing, label: "x") { _ in nil }
 let stopLog = StartupStopLog(); stopLog.add("a")
 expect(stopLog.drain() == ["a"] && stopLog.drain().isEmpty, "Warnings are delivered once")
 
+// Independent review regressions: direct child identity cannot detect deeper additions.
+let lateHome = chromeHome("late-personal-data")
+let lateItem = run(lateHome).report.items.first { $0.name == "Cache" }!
+file("Cache_Data/Cookies", in: lateItem.url, bytes: 100)
+expect(lateItem.snapshot?.matches(lateItem.url) == true, "A deeper personal file leaves the reviewed cache root identity unchanged")
+var lateMoves = 0
+let lateResult = TrashService.moveToTrash([lateItem], journal: changeJournal, move: { _ in lateMoves += 1; return nil })
+expect(lateMoves == 0 && lateResult.failed.count == 1, "Personal data added below a cache after review is refused at execution")
+
+// Proofs survive serialization and are checked after the pre-move hook, not only by the view.
+let proofHome = chromeHome("proof")
+let proofItem = run(proofHome).report.items.first { $0.name == "Cache" }!
+let roundTrip = try JSONDecoder().decode(CleanItem.self, from: JSONEncoder().encode(proofItem))
+expect(roundTrip.browserCacheProof == proofItem.browserCacheProof && roundTrip.browserCacheProof != nil, "Cache execution evidence survives a Codable round trip")
+let legacyData = try JSONSerialization.jsonObject(with: JSONEncoder().encode(proofItem)) as! [String: Any]
+var legacyObject = legacyData; legacyObject.removeValue(forKey: "browserCacheProof")
+let legacy = try JSONDecoder().decode(CleanItem.self, from: JSONSerialization.data(withJSONObject: legacyObject))
+expect(legacy.browserCacheProof == nil, "Older item payloads remain decodable")
+expect(proofItem.browserCacheProof?.refusal(for: proofItem, runningBundleIDs: { ["com.google.Chrome"] }) != nil, "The execution proof refuses a running owner without a UI check")
+var runningReads = 0
+expect(proofItem.browserCacheProof?.refusal(for: proofItem, runningBundleIDs: { runningReads += 1; return runningReads == 1 ? [] : ["com.google.Chrome"] }) != nil && runningReads == 2, "Browser launch during preflight is checked again after traversal")
+expect(proofItem.browserCacheProof?.refusal(for: proofItem, runningBundleIDs: { [] }) == nil, "An unchanged cache with a closed owner still passes")
+let injected = TrashService.moveToTrash([proofItem], before: { _ in
+    let file = proofItem.url.appendingPathComponent("Cache_Data/History")
+    try? Data([1]).write(to: file)
+}, journal: changeJournal, move: { _ in lateMoves += 1; return nil })
+expect(injected.trashed.isEmpty && injected.failed.count == 1 && lateMoves == 0, "The real execution route checks deep personal data after the pre-move hook")
+let parentSelection = CleanItem(url: proofItem.url.deletingLastPathComponent(), size: proofItem.size)
+let parentResult = TrashService.moveToTrash([parentSelection, proofItem], journal: changeJournal, move: { _ in lateMoves += 1; return nil })
+expect(parentResult.trashed.isEmpty && lateMoves == 0, "Normalizing an overlapping parent cannot bypass cache evidence")
+let detachedHome = chromeHome("detached-profile")
+let detached = run(detachedHome).report.items.first { $0.name == "Cache" }!
+try fm.removeItem(at: detachedHome.appendingPathComponent("\(support)/Google/Chrome/Default/Preferences"))
+expect(detached.browserCacheProof?.refusal(for: detached, runningBundleIDs: { [] }) != nil, "Cache attribution is rechecked when the profile disappears")
+
+let duplicateFox = folder("duplicate-fox", in: base)
+file("\(support)/Firefox/Profiles/shared/places.sqlite", in: duplicateFox)
+file("\(caches)/Firefox/Profiles/shared/cache2/entries/a", in: duplicateFox)
+write("[Profile0]\nIsRelative=1\nPath=Profiles/shared\n[Profile1]\nIsRelative=1\nPath=Profiles/shared\n", "\(support)/Firefox/profiles.ini", in: duplicateFox)
+let duplicateProfiles = browser(run(duplicateFox).report, "firefox").profiles
+expect(duplicateProfiles.count == 1, "Repeated Firefox profile paths yield one stable UI identity")
+
+let distinctDomains: LoginItemsService.Runner = { args in
+    LaunchctlResult(status: 0, output: args.last == "system" ? "\"fixture.normal\" => false" : "\"fixture.normal\" => true")
+}
+let sharedAgent = LoginItemsService.inspect(roots: [(startup, .allUsers)], runner: distinctDomains, actionReason: { _ in nil })
+expect(sharedAgent.items.first { $0.label == "fixture.normal" }?.disabledByLaunchd == true, "Shared LaunchAgents use the current GUI domain rather than the daemon domain")
+let systemDaemon = LoginItemsService.inspect(roots: [(startup, .daemon)], runner: distinctDomains, actionReason: { _ in nil })
+expect(systemDaemon.items.first { $0.label == "fixture.normal" }?.disabledByLaunchd == false, "LaunchDaemons retain the system domain")
+
 print("\(checks) checks, \(failures) failures")
 try? fm.removeItem(at: base)
 exit(failures == 0 ? 0 : 1)

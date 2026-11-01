@@ -71,7 +71,8 @@ enum LoginItemsService {
         for (dir, scope) in places {
             guard !context.isCancelled else { break }
             context.setPhase("براجع خدمات " + scope.rawValue)
-            let record = (scope == .user ? userRecord : systemRecord) ?? [:]
+            // Both per-user and shared LaunchAgents run in this login session; daemons use system.
+            let record = (scope == .daemon ? systemRecord : userRecord) ?? [:]
             var files = FS.children(dir, context: context, optional: true).filter { $0.pathExtension == "plist" }
             if files.count > maxFilesPerFolder {
                 report.limitReached = true
