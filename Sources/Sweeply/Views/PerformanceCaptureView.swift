@@ -9,7 +9,7 @@ struct PerformanceCaptureView: View {
             content(at: timeline.date, uptime: ProcessInfo.processInfo.systemUptime)
         }
         .padding(18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+        .glass(radius: 14)
         .sheet(isPresented: $showEvidence) {
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 evidenceSheet(at: timeline.date)

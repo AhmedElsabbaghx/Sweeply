@@ -56,7 +56,6 @@ struct SpaceLensView: View {
             ScanStatusView(scan: scanJob)
             breadcrumb
             notes
-            Divider()
             if stillMeasuring && entries.isEmpty {
                 ScanningView(text: "بحسب أحجام المجلدات؛ تقدر تلغي الفحص من فوق…")
             } else if entries.isEmpty {
@@ -73,7 +72,6 @@ struct SpaceLensView: View {
                     list
                 }
             }
-            Divider()
             // A stale selection is filtered here as well, so it cannot reach review once results change.
             TrashActionBar(items: entries.filter { selected.contains($0.id) && reviewable.contains($0.id) }
                                 .map(\.item),
@@ -92,6 +90,7 @@ struct SpaceLensView: View {
             // Row selection only follows the preview; review for Trash stays on each row's checkbox.
             List(rows, selection: $focusedID) { entry in row(entry) }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
                 .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() }, primaryAction: { ids in
                     if let id = ids.first, let entry = rows.first(where: { $0.id == id }), entry.isDirectory { open(entry.url) }
                 })
@@ -254,8 +253,9 @@ struct SpaceLensView: View {
                     .accessibilityLabel("اعرض " + entry.url.lastPathComponent + " في Finder")
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
+        .glassRowBackground(selected: selected.contains(entry.id) || focusedID == entry.id)
     }
 
     private func goUp() {

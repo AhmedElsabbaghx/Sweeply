@@ -92,6 +92,8 @@ struct ContentView: View {
             .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.88), value: model.pane ?? .smart)
             .background(GlassBackdrop())
             .tint(Theme.accent)
+            // Buttons with no style of their own take the glass look.
+            .buttonStyle(GlassButtonStyle())
             .toolbarBackground(.hidden, for: .windowToolbar)
         }
     }

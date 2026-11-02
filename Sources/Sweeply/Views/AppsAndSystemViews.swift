@@ -32,7 +32,6 @@ struct UninstallerView: View {
             // Two expanded status cards can leave no usable review row at minimum height.
             // Keep the outcome, scope warning and issue details visible without repeating the explanation.
             ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق", compact: chosen != nil && !loadingLeftovers)
-            Divider()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     TextField("دوّر على تطبيق", text: $search)
@@ -52,7 +51,10 @@ struct UninstallerView: View {
                                 Text(app.size.bytes).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                             }
                             .tag(app.id)
+                            .glassRowBackground(selected: chosen?.id == app.id)
                         }
+                        .listStyle(.inset)
+                        .scrollContentBackground(.hidden)
                     }
                 }
                 .frame(width: 320)
@@ -85,13 +87,11 @@ struct UninstallerView: View {
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.bottom, 12)
-                Divider()
                 if loadingLeftovers {
                     ScanningView(text: "بدوّر على بواقي التطبيق…")
                 } else {
                     ItemChecklist(items: leftovers, selected: $selected, selectionEnabled: !leftoversLocked)
                 }
-                Divider()
                 TrashActionBar(items: leftovers.filter { selected.contains($0.id) },
                                validate: { app.isRunning ? "\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني." : nil },
                                onDone: { r in
@@ -165,7 +165,6 @@ struct LoginItemsView: View {
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
             notes
-            Divider()
             if scanJob.isRunning {
                 ScanningView(text: "براجع ملفات بدء التشغيل…")
             } else if items.isEmpty && problems.isEmpty {
@@ -178,6 +177,7 @@ struct LoginItemsView: View {
                     problemSection
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
                 .onKeyPress(keys: [.space]) { press in
                     guard press.modifiers.intersection([.control, .option, .command]).isEmpty,
                           let focusedID, editableItems.contains(where: { $0.id == focusedID }) else { return .ignored }
@@ -185,7 +185,6 @@ struct LoginItemsView: View {
                     return .handled
                 }
             }
-            Divider()
             TrashActionBar(items: editableItems.filter { selected.contains($0.id) }.map(\.item),
                            before: stopBeforeTrash,
                            onDone: { _ in stopWarnings = stopLog.drain(); reload() },
@@ -266,6 +265,7 @@ struct LoginItemsView: View {
                             .accessibilityLabel("اعرض ملف \(item.label) في Finder")
                     }
                     .tag(item.id)
+                    .glassRowBackground(selected: selected.contains(item.id) || focusedID == item.id)
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -293,6 +293,7 @@ struct LoginItemsView: View {
                     }
                     .accessibilityElement(children: .combine)
                     .selectionDisabled()
+                    .glassRowBackground()
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -338,7 +339,6 @@ struct MonitorView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .monitor)
-            Divider()
             ScrollView {
                 VStack(spacing: 22) {
                     PerformanceCaptureView(capture: model.performance)
@@ -373,7 +373,7 @@ struct MonitorView: View {
                     }
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .glass(radius: 16)
                 }
                 .padding(24)
             }
@@ -411,6 +411,6 @@ private struct UsageRing: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .glass(radius: 16)
     }
 }

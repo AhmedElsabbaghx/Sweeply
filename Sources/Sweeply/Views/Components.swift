@@ -106,16 +106,18 @@ struct BrandButtonStyle: ButtonStyle {
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
-                .background(LinearGradient(colors: [Theme.accent.opacity(hovered ? 0.42 : 0.3), Theme.accent.opacity(hovered ? 0.2 : 0.13)], startPoint: .top, endPoint: .bottom), in: shape)
+                .background(LinearGradient(colors: [Theme.accent.opacity(lit ? 0.46 : 0.3), Theme.accent.opacity(lit ? 0.22 : 0.13)], startPoint: .top, endPoint: .bottom), in: shape)
                 .overlay(shape.strokeBorder(Theme.accent.opacity(0.6)))
                 .foregroundStyle(Theme.accentInk)
                 .contentShape(shape)
-                .shadow(color: isEnabled ? Theme.accent.opacity(hovered ? 0.42 : 0.24) : .clear, radius: hovered ? 15 : 11)
+                .shadow(color: isEnabled ? Theme.accent.opacity(lit ? 0.5 : 0.24) : .clear, radius: lit ? 18 : 11)
                 .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.42)
-                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
+                .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.965 : lit ? 1.035 : 1)
                 .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.62), value: configuration.isPressed)
+                .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.6), value: lit)
                 .onHover { hovered = $0 }
         }
+        private var lit: Bool { hovered && isEnabled }
     }
 }
 
@@ -141,7 +143,11 @@ struct ScanningView: View {
     var count: Int? = nil
     var body: some View {
         VStack(spacing: 18) {
-            ScanCapsule(count: count, width: 340)
+            // The app list column is narrower than the large capsule.
+            ViewThatFits(in: .horizontal) {
+                ScanCapsule(count: count, width: 340)
+                ScanCapsule(count: count, width: 240)
+            }
             Text(text).font(.callout).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center).frame(maxWidth: 380)
             Text("فحص فقط؛ انت بتراجع وتختار قبل أي نقل.").font(.caption).foregroundStyle(Theme.secondaryText)
         }
@@ -669,6 +675,7 @@ struct ConfirmTrashSheet: View {
             HStack {
                 Spacer()
                 Button("إلغاء", role: .cancel) { dismiss() }
+                    .buttonStyle(GlassButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Button("انقل للسلة") {
                     dismiss()

@@ -64,8 +64,7 @@ struct AdvisorView: View {
                             Label(option.title, systemImage: goal == option ? "checkmark.circle.fill" : "circle")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(goal == option ? Theme.accent : nil)
+                        .buttonStyle(GlassButtonStyle(selected: goal == option))
                         .accessibilityAddTraits(goal == option ? .isSelected : [])
                     }
                 }
@@ -182,9 +181,7 @@ private struct AdvisorCard<Content: View>: View {
         content
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(raised ? Theme.accent.opacity(0.1) : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(raised ? Theme.accent.opacity(0.45) : Theme.border))
+            .glass(radius: 20, tint: raised ? Theme.accent : nil)
     }
 }
 
@@ -225,7 +222,6 @@ struct CleanupHistoryView: View {
                 Label("فيه \(listing.unreadableCount) سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.warningText).padding(.horizontal, 20).padding(.bottom, 10)
             }
-            Divider()
             if loading { ScanningView(text: "بقرأ سجل العمليات…") }
             else if let loadError {
                 EmptyStateView(symbol: "exclamationmark.triangle", title: "تعذرت قراءة سجل العمليات", message: loadError)
@@ -264,8 +260,10 @@ struct CleanupHistoryView: View {
                         }
                     }
                     .padding(.vertical, 10)
+                    .glassRowBackground()
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
             }
         }
         .task { await reload() }

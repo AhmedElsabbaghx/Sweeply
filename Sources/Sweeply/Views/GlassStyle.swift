@@ -49,6 +49,7 @@ extension View {
                 .overlay { if let tint { shape.fill(tint.opacity(0.06)) } }
         }
         .overlay(shape.strokeBorder(tint?.opacity(0.42) ?? Theme.glassEdge))
+        .modifier(HoverSpotlight(radius: radius))
     }
 
     /// The bright inner edge of the main panel.
@@ -56,27 +57,80 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background {
             shape.fill(.ultraThinMaterial)
-                .overlay(shape.strokeBorder(Theme.glassGlow.opacity(0.8), lineWidth: 8).blur(radius: 20).clipShape(shape))
+                .overlay(shape.strokeBorder(Theme.accent.opacity(0.5), lineWidth: 8).blur(radius: 20).clipShape(shape))
         }
         .overlay(shape.strokeBorder(Theme.glassGlow.opacity(0.75)))
+        .modifier(HoverSpotlight(radius: radius))
     }
 
     func glassRowBackground(selected: Bool = false) -> some View {
+        modifier(GlassRow(selected: selected))
+    }
+}
+
+/// A soft light that follows the pointer across a card. It only exists while the pointer is inside.
+struct HoverSpotlight: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var location: CGPoint?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if let location, !reduceMotion {
+                    Circle()
+                        .fill(RadialGradient(colors: [Theme.accent.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 150))
+                        .frame(width: 300, height: 300)
+                        .position(location)
+                        .transition(.opacity)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                switch phase {
+                case .active(let point):
+                    if location == nil {
+                        var entry = Transaction(animation: nil)
+                        entry.disablesAnimations = true
+                        withTransaction(entry) { location = point }
+                    } else {
+                        withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.8)) { location = point }
+                    }
+                case .ended:
+                    withAnimation(.easeOut(duration: 0.25)) { location = nil }
+                }
+            }
+    }
+}
+
+/// List row glass. The fill and edge light up under the pointer; nothing moves, so scrolling stays steady.
+private struct GlassRow: ViewModifier {
+    let selected: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
-        return listRowBackground(
-            shape.fill(selected ? Theme.accent.opacity(0.13) : Theme.glassFill)
-                .overlay(shape.strokeBorder(selected ? Theme.accent.opacity(0.42) : Theme.glassEdge.opacity(0.55)))
-                .padding(.vertical, 3).padding(.horizontal, 6)
-        )
-        .listRowSeparator(.hidden)
+        content
+            .onHover { hovered = $0 }
+            .listRowBackground(
+                shape.fill(selected ? Theme.accent.opacity(hovered ? 0.2 : 0.13) : hovered ? Theme.glassFill.opacity(2.4) : Theme.glassFill)
+                    .overlay(shape.strokeBorder(selected || hovered ? Theme.accent.opacity(hovered ? 0.6 : 0.42) : Theme.glassEdge.opacity(0.55)))
+                    .shadow(color: Theme.accent.opacity(hovered ? 0.18 : 0), radius: 9)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: hovered)
+                    .padding(.vertical, 3).padding(.horizontal, 6)
+            )
+            .listRowSeparator(.hidden)
     }
 }
 
 struct GlassButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { GlassButton(configuration: configuration) }
+    var selected = false
+    func makeBody(configuration: Configuration) -> some View { GlassButton(configuration: configuration, selected: selected) }
 
     private struct GlassButton: View {
         let configuration: ButtonStyleConfiguration
+        let selected: Bool
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hovered = false
@@ -85,14 +139,17 @@ struct GlassButtonStyle: ButtonStyle {
             configuration.label
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 16).padding(.vertical, 9)
-                .background(hovered && isEnabled ? Theme.glassFill.opacity(2) : Theme.glassFill, in: shape)
-                .overlay(shape.strokeBorder(Theme.glassEdge))
+                .background(selected ? Theme.accent.opacity(lit ? 0.22 : 0.14) : lit ? Theme.glassFill.opacity(2.6) : Theme.glassFill, in: shape)
+                .overlay(shape.strokeBorder(selected || lit ? Theme.accent.opacity(0.6) : Theme.glassEdge))
+                .shadow(color: Theme.accent.opacity(lit ? 0.26 : 0), radius: 10)
                 .contentShape(shape)
                 .opacity(isEnabled ? 1 : 0.42)
-                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
+                .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.965 : lit ? 1.03 : 1)
                 .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.62), value: configuration.isPressed)
+                .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.6), value: lit)
                 .onHover { hovered = $0 }
         }
+        private var lit: Bool { hovered && isEnabled }
     }
 }
 
@@ -183,6 +240,7 @@ struct GlassSidebar: View {
     @Namespace private var pill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
+    @State private var hoveredPane: Pane?
 
     private let sections: [(String, [Pane])] = [
         ("نظرة عامة", [.smart, .advisor, .monitor, .history]),
@@ -238,6 +296,7 @@ struct GlassSidebar: View {
 
     private func row(_ pane: Pane) -> some View {
         let isOn = pane == current
+        let lit = hoveredPane == pane
         return Button {
             selection = pane
             focused = true
@@ -249,12 +308,15 @@ struct GlassSidebar: View {
                         IridescentRing()
                     }
                     Image(systemName: pane.symbol).font(.system(size: 13, weight: isOn ? .semibold : .regular)).accessibilityHidden(true)
+                        .foregroundStyle(lit && !isOn ? Theme.accent : isOn ? Color.primary : Theme.secondaryText)
                 }
                 .frame(width: 28, height: 28)
+                .scaleEffect(lit && !reduceMotion ? 1.18 : 1)
                 Text(pane.title).lineLimit(1).font(.callout.weight(isOn ? .semibold : .regular))
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(isOn ? Color.primary : Theme.secondaryText)
+            .foregroundStyle(isOn || lit ? Color.primary : Theme.secondaryText)
+            .offset(x: lit && !isOn && !reduceMotion ? -4 : 0)
             .padding(.horizontal, 7)
             .frame(height: 40)
             .background {
@@ -262,11 +324,17 @@ struct GlassSidebar: View {
                     Capsule().fill(Theme.glassFill)
                         .overlay(Capsule().strokeBorder(Theme.glassEdge))
                         .matchedGeometryEffect(id: "selection", in: pill)
+                } else if lit {
+                    Capsule().fill(Theme.glassFill).transition(.opacity)
                 }
             }
             .contentShape(Capsule())
+            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: lit)
         }
         .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hoveredPane = pane } else if hoveredPane == pane { hoveredPane = nil }
+        }
         .help(pane.subtitle)
         .accessibilityLabel(pane.title)
         .accessibilityHint(pane.subtitle)

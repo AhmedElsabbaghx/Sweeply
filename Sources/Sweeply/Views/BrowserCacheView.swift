@@ -52,7 +52,6 @@ struct BrowserCacheView: View {
             }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
-            Divider()
             if scanJob.isRunning {
                 ScanningView(text: "بحسب كاش المتصفحات؛ تقدر تلغي الفحص من فوق…")
             } else if visibleBrowsers.isEmpty {
@@ -60,7 +59,6 @@ struct BrowserCacheView: View {
             } else {
                 list
             }
-            Divider()
             TrashActionBar(items: selectableLocations.filter { selected.contains($0.id) }.compactMap(\.item),
                            validate: validateSelection,
                            onDone: { _ in load() },
@@ -138,8 +136,7 @@ struct BrowserCacheView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.border))
+        .glass(radius: 14)
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
@@ -217,12 +214,13 @@ struct BrowserCacheView: View {
                 detailButton("ملاحظات \(browser.browser.name)") { browserDetail(browser) }
             }
             .tag(BrowserDetail.rowID(browser: browser))
+            .listRowSeparator(.hidden)
         }
         if browser.status != .unsupported, browser.profiles.isEmpty {
-            Text("مفيش ملفات شخصية قدرنا نتعرف عليها.").font(.caption).foregroundStyle(.secondary).selectionDisabled()
+            Text("مفيش ملفات شخصية قدرنا نتعرف عليها.").font(.caption).foregroundStyle(.secondary).listRowSeparator(.hidden).selectionDisabled()
         }
         ForEach(browser.profiles) { profile in
-            profileHeader(profile, in: browser).tag(BrowserDetail.rowID(profile: profile))
+            profileHeader(profile, in: browser).tag(BrowserDetail.rowID(profile: profile)).listRowSeparator(.hidden)
             ForEach(profile.locations.filter { $0.state != .missing }) { location in
                 row(location, in: browser).tag(location.id)
             }
@@ -287,6 +285,7 @@ struct BrowserCacheView: View {
                 .accessibilityLabel("اعرض \(location.name) في Finder")
         }
         .accessibilityElement(children: .contain)
+        .glassRowBackground(selected: selected.contains(location.id) || focusedID == location.id)
     }
 
     private func badge(_ text: String, _ tone: BrowserRowPresentation.Tone, symbol: String) -> some View {

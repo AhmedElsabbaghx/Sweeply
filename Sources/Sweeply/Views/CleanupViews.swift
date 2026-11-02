@@ -128,6 +128,7 @@ private struct SummaryCard: View {
         Button(action: action) {
             HStack(spacing: 13) {
                 IconTile(symbol: pane.symbol, tint: Theme.accent, size: 42).accessibilityHidden(true)
+                    .scaleEffect(hovered && !reduceMotion ? 1.09 : 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(pane.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
                     Text(caption).font(.callout).foregroundStyle(Theme.secondaryText).lineLimit(2)
@@ -135,15 +136,18 @@ private struct SummaryCard: View {
                 Spacer(minLength: 8)
                 if let value { Text(value).font(.system(size: 17, weight: .semibold)).monospacedDigit().foregroundStyle(.primary) }
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Theme.glassEdge)
-                    .overlay(Image(systemName: "arrow.left").font(.caption.weight(.semibold)).foregroundStyle(.primary))
+                    .fill(Theme.accent.opacity(hovered ? 0.24 : 0))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(hovered ? Theme.accent.opacity(0.6) : Theme.glassEdge))
+                    .overlay(Image(systemName: "arrow.left").font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .offset(x: hovered && !reduceMotion ? -3 : 0))
                     .frame(width: 34, height: 34)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(hovered ? Theme.glassFill.opacity(2) : Theme.glassFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(hovered ? Theme.glassEdge : Theme.glassEdge.opacity(0.55)))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(hovered ? Theme.accent.opacity(0.5) : Theme.glassEdge.opacity(0.55)))
+            .modifier(HoverSpotlight(radius: 16))
             .contentShape(RoundedRectangle(cornerRadius: 16))
             .offset(x: hovered && !reduceMotion ? -4 : 0)
             .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.68), value: hovered)
@@ -390,7 +394,6 @@ struct TrashView: View {
                 Button { Task { await model.refreshTrash() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(model.trashScan.isRunning)
             }
             ScanStatusView(scan: model.trashScan)
-            Divider()
             VStack(spacing: 18) {
                 Image(systemName: "trash.circle.fill")
                     .font(.system(size: 96))
