@@ -294,6 +294,101 @@ final class SafetyChecks {
         expectEqual(inventory.apps.map(\.url.lastPathComponent), [app.url.lastPathComponent])
     }
 
+    func testShallowDirectoryAliasCannotHideAnOwnerInsideABundle() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let reviewed = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).first { $0.url == cache }!
+        let host = try application(apps, name: "Host", id: "org.fixture.host")
+        let hidden = host.url.appendingPathComponent("Contents/Tools")
+        _ = try application(hidden, name: "Other", id: app.bundleID)
+        let alias = apps.appendingPathComponent("Tools")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: hidden)
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.ownershipKnown, false)
+        expectEqual(inventory.gaps.contains { $0.url == alias && $0.kind == .unsupportedAlias && $0.blocksOwnership }, true)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+        let calls = InvocationCounter()
+        let result = TrashService.moveToTrash([reviewed], journal: OperationJournal(directory: root.appendingPathComponent("journal")),
+                                            move: { _ in calls.increment(); throw CocoaError(.fileWriteUnknown) })
+        expectEqual(calls.value, 0)
+        expectEqual(result.trashed.count, 0)
+        expectEqual(result.failed.count, 1)
+        expectEqual(result.failed.first?.reason.contains("ملكية"), true)
+        expectEqual(FileManager.default.fileExists(atPath: cache.path), true)
+    }
+
+    func testDirectoryAliasToAWalkedVendorFolderKeepsOwnershipCoverage() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let folder = apps.appendingPathComponent("Vendor/Tools")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: apps.appendingPathComponent("Tools"), withDestinationURL: folder)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        var inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, true)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).contains { $0.url == cache }, true)
+        _ = try application(folder, name: "Other", id: app.bundleID)
+        inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, true)
+        expectEqual(inventory.apps.contains { $0.name == "Other" && !$0.canRemove }, true)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).map(\.url), [app.url])
+    }
+
+    func testShallowDirectoryAliasToAnUnwalkedDeepTargetRemainsBlocking() throws {
+        let apps = root.appendingPathComponent("Apps")
+        _ = try application(apps)
+        let target = apps.appendingPathComponent("Vendor/Tools/Deep")
+        try FileManager.default.createDirectory(at: target.appendingPathComponent("Unseen.app"), withIntermediateDirectories: true)
+        let alias = apps.appendingPathComponent("Tools")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: target)
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext(), maxDepth: 1)
+        expectEqual(inventory.ownershipKnown, false)
+        expectEqual(inventory.gaps.contains { $0.url == alias && $0.blocksOwnership }, true)
+    }
+
+    func testDeepDamagedBundleClaimsItsNameWithoutBlockingUnrelatedData() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let named = try leftover(library, "Application Support", app.name)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let reviewed = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).first { $0.url == named }!
+        let damaged = apps.appendingPathComponent("Vendor/Tools/" + app.name.lowercased() + ".app")
+        try FileManager.default.createDirectory(at: damaged, withIntermediateDirectories: true)
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.complete, false)
+        expectEqual(inventory.ownershipKnown, true)
+        expectEqual(inventory.apps.first { $0.url.standardizedFileURL.path == damaged.standardizedFileURL.path }?.canRemove, false)
+        let items = AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps])
+        expectEqual(items.contains { $0.url == named }, false)
+        let unrelated = items.first { $0.url == cache }
+        expectNotNil(unrelated)
+        expectEqual(unrelated?.recommended, false)
+        expectEqual(unrelated?.detail?.contains("عميقة"), true)
+        expectNil(unrelated.flatMap { $0.uninstallProof?.refusal(for: $0) })
+        expectEqual(reviewed.uninstallProof?.refusal(for: reviewed)?.contains("تطبيق تاني"), true)
+        let calls = InvocationCounter()
+        let result = TrashService.moveToTrash([reviewed], journal: OperationJournal(directory: root.appendingPathComponent("journal")),
+                                            move: { _ in calls.increment(); throw CocoaError(.fileWriteUnknown) })
+        expectEqual(calls.value, 0)
+        expectEqual(result.failed.count, 1)
+        expectEqual(result.failed.first?.reason.contains("تطبيق تاني"), true)
+        expectEqual(FileManager.default.fileExists(atPath: named.path), true)
+        expectEqual(AppUninstaller.listApps(roots: [apps]).map(\.url), [app.url])
+    }
+
+    func testDeepDamagedBundleNameProtectsIdentifierNamedData() throws {
+        let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
+        let app = try application(apps)
+        let cache = try leftover(library, "Caches", app.bundleID)
+        let damaged = apps.appendingPathComponent("Vendor/Tools/" + app.bundleID + ".app/Contents")
+        try FileManager.default.createDirectory(at: damaged, withIntermediateDirectories: true)
+        try Data("invalid plist".utf8).write(to: damaged.appendingPathComponent("Info.plist"))
+        let inventory = ApplicationInventory.read(roots: [apps], context: ScanContext())
+        expectEqual(inventory.ownershipKnown, true)
+        expectEqual(AppUninstaller.leftovers(for: app, library: library, applicationRoots: [apps]).contains { $0.url == cache }, false)
+    }
+
     func testWrappedAndIdentifierlessAppsClaimDataButCannotBeRemoved() throws {
         let apps = root.appendingPathComponent("Apps"); let library = root.appendingPathComponent("Library")
         let app = try application(apps)
@@ -1285,6 +1380,11 @@ var cases: [(String, () throws -> Void)] = [
     ("Uninstaller strict names and manual data selection", checks.testUninstallerUsesStrictPatternsAndManualDataSelection),
     ("Repeated ownership errors remain incomplete", checks.testOwnershipRepeatedErrorsStayIncomplete),
     ("Vendor links leave ownership complete unless they leave the roots", checks.testVendorLinksLeaveOwnershipComplete),
+    ("Shallow folder alias cannot hide a bundled owner", checks.testShallowDirectoryAliasCannotHideAnOwnerInsideABundle),
+    ("Actually walked vendor aliases keep coverage", checks.testDirectoryAliasToAWalkedVendorFolderKeepsOwnershipCoverage),
+    ("Shallow alias to unwalked deep target blocks ownership", checks.testShallowDirectoryAliasToAnUnwalkedDeepTargetRemainsBlocking),
+    ("Damaged deep app claims its name without blocking other data", checks.testDeepDamagedBundleClaimsItsNameWithoutBlockingUnrelatedData),
+    ("Damaged deep app name protects ID-named data", checks.testDeepDamagedBundleNameProtectsIdentifierNamedData),
     ("Wrapped and identifierless apps claim data but cannot be removed", checks.testWrappedAndIdentifierlessAppsClaimDataButCannotBeRemoved),
     ("Only deep vendor gaps leave leftovers available", checks.testOnlyDeepVendorGapsLeaveLeftoversAvailable),
     ("A regular file named .app is not a bundle", checks.testRegularFileNamedAppIsNotABundle),
