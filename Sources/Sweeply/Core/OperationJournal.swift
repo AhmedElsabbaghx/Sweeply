@@ -87,6 +87,12 @@ final class OperationJournal: @unchecked Sendable {
         }
     }
 
+    /// Preserve uncertainty when an external mover may have acted without a usable reply.
+    /// Reuse the persisted planned state so older journals/readers remain compatible.
+    func uncertain(_ id: UUID, message: String) throws {
+        try update(id) { entry in entry.status = .planned; entry.message = message }
+    }
+
     func failed(_ id: UUID, message: String) throws {
         try update(id) { entry in entry.status = .failed; entry.message = message }
     }

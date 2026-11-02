@@ -4,9 +4,10 @@ import Foundation
 enum TrashResultPresentation {
     static func title(for result: TrashResult) -> String {
         if !result.trashed.isEmpty {
-            if !result.failed.isEmpty || !result.needsAdmin.isEmpty { return "اتنقل جزء من العناصر" }
+            if !result.failed.isEmpty || !result.needsAdmin.isEmpty || !result.uncertain.isEmpty { return "اتنقل جزء من العناصر" }
             return result.warnings.isEmpty ? "اتنقلوا للسلة" : "اتنقلوا للسلة مع تحذير"
         }
+        if !result.uncertain.isEmpty { return "نتيجة النقل غير مؤكدة" }
         if !result.needsAdmin.isEmpty {
             return result.failed.isEmpty ? "النقل محتاج موافقتك" : "فيه عناصر متنقلتش"
         }

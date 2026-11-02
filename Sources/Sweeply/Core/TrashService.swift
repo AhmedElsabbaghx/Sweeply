@@ -3,6 +3,7 @@ import AppKit
 struct TrashResult {
     var trashed: [URL] = []
     var failed: [(url: URL, reason: String)] = []
+    var uncertain: [(url: URL, reason: String)] = []
     var freed: Int64 = 0
     var warnings: [String] = []
     /// Items macOS refused for lack of permission (e.g. apps installed as root); they can be retried through Finder.
@@ -70,10 +71,13 @@ enum TrashService {
         return false
     }
 
-    /// Retries items through Finder, which shows macOS's own administrator prompt when needed.
+    /// Retries through AppKit's Finder-style recycle operation; the OS decides whether to show UI.
     /// Sweeply never sees the password, and the items still go to the Trash, not deleted.
+    struct FinderReply: Sendable { let destination: URL?; let error: String? }
+
     @MainActor
-    static func moveToTrashWithFinder(_ items: [CleanItem]) async -> TrashResult {
+    static func moveToTrashWithFinder(_ items: [CleanItem], journal: OperationJournal = .shared,
+                                     recycle: ((URL) async -> FinderReply)? = nil) async -> TrashResult {
         var result = TrashResult()
         let selection = FileActionValidator.normalized(items)
         let batchID = UUID()
@@ -81,36 +85,52 @@ enum TrashService {
             let refusal = await Task.detached { operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) }.value
             if let why = refusal { result.failed.append((item.url, why)); continue }
             let entryID: UUID
-            do { entryID = try OperationJournal.shared.plan(item, batchID: batchID) }
+            do { entryID = try journal.plan(item, batchID: batchID) }
             catch { result.failed.append((item.url, "حفظ سجل العملية فشل؛ النقل متنفذش.")); continue }
             if let reason = FileActionValidator.identityReason(item) {
-                try? OperationJournal.shared.failed(entryID, message: reason)
+                try? journal.failed(entryID, message: reason)
                 result.failed.append((item.url, reason)); continue
             }
-            let path = item.url.path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-            let source = """
-            tell application "Finder"
-                set movedItem to delete (POSIX file "\(path)" as alias)
-                return POSIX path of (movedItem as alias)
-            end tell
-            """
-            var error: NSDictionary?
-            let reply = NSAppleScript(source: source)?.executeAndReturnError(&error)
-            if error == nil, let returned = reply?.stringValue, returned.hasPrefix("/") {
-                let destination = URL(fileURLWithPath: returned)
-                guard FileActionValidator.covers(trashURL, destination), destination.standardizedFileURL != trashURL.standardizedFileURL else {
+            // AppKit returns an explicit source -> Trash URL mapping. Finder AppleScript can
+            // perform the move and then fail while converting its result to a string.
+            let reply: FinderReply
+            if let recycle { reply = await recycle(item.url) }
+            else {
+                reply = await withCheckedContinuation { continuation in
+                    NSWorkspace.shared.recycle([item.url]) { destinations, error in
+                        continuation.resume(returning: FinderReply(destination: destinations[item.url],
+                                                                    error: error?.localizedDescription))
+                    }
+                }
+            }
+            let sourceState = Result { try FileSnapshot.read(item.url) }
+            let sourceUnchanged = (try? sourceState.get()) == item.snapshot
+            let sourceMissing: Bool
+            if case .failure(let error) = sourceState, let posix = error as? POSIXError, posix.code == .ENOENT {
+                sourceMissing = true
+            } else { sourceMissing = false }
+            if let destination = reply.destination, destination.isFileURL, sourceMissing {
+                guard FileActionValidator.covers(trashURL, destination), !FileActionValidator.covers(destination, trashURL) else {
                     let message = "وجهة النقل غير متوقعة؛ العملية محتاجة مراجعة يدوية."
-                    try? OperationJournal.shared.failed(entryID, message: message)
-                    result.failed.append((item.url, message)); continue
+                    try? journal.uncertain(entryID, message: message)
+                    result.uncertain.append((item.url, message)); continue
                 }
                 result.trashed.append(item.url); result.freed += item.size
-                do { try OperationJournal.shared.moved(entryID, destination: destination) }
+                do { try journal.moved(entryID, destination: destination) }
                 catch { result.warnings.append("اتنقل العنصر، لكن سجل الاسترجاع محتاج مراجعة.") }
             } else {
-                // A missing original alone is not proof that Finder moved it to the Trash.
-                let message = error?[NSAppleScript.errorMessage] as? String ?? "مقدرناش نؤكد وجهة النقل. راجع السلة والسجل."
-                try? OperationJournal.shared.failed(entryID, message: message)
-                result.failed.append((item.url, message))
+                // An external command can move the file and then fail while forming its reply.
+                // Only an unchanged original supports a definite non-move; absence proves neither
+                // a successful Trash destination nor a failed operation.
+                let detail = reply.error ?? "مقدرناش نؤكد وجهة النقل."
+                let message = sourceUnchanged ? detail : "نتيجة النقل غير مؤكدة. راجع السلة والسجل. " + detail
+                if sourceUnchanged {
+                    try? journal.failed(entryID, message: message)
+                    result.failed.append((item.url, message))
+                } else {
+                    try? journal.uncertain(entryID, message: message)
+                    result.uncertain.append((item.url, message))
+                }
             }
         }
         return result

@@ -55,3 +55,6 @@ zsh test-recovery.sh
 
 # Independent duplicate-group disclosure and stable refreshed group identity.
 zsh test-checklist-expansion.sh
+
+# External Finder replies can fail after the filesystem action.
+zsh test-finder-fallback.sh

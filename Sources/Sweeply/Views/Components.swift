@@ -494,7 +494,7 @@ struct TrashActionBar: View {
         }
         .alert(result.map { TrashResultPresentation.title(for: $0) } ?? "نتيجة النقل", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
             if let pending = result?.needsAdmin, !pending.isEmpty {
-                Button("اسمح بصلاحية المدير") { runAsAdmin(pending) }
+                Button("أعد المحاولة عبر النظام") { runAsAdmin(pending) }
                 Button("لأ، سيبهم", role: .cancel) {}
             } else {
                 Button("تمام", role: .cancel) {}
@@ -549,10 +549,14 @@ struct TrashActionBar: View {
             text += "\n\n\(r.failed.count) عنصر متنقلش:\n"
             text += r.failed.prefix(6).map { "• \($0.url.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
         }
+        if !r.uncertain.isEmpty {
+            text += "\n\n\(r.uncertain.count) عنصر نتيجته غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة:\n"
+            text += r.uncertain.prefix(6).map { "• \($0.url.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
+        }
         if !r.needsAdmin.isEmpty {
-            text += "\n\n\(r.needsAdmin.count) عنصر محتاج صلاحية المدير (غالبًا اتسطّب بـ installer):\n"
+            text += "\n\n\(r.needsAdmin.count) عنصر مفيش صلاحية كافية لنقله:\n"
             text += r.needsAdmin.prefix(6).map { "• \($0.name)" }.joined(separator: "\n")
-            text += "\n\nلو سمحت، Finder هينقلهم للسلة وmacOS هيسألك على الباسورد بنفسه — Sweeply مش بيشوفه."
+            text += "\n\nتقدر تعيد المحاولة عبر النظام. ممكن يطلب موافقتك أو يرفض حسب صلاحيات العنصر؛ النقل مش مضمون، والتطبيق مش بيشوف كلمة السر."
         }
         if !r.warnings.isEmpty { text += "\n\n" + r.warnings.joined(separator: "\n") }
         text += "\n\nتقدر تراجع وجهة كل عنصر والاسترجاع المتاح من سجل التنظيف."
@@ -566,7 +570,7 @@ struct TrashActionBar: View {
         }
         working = true
         Task { @MainActor in
-            // Let the current alert close before macOS shows its password prompt.
+            // Let the current alert close before the system operation may show its own UI.
             try? await Task.sleep(for: .milliseconds(400))
             let r = await TrashService.moveToTrashWithFinder(pending)
             working = false
