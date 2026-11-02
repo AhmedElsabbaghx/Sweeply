@@ -1304,6 +1304,156 @@ final class SafetyChecks {
         expectEqual(FS.fm.fileExists(atPath: original.path), false)
     }
 
+    func testRestoreProtectsTheActualConflictDestination() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let moved = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: moved)
+        try journal.moved(id, destination: moved)
+        _ = try fixtureFile("data/file.txt", content: "keep existing original")
+        let conflict = original.deletingLastPathComponent().appendingPathComponent("file (restored 1).txt")
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.argumentDomain) }
+        var arguments = previous; arguments[ExclusionPolicy.defaultsKey] = [conflict.path]
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(FS.fm.fileExists(atPath: moved.path), true)
+        expectEqual(FS.fm.fileExists(atPath: conflict.path), false)
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+        expectEqual(try String(contentsOf: original, encoding: .utf8), "keep existing original")
+    }
+
+    func testRestoreHonorsExclusionOnTheTrashSource() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let moved = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: moved)
+        try journal.moved(id, destination: moved)
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.argumentDomain) }
+        var arguments = previous; arguments[ExclusionPolicy.defaultsKey] = [moved.path]
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(FS.fm.fileExists(atPath: moved.path), true)
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+    }
+
+    func testPostRestoreJournalFailureDoesNotHideSuccessfulRestore() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"), writeRecord: { data, url in
+            let entry = try JSONDecoder().decode(JournalEntry.self, from: data)
+            if entry.status == .restored { throw CocoaError(.fileWriteUnknown) }
+            try data.write(to: url, options: .atomic)
+        })
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let moved = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: moved)
+        try journal.moved(id, destination: moved)
+        let result = try journal.restoreResult(id, trashRoot: trash)
+        expectEqual(result.destination, original)
+        expectEqual(result.warning?.contains("اترجع فعلًا"), true)
+        expectEqual(result.message.contains(original.path), true)
+        expectEqual(try String(contentsOf: original, encoding: .utf8), "same content")
+        expectEqual(FS.fm.fileExists(atPath: moved.path), false)
+        expectEqual(try journal.listing().entries.first?.status, .restoring)
+        expectEqual(try journal.listing().entries.first?.canRestore, false)
+    }
+
+    func testRestoreRechecksTheParentAfterTheJournalCheckpoint() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let parent = original.deletingLastPathComponent()
+        let held = root.appendingPathComponent("held-parent")
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"), writeRecord: { data, url in
+            try data.write(to: url, options: .atomic)
+            if try JSONDecoder().decode(JournalEntry.self, from: data).status == .restoring {
+                try FS.fm.moveItem(at: parent, to: held)
+                try FS.fm.createDirectory(at: parent, withIntermediateDirectories: true)
+            }
+        })
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let moved = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: moved)
+        try journal.moved(id, destination: moved)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(FS.fm.fileExists(atPath: moved.path), true)
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+    }
+
+    func testRestoreRechecksExclusionsAfterTheJournalCheckpoint() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.argumentDomain) }
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"), writeRecord: { data, url in
+            try data.write(to: url, options: .atomic)
+            if try JSONDecoder().decode(JournalEntry.self, from: data).status == .restoring {
+                var arguments = previous; arguments[ExclusionPolicy.defaultsKey] = [original.path]
+                UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+            }
+        })
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let moved = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: moved)
+        try journal.moved(id, destination: moved)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(FS.fm.fileExists(atPath: moved.path), true)
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+    }
+
+    func testFailedRestoreCheckpointPreventsTheFilesystemMove() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"), writeRecord: { data, url in
+            if try JSONDecoder().decode(JournalEntry.self, from: data).status == .restoring {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try data.write(to: url, options: .atomic)
+        })
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let moved = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: moved)
+        try journal.moved(id, destination: moved)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(FS.fm.fileExists(atPath: moved.path), true)
+        expectEqual(FS.fm.fileExists(atPath: original.path), false)
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+    }
+
+    func testRestoreNeverOverwritesALateConflict() throws {
+        let original = try fixtureFile("data/file.txt")
+        let trash = root.appendingPathComponent("fixture-trash")
+        try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"), writeRecord: { data, url in
+            try data.write(to: url, options: .atomic)
+            if try JSONDecoder().decode(JournalEntry.self, from: data).status == .restoring {
+                try Data("late conflicting file".utf8).write(to: original)
+            }
+        })
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let moved = trash.appendingPathComponent("file.txt")
+        try FS.fm.moveItem(at: original, to: moved)
+        try journal.moved(id, destination: moved)
+        expectThrows(try journal.restore(id, trashRoot: trash))
+        expectEqual(try String(contentsOf: original, encoding: .utf8), "late conflicting file")
+        expectEqual(try String(contentsOf: moved, encoding: .utf8), "same content")
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+    }
+
     func testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest() {
         expectEqual(DiagnosisEngine.inferGoal("المساحة بتخلص"), .storage)
         expectEqual(DiagnosisEngine.inferGoal("الماك بطيء"), .slowdown)
@@ -1453,6 +1603,13 @@ var cases: [(String, () throws -> Void)] = [
     ("Missing restore parent does not invent success", checks.testRestoreRefusesMissingOriginalParentWithoutInventingSuccess),
     ("In-place content edit never reaches mover", checks.testInPlaceContentChangeIsRejectedWithoutReplacingIdentity),
     ("New exclusion also blocks restore", checks.testNewExclusionAlsoBlocksRestoreWithoutChangingMovedStatus),
+    ("Restore checks the conflict destination exclusion", checks.testRestoreProtectsTheActualConflictDestination),
+    ("Restore honors Trash-source exclusion", checks.testRestoreHonorsExclusionOnTheTrashSource),
+    ("Post-restore journal failure preserves real success", checks.testPostRestoreJournalFailureDoesNotHideSuccessfulRestore),
+    ("Restore rechecks parent after journal checkpoint", checks.testRestoreRechecksTheParentAfterTheJournalCheckpoint),
+    ("Restore rechecks exclusions after journal checkpoint", checks.testRestoreRechecksExclusionsAfterTheJournalCheckpoint),
+    ("Failed restore checkpoint prevents move", checks.testFailedRestoreCheckpointPreventsTheFilesystemMove),
+    ("Restore preserves a late conflicting file", checks.testRestoreNeverOverwritesALateConflict),
     ("Goal routing and unsupported diagnostic requests", checks.testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest),
     ("Partial and stale evidence limits", checks.testDiagnosisDoesNotTrustPartialOrStaleMeasurements),
 ]

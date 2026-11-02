@@ -40,14 +40,33 @@ struct JournalError: LocalizedError {
     var errorDescription: String? { text }
 }
 
-/// One atomic JSON file per entry keeps durable per-item updates independent of history size.
+struct RestoreResult: Sendable {
+    let destination: URL
+    let warning: String?
+
+    var message: String {
+        "اترجع العنصر باسم: " + destination.lastPathComponent
+            + (warning.map { "\n\n" + $0 } ?? "")
+    }
+}
+
+/// One atomic JSON file per entry keeps per-item updates independent of history size.
+/// Atomic replacement supports process-crash recovery; it is not a full power-loss durability guarantee.
 /// A failed history write blocks a move before it starts; post-move failures are reported separately.
 final class OperationJournal: @unchecked Sendable {
     static let shared = OperationJournal(directory: FS.library.appendingPathComponent("Application Support/Sweeply/History"))
     let directory: URL
     private let lock = NSLock()
+    private let writeRecord: (Data, URL) throws -> Void
 
-    init(directory: URL) { self.directory = directory }
+    /// Storage injection lets recovery tests exercise write failures at real journal checkpoints.
+    /// The application always uses atomic writes; it installs no failure or timing hooks.
+    init(directory: URL, writeRecord: @escaping (Data, URL) throws -> Void = {
+        try $0.write(to: $1, options: .atomic)
+    }) {
+        self.directory = directory
+        self.writeRecord = writeRecord
+    }
 
     func plan(_ item: CleanItem, batchID: UUID) throws -> UUID {
         try locked {
@@ -95,6 +114,12 @@ final class OperationJournal: @unchecked Sendable {
     /// Restore only verified items from the expected Trash root. Conflicts keep both copies.
     /// The injectable root is used exclusively by fixture tests; the app always uses ~/.Trash.
     func restore(_ id: UUID, trashRoot: URL = FS.home.appendingPathComponent(".Trash")) throws -> URL {
+        try restoreResult(id, trashRoot: trashRoot).destination
+    }
+
+    /// Separates a successful filesystem restore from a failure to persist its final journal update.
+    /// Callers presenting a result to the person must display the warning as well as the destination.
+    func restoreResult(_ id: UUID, trashRoot: URL = FS.home.appendingPathComponent(".Trash")) throws -> RestoreResult {
         try locked {
             var entry = try read(id)
             guard entry.originalURL.isFileURL else { throw JournalError(text: "مسار الاسترجاع غير مدعوم.") }
@@ -123,11 +148,30 @@ final class OperationJournal: @unchecked Sendable {
                 suffix += 1
                 guard suffix < 10_000 else { throw JournalError(text: "مقدرناش نختار اسم جديد للاسترجاع.") }
             }
+            let expectedTrashRoot = trashRoot.standardizedFileURL.resolvingSymlinksInPath()
+            func validateRestorePaths() throws {
+                guard trashRoot.standardizedFileURL.resolvingSymlinksInPath() == expectedTrashRoot,
+                      FileActionValidator.covers(trashRoot, trash), snapshot.matchesTrashItem(trash) else {
+                    throw JournalError(text: "عنصر السلة أو مساره اتغير أثناء المراجعة.")
+                }
+                if ExclusionPolicy.current.blocksAction(trash) {
+                    throw JournalError(text: "عنصر السلة مستثنى؛ الاسترجاع متوقف لحماية الاستثناء.")
+                }
+                if let reason = SafetyGuard.reason(entry.originalURL) { throw JournalError(text: reason) }
+                // The conflict name can have its own exclusion, independently of the original name.
+                if let reason = SafetyGuard.reason(destination) { throw JournalError(text: reason) }
+                guard parent == parent.resolvingSymlinksInPath(),
+                      let currentParent = try? FileSnapshot.read(parent), currentParent.isDirectory,
+                      currentParent.identityKey == parentSnapshot.identityKey, currentParent.mode == parentSnapshot.mode else {
+                    throw JournalError(text: "الفولدر الأصلي اتغير أثناء المراجعة؛ الاسترجاع متوقف.")
+                }
+            }
+            try validateRestorePaths()
             entry.status = .restoring; entry.updatedAt = Date(); entry.message = nil
             try save(entry)
             do {
                 // Recheck immediately before the OS operation. moveItem never overwrites a conflict.
-                guard snapshot.matchesTrashItem(trash) else { throw JournalError(text: "عنصر السلة اتغير أثناء المراجعة.") }
+                try validateRestorePaths()
                 try FS.fm.moveItem(at: trash, to: destination)
             } catch {
                 entry.status = .moved; entry.message = error.localizedDescription; entry.updatedAt = Date()
@@ -135,8 +179,15 @@ final class OperationJournal: @unchecked Sendable {
                 throw error
             }
             entry.status = .restored; entry.restoredURL = destination; entry.updatedAt = Date()
-            try save(entry)
-            return destination
+            do { try save(entry) }
+            catch {
+                // Do not move it back or report an OS restore failure. The durable restoring
+                // checkpoint remains uncertain and cannot automatically retry the completed move.
+                return RestoreResult(destination: destination, warning:
+                    "العنصر اترجع فعلًا، لكن تحديث سجل الاسترجاع فشل. راجع المسار ده قبل أي محاولة تانية: "
+                    + destination.path + "\n" + error.localizedDescription)
+            }
+            return RestoreResult(destination: destination, warning: nil)
         }
     }
 
@@ -150,7 +201,7 @@ final class OperationJournal: @unchecked Sendable {
     }
     private func save(_ entry: JournalEntry) throws {
         try FS.fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try JSONEncoder().encode(entry).write(to: file(entry.id), options: .atomic)
+        try writeRecord(JSONEncoder().encode(entry), file(entry.id))
     }
     private func file(_ id: UUID) -> URL { directory.appendingPathComponent(id.uuidString).appendingPathExtension("json") }
     private func locked<T>(_ work: () throws -> T) rethrows -> T { lock.lock(); defer { lock.unlock() }; return try work() }

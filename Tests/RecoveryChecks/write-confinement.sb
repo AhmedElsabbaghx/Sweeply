@@ -1,0 +1,8 @@
+(version 1)
+(allow default)
+; Tighten this test process only. No permission bits or system settings are changed.
+; Foundation atomic writes use an OS-managed replacement area in the user's temporary directory.
+(deny file-write* (require-not (require-any
+    (subpath (param "FIXTURE_ROOT"))
+    (subpath (param "TEMP_ROOT")))))
+(deny network*)

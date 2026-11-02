@@ -286,8 +286,8 @@ struct CleanupHistoryView: View {
         guard !restoring else { return }
         restoring = true
         do {
-            let destination = try await Task.detached { try OperationJournal.shared.restore(id) }.value
-            message = "اترجع العنصر باسم: " + destination.lastPathComponent
+            let result = try await Task.detached { try OperationJournal.shared.restoreResult(id) }.value
+            message = result.message
         } catch { message = error.localizedDescription }
         await reload()
         restoring = false
