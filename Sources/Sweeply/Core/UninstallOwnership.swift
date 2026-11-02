@@ -47,6 +47,8 @@ struct ApplicationInventory: Sendable {
         var blockingGapCount = 0
         var visited = 0
         var seenDirectories = Set<String>()
+        var walkedDirectories = Set<String>()
+        var directoryAliases: [(url: URL, identity: FileSnapshot, target: URL, targetIdentity: FileSnapshot)] = []
         var pending = roots.map { (url: $0.standardizedFileURL, depth: 0, optional: true) }
         var cursor = 0
         var entryLimitReached = false
@@ -94,6 +96,11 @@ struct ApplicationInventory: Sendable {
                     if result[key] == nil { result[key] = app }
                     return
                 }
+                // Even when the approved deep-gap rule permits other leftovers, this
+                // bundle's visible name is still a known possible owner of name-matched data.
+                if let identity = try? FileSnapshot.read(url), identity.isDirectory, !identity.isSymbolicLink {
+                    claimName(url, identity: identity)
+                }
                 // Name the file that failed: a damaged bundle exists even when Contents/Info.plist does not.
                 gap(url, .invalidMetadata, error: error, issueURL: url.appendingPathComponent("Contents/Info.plist"))
             }
@@ -112,9 +119,16 @@ struct ApplicationInventory: Sendable {
                 return
             }
             guard url.pathExtension.lowercased() == "app" || target.pathExtension.lowercased() == "app" else {
-                // A link to a file cannot hide an app, and a folder inside the roots is walked anyway.
+                // A link to a file cannot hide an app. A directory merely being inside
+                // the roots does not prove it was walked: app bundles and depth caps stop traversal.
                 let targetSnapshot = try? FileSnapshot.read(target)
-                if targetSnapshot?.isRegularFile != true && !insideRoots(target) { gap(url, .unsupportedAlias) }
+                if targetSnapshot?.isRegularFile != true {
+                    if let targetSnapshot, targetSnapshot.isDirectory, insideRoots(target) {
+                        directoryAliases.append((url, identity, target, targetSnapshot))
+                    } else {
+                        gap(url, .unsupportedAlias)
+                    }
+                }
                 return
             }
             guard !context.exclusions.excludes(target) else { gap(url, .excluded); return }
@@ -152,6 +166,7 @@ struct ApplicationInventory: Sendable {
                     } catch { gap(url, .unreadable, error: error) }
                 }
                 if !identity.matches(directory) { gap(directory, .changed) }
+                else { walkedDirectories.insert(directory.standardizedFileURL.path) }
             } catch {
                 let ns = error as NSError
                 // Missing optional roots are normal; disappearing children are still gaps.
@@ -163,6 +178,17 @@ struct ApplicationInventory: Sendable {
         while cursor < pending.count && !context.isCancelled && !entryLimitReached {
             let next = pending[cursor]; cursor += 1
             walk(next.url, depth: next.depth, optional: next.optional)
+        }
+        for alias in directoryAliases {
+            guard !context.isCancelled else { break }
+            if !alias.identity.matches(alias.url) || !alias.targetIdentity.matches(alias.target)
+                || alias.url.resolvingSymlinksInPath().standardizedFileURL != alias.target {
+                gap(alias.url, .changed)
+            } else if !walkedDirectories.contains(alias.target.path) {
+                // Classify at the observed alias, so an uncovered shallow entry cannot
+                // borrow the advisory status of a deep or bundled target.
+                gap(alias.url, .unsupportedAlias)
+            }
         }
         if context.isCancelled { gap(roots.first ?? URL(fileURLWithPath: "/"), .cancelled) }
         return .init(apps: result.values.sorted { $0.url.path < $1.url.path }, gapCount: gapCount, blockingGapCount: blockingGapCount, gaps: gaps)
