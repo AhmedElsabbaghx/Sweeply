@@ -15,16 +15,28 @@ swiftc -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
 zsh test-space-map.sh
 
 # Engine safety, bounded work and display-only cache regressions.
-zsh test-space-engine.sh
+if [[ "${SWEEPLY_TEST_PRESERVE_PERMISSIONS:-0}" == "1" ]]; then
+  echo "SKIP Space engine suite: contains permission-changing fixtures (65 checks)."
+else
+  zsh test-space-engine.sh
+fi
 
 # Performance capture windows, including cancel and restart.
 zsh test-performance-capture.sh
 
 # Browser cache discovery and startup items.
-zsh test-browser-startup.sh
+if [[ "${SWEEPLY_TEST_PRESERVE_PERMISSIONS:-0}" == "1" ]]; then
+  echo "SKIP Browser/startup suite: contains permission-changing fixtures (145 checks)."
+else
+  zsh test-browser-startup.sh
+fi
 
 # Anchored browser metadata I/O, bounds, cancellation and replacement races.
-zsh test-browser-io.sh
+if [[ "${SWEEPLY_TEST_PRESERVE_PERMISSIONS:-0}" == "1" ]]; then
+  echo "SKIP Browser I/O suite: contains permission-changing fixtures (33 checks)."
+else
+  zsh test-browser-io.sh
+fi
 
 # Browser review presentation and selection rules.
 zsh test-browser-review-ui.sh
@@ -34,3 +46,6 @@ zsh test-visual-foundation.sh
 
 # Advisor presentation rules.
 zsh test-advisor-ui.sh
+
+# Accurate success, partial, refusal and permission-pending result titles.
+zsh test-trash-result-presentation.sh

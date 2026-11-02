@@ -493,7 +493,7 @@ struct TrashActionBar: View {
         } message: {
             Text(blockMessage ?? "")
         }
-        .alert("خلصنا", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
+        .alert(result.map { TrashResultPresentation.title(for: $0) } ?? "نتيجة النقل", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
             if let pending = result?.needsAdmin, !pending.isEmpty {
                 Button("اسمح بصلاحية المدير") { runAsAdmin(pending) }
                 Button("لأ، سيبهم", role: .cancel) {}

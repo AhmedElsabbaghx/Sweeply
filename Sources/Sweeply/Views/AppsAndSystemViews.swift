@@ -29,7 +29,9 @@ struct UninstallerView: View {
             }
             ScanExclusionsView()
             ScanStatusView(scan: appJob, scope: "قايمة التطبيقات", compact: chosen != nil && !loading)
-            ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق")
+            // Two expanded status cards can leave no usable review row at minimum height.
+            // Keep the outcome, scope warning and issue details visible without repeating the explanation.
+            ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق", compact: chosen != nil && !loadingLeftovers)
             Divider()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {

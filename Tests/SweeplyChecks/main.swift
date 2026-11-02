@@ -1456,6 +1456,18 @@ var cases: [(String, () throws -> Void)] = [
     ("Goal routing and unsupported diagnostic requests", checks.testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest),
     ("Partial and stale evidence limits", checks.testDiagnosisDoesNotTrustPartialOrStaleMeasurements),
 ]
+if ProcessInfo.processInfo.environment["SWEEPLY_TEST_PRESERVE_PERMISSIONS"] == "1" {
+    let permissionCases: Set<String> = [
+        "Space/app cancellation and space read errors",
+        "Incomplete ownership inventory protects data",
+        "Actual permission-denied directory",
+        "Restore rejects mode changes and symlink substitution",
+    ]
+    cases.removeAll { name, _ in
+        if permissionCases.contains(name) { print("SKIP Permission-changing fixture: \(name)"); return true }
+        return false
+    }
+}
 if ProcessInfo.processInfo.environment["SWEEPLY_TEST_REAL_TRASH"] == "1" {
     cases.append(("Real macOS Trash round trip (owned fixture only)", checks.testRealTrashRoundTripForOwnedFixtureOnly))
 }
