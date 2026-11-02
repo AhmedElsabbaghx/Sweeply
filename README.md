@@ -2,7 +2,7 @@
 
 An Arabic-first native macOS utility for inspecting storage, reviewing cleanup candidates, managing application leftovers and investigating slowdown with local measurements.
 
-Current development version: **0.11.5**. This is a development build, not a notarized release. Feature parity or superiority against commercial cleaners has not been established.
+Current development version: **0.11.6**. This is a development build, not a notarized release. Feature parity or superiority against commercial cleaners has not been established.
 
 ## What is implemented
 
