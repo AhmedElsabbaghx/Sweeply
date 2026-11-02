@@ -54,6 +54,7 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 300)
+        .buttonStyle(GlassButtonStyle())
         .environment(\.layoutDirection, .rightToLeft)
         .onAppear { monitor.start() }
         .onDisappear { monitor.stop() }
@@ -135,7 +136,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .frame(width: 480)
+        .glassSheet()
         .environment(\.layoutDirection, .rightToLeft)
     }
 }

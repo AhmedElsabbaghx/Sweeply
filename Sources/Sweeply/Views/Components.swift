@@ -20,22 +20,25 @@ enum Theme {
     static let glassGlow = Color(nsColor: SweeplyPalette.glassGlow)
 }
 
-/// The Sweeply mark: a rounded tile with a sweeping arc and a sparkle.
+/// The Sweeply mark: a dark glass tile with a glowing sweep and a spark, matching the app icon.
 struct LogoMark: View {
     var size: CGFloat
+    private let mint = Color(red: 0.37, green: 0.94, blue: 0.69)
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(Theme.brand)
-                .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).strokeBorder(.white.opacity(0.18)))
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.13, green: 0.15, blue: 0.15), Color(red: 0.04, green: 0.05, blue: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).strokeBorder(.white.opacity(0.28)))
             Circle()
-                .trim(from: 0.08, to: 0.42)
-                .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
-                .frame(width: size * 0.62, height: size * 0.62)
-                .rotationEffect(.degrees(150))
+                .trim(from: 0, to: 0.76)
+                .stroke(AngularGradient(colors: [mint.opacity(0), mint], center: .center, startAngle: .zero, endAngle: .degrees(274)),
+                        style: StrokeStyle(lineWidth: size * 0.075, lineCap: .round))
+                .frame(width: size * 0.56, height: size * 0.56)
+                .rotationEffect(.degrees(50))
+                .shadow(color: mint.opacity(0.6), radius: size * 0.05)
             Image(systemName: "sparkle")
-                .font(.system(size: size * 0.34, weight: .bold))
+                .font(.system(size: size * 0.3, weight: .bold))
                 .foregroundStyle(.white)
-                .offset(x: size * 0.1, y: -size * 0.08)
         }
         .frame(width: size, height: size)
         .environment(\.layoutDirection, .leftToRight)
@@ -243,6 +246,7 @@ struct ItemDetailSheet: View {
         }
         .padding(24)
         .frame(width: 560, height: 360)
+        .glassSheet()
         .environment(\.layoutDirection, .rightToLeft)
     }
 }
@@ -671,6 +675,7 @@ struct ConfirmTrashSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .frame(minHeight: 240)
             HStack {
                 Spacer()
@@ -687,5 +692,6 @@ struct ConfirmTrashSheet: View {
         }
         .padding(22)
         .frame(width: 620, height: 480)
+        .glassSheet()
     }
 }

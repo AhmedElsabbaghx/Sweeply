@@ -381,6 +381,7 @@ private struct BrowserDetailSheet: View {
         }
         .padding(22)
         .frame(width: 560, height: 420)
+        .glassSheet()
         .environment(\.layoutDirection, .rightToLeft)
     }
 }

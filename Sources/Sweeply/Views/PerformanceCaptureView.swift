@@ -126,6 +126,7 @@ struct PerformanceCaptureView: View {
         }
         .padding(24)
         .frame(width: 560, height: 420)
+        .glassSheet()
         .environment(\.layoutDirection, .rightToLeft)
     }
 

@@ -63,6 +63,13 @@ extension View {
         .modifier(HoverSpotlight(radius: radius))
     }
 
+    /// Sheets sit above the window, outside the pane's backdrop and button style.
+    func glassSheet() -> some View {
+        buttonStyle(GlassButtonStyle())
+            .tint(Theme.accent)
+            .background(GlassBackdrop())
+    }
+
     func glassRowBackground(selected: Bool = false) -> some View {
         modifier(GlassRow(selected: selected))
     }
@@ -72,17 +79,22 @@ extension View {
 struct HoverSpotlight: ViewModifier {
     let radius: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var location: CGPoint?
 
     func body(content: Content) -> some View {
         content
             .overlay {
                 if let location, !reduceMotion {
-                    Circle()
-                        .fill(RadialGradient(colors: [Theme.accent.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 150))
-                        .frame(width: 300, height: 300)
-                        .position(location)
-                        .transition(.opacity)
+                    GeometryReader { proxy in
+                        Circle()
+                            .fill(RadialGradient(colors: [Theme.accent.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 150))
+                            .frame(width: 300, height: 300)
+                            // Right-to-left layout mirrors `position`, but not the pointer location.
+                            .position(x: layoutDirection == .rightToLeft ? proxy.size.width - location.x : location.x, y: location.y)
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))

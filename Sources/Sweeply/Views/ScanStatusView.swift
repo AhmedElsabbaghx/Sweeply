@@ -94,6 +94,7 @@ struct ScanStatusView<Value>: View {
             }
         }
         .padding(24).frame(width: 560, height: 400)
+        .glassSheet()
         .environment(\.layoutDirection, .rightToLeft)
     }
 

@@ -1,9 +1,11 @@
-// Draws the Sweeply app icon (1024×1024 PNG): a teal→mint tile, a sweeping arc and a sparkle.
+// Draws the Sweeply app icon (1024×1024 PNG): a dark glass tile, a glowing mint sweep and a spark at its center.
 // Usage: swift Scripts/make_icon.swift <output.png>
 import AppKit
 
 let size: CGFloat = 1024
 let out = CommandLine.arguments.dropFirst().first ?? "icon_1024.png"
+let mint = NSColor(red: 0.37, green: 0.94, blue: 0.69, alpha: 1)
+let space = CGColorSpaceCreateDeviceRGB()
 
 let image = NSImage(size: NSSize(width: size, height: size))
 image.lockFocus()
@@ -15,7 +17,7 @@ let rect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - in
 let tile = CGPath(roundedRect: rect, cornerWidth: 185, cornerHeight: 185, transform: nil)
 
 ctx.saveGState()
-ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: NSColor.black.withAlphaComponent(0.3).cgColor)
+ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: NSColor.black.withAlphaComponent(0.45).cgColor)
 ctx.addPath(tile)
 ctx.setFillColor(NSColor.black.cgColor)
 ctx.fillPath()
@@ -24,48 +26,78 @@ ctx.restoreGState()
 ctx.saveGState()
 ctx.addPath(tile)
 ctx.clip()
-let colors = [
-    NSColor(red: 0.04, green: 0.33, blue: 0.40, alpha: 1).cgColor,
-    NSColor(red: 0.07, green: 0.60, blue: 0.53, alpha: 1).cgColor,
-    NSColor(red: 0.36, green: 0.88, blue: 0.66, alpha: 1).cgColor,
-] as CFArray
-let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.55, 1])!
-ctx.drawLinearGradient(gradient, start: CGPoint(x: rect.minX, y: rect.minY), end: CGPoint(x: rect.maxX, y: rect.maxY), options: [])
 
-// Soft glow in the upper corner.
-let glow = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                      colors: [NSColor.white.withAlphaComponent(0.35).cgColor, NSColor.white.withAlphaComponent(0).cgColor] as CFArray,
-                      locations: [0, 1])!
-ctx.drawRadialGradient(glow, startCenter: CGPoint(x: rect.maxX - 160, y: rect.maxY - 160), startRadius: 0,
-                       endCenter: CGPoint(x: rect.maxX - 160, y: rect.maxY - 160), endRadius: 520, options: [])
+// Graphite glass.
+let body = CGGradient(colorsSpace: space, colors: [
+    NSColor(red: 0.13, green: 0.15, blue: 0.15, alpha: 1).cgColor,
+    NSColor(red: 0.04, green: 0.05, blue: 0.05, alpha: 1).cgColor,
+] as CFArray, locations: [0, 1])!
+ctx.drawLinearGradient(body, start: CGPoint(x: rect.minX, y: rect.maxY), end: CGPoint(x: rect.maxX, y: rect.minY), options: [])
 
-// Sweeping arc.
-let center = CGPoint(x: size / 2 - 30, y: size / 2 + 10)
-ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.95).cgColor)
-ctx.setLineWidth(64)
+// Light pooled behind the mark and along the lower edge.
+func pool(_ center: CGPoint, _ radius: CGFloat, _ alpha: CGFloat) {
+    let glow = CGGradient(colorsSpace: space, colors: [mint.withAlphaComponent(alpha).cgColor, mint.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
+    ctx.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+}
+pool(CGPoint(x: size / 2, y: size / 2), 380, 0.26)
+pool(CGPoint(x: size / 2, y: rect.minY - 40), 420, 0.34)
+
+// The sweep: an arc that fades from nothing into bright mint, drawn in short steps.
+let center = CGPoint(x: size / 2, y: size / 2)
+let radius: CGFloat = 232
+let start = CGFloat.pi * 1.28
+let sweep = CGFloat.pi * 1.52
+let steps = 160
 ctx.setLineCap(.round)
-ctx.addArc(center: center, radius: 250, startAngle: .pi * 0.95, endAngle: .pi * 1.75, clockwise: false)
-ctx.strokePath()
-ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.45).cgColor)
-ctx.setLineWidth(34)
-ctx.addArc(center: center, radius: 160, startAngle: .pi * 1.0, endAngle: .pi * 1.6, clockwise: false)
-ctx.strokePath()
+for pass in 0..<2 {
+    if pass == 0 {
+        ctx.saveGState()
+        ctx.setShadow(offset: .zero, blur: 46, color: mint.withAlphaComponent(0.85).cgColor)
+    }
+    for i in 0..<steps {
+        let t = CGFloat(i) / CGFloat(steps)
+        let a0 = start - sweep * t
+        let a1 = start - sweep * (t + 1.4 / CGFloat(steps))
+        let ease = t * t
+        ctx.setLineWidth(18 + 58 * t)
+        ctx.setStrokeColor((pass == 0 ? mint : NSColor(red: 0.72, green: 1, blue: 0.87, alpha: 1)).withAlphaComponent(ease).cgColor)
+        ctx.addArc(center: center, radius: radius, startAngle: a0, endAngle: a1, clockwise: true)
+        ctx.strokePath()
+    }
+    if pass == 0 { ctx.restoreGState() }
+}
 
-// Four-point sparkle.
-func sparkle(at p: CGPoint, radius r: CGFloat, alpha: CGFloat) {
+// Four-point spark at the center of the sweep.
+func sparkle(at p: CGPoint, radius r: CGFloat) {
     let path = CGMutablePath()
-    let w = r * 0.28
+    let w = r * 0.16
     path.move(to: CGPoint(x: p.x, y: p.y + r))
     path.addQuadCurve(to: CGPoint(x: p.x + r, y: p.y), control: CGPoint(x: p.x + w, y: p.y + w))
     path.addQuadCurve(to: CGPoint(x: p.x, y: p.y - r), control: CGPoint(x: p.x + w, y: p.y - w))
     path.addQuadCurve(to: CGPoint(x: p.x - r, y: p.y), control: CGPoint(x: p.x - w, y: p.y - w))
     path.addQuadCurve(to: CGPoint(x: p.x, y: p.y + r), control: CGPoint(x: p.x - w, y: p.y + w))
+    ctx.saveGState()
+    ctx.setShadow(offset: .zero, blur: 40, color: mint.cgColor)
     ctx.addPath(path)
-    ctx.setFillColor(NSColor.white.withAlphaComponent(alpha).cgColor)
+    ctx.setFillColor(NSColor.white.cgColor)
     ctx.fillPath()
+    ctx.restoreGState()
 }
-sparkle(at: CGPoint(x: size / 2 + 110, y: size / 2 + 120), radius: 175, alpha: 1)
-sparkle(at: CGPoint(x: size / 2 - 200, y: size / 2 + 200), radius: 70, alpha: 0.85)
+sparkle(at: center, radius: 128)
+
+// Sheen on the top half of the glass.
+let sheen = CGGradient(colorsSpace: space, colors: [NSColor.white.withAlphaComponent(0.1).cgColor, NSColor.white.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1])!
+ctx.drawLinearGradient(sheen, start: CGPoint(x: 0, y: rect.maxY), end: CGPoint(x: 0, y: size / 2 + 60), options: [])
+ctx.restoreGState()
+
+// Bright glass edge, stronger at the top.
+ctx.saveGState()
+ctx.addPath(tile)
+ctx.setLineWidth(5)
+ctx.replacePathWithStrokedPath()
+ctx.clip()
+let edge = CGGradient(colorsSpace: space, colors: [NSColor.white.withAlphaComponent(0.6).cgColor, mint.withAlphaComponent(0.3).cgColor] as CFArray, locations: [0, 1])!
+ctx.drawLinearGradient(edge, start: CGPoint(x: 0, y: rect.maxY), end: CGPoint(x: 0, y: rect.minY), options: [])
 ctx.restoreGState()
 
 image.unlockFocus()
