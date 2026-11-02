@@ -3,24 +3,17 @@ import SwiftUI
 /// Actual disk allocation, not a health or cleanup score. No idle timer/animation.
 struct DiskSpaceVisual: View {
     let reading: DashboardDiskReading
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 12) {
             ZStack {
-                Circle().stroke(Theme.subtle, lineWidth: 12)
-                if let fraction = reading.usedFraction {
-                    Circle().trim(from: 0, to: 1 - fraction)
-                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: fraction)
-                }
-                VStack(spacing: 6) {
-                    Image(systemName: "internaldrive").font(.system(size: 28, weight: .light)).foregroundStyle(Theme.accent)
+                DiskDots(freeFraction: reading.usedFraction.map { 1 - $0 })
+                VStack(spacing: 4) {
                     Text(reading.usedFraction == nil ? "غير متاح" : reading.free.bytes)
                         .font(.system(size: 21, weight: .semibold)).monospacedDigit()
                     Text("متاح على القرص").font(.caption).foregroundStyle(Theme.secondaryText)
                 }
+                .environment(\.layoutDirection, .rightToLeft)
             }
             .frame(width: 158, height: 158)
             .padding(8)
@@ -33,6 +26,26 @@ struct DiskSpaceVisual: View {
     }
 }
 
+/// One dot per step of the disk; lit dots are the measured free space.
+private struct DiskDots: View {
+    let freeFraction: Double?
+    var body: some View {
+        Canvas { context, size in
+            let count = 72
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let radius = min(size.width, size.height) / 2 - 4
+            for index in 0..<count {
+                let angle = Double(index) / Double(count) * 2 * .pi - .pi / 2
+                let point = CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+                let lit = freeFraction.map { Double(index) / Double(count) < $0 } ?? false
+                let r: CGFloat = lit ? 2.3 : 1.4
+                context.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2)),
+                             with: .color(lit ? Theme.accent : Color.primary.opacity(0.24)))
+            }
+        }
+    }
+}
+
 struct ScanEvidencePill: View {
     let evidence: DashboardEvidence
     var body: some View {
@@ -41,32 +54,5 @@ struct ScanEvidencePill: View {
             .foregroundStyle(evidence.needsAttention ? Theme.warningText : Theme.accent)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(evidence.needsAttention ? Theme.warningText.opacity(0.09) : Theme.accent.opacity(0.09), in: Capsule())
-    }
-}
-
-struct ScanWorkflowStrip: View {
-    let evidence: DashboardEvidence
-    var body: some View {
-        HStack(spacing: 12) {
-            step("١", "فحص", active: !evidence.hasCurrentResult)
-            Rectangle().fill(Theme.border).frame(height: 1).accessibilityHidden(true)
-            step("٢", "مراجعة", active: evidence.hasCurrentResult)
-            Rectangle().fill(Theme.border).frame(height: 1).accessibilityHidden(true)
-            step("٣", "قرارك", active: false)
-        }
-        .padding(16)
-        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .combine)
-    }
-    private func step(_ number: String, _ title: String, active: Bool) -> some View {
-        HStack(spacing: 7) {
-            Text(number).font(.caption.bold()).frame(width: 24, height: 24)
-                .background(active ? Theme.accent : Theme.card, in: Circle())
-                .foregroundStyle(active ? Theme.onAccent : Theme.secondaryText)
-            Text(title).font(.callout.weight(active ? .semibold : .regular))
-                .foregroundStyle(active ? Color.primary : Theme.secondaryText)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title + (active ? "، الخطوة الحالية" : ""))
     }
 }

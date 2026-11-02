@@ -47,8 +47,7 @@ struct ScanStatusView<Value>: View {
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.25)))
+            .glass(radius: 16, tint: scan.report?.outcome == .partial ? tint : nil)
             .padding(.horizontal, 20).padding(.vertical, 12)
             // Fills before sibling lists without a fixed height, which inflates the split view's fitting size.
             .layoutPriority(1)

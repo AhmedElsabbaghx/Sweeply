@@ -28,6 +28,8 @@ for name in [NSAppearance.Name.aqua, .darkAqua] {
     let appearance = NSAppearance(named: name)!
     let button = contrast(SweeplyPalette.onAccent, SweeplyPalette.accent, appearance: appearance)
     expect(button >= 4.5, "Normal button text meets AA in \(name.rawValue): \(button)")
+    let ink = contrast(SweeplyPalette.accentInk, SweeplyPalette.card, appearance: appearance)
+    expect(ink >= 4.5, "Glass action text meets AA in \(name.rawValue): \(ink)")
     for (label, surface) in [("card", SweeplyPalette.card), ("background", SweeplyPalette.background), ("subtle", SweeplyPalette.subtle)] {
         expect(contrast(SweeplyPalette.secondary, surface, appearance: appearance) >= 4.5, "Secondary normal text meets AA on \(label) in \(name.rawValue)")
         expect(contrast(SweeplyPalette.warning, surface, appearance: appearance) >= 4.5, "Warning normal text meets AA on \(label) in \(name.rawValue)")

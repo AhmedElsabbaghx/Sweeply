@@ -76,49 +76,24 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
 
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $model.pane) {
-                Section("نظرة عامة") { row(.smart); row(.advisor); row(.monitor); row(.history) }
-                Section("تنظيف") { row(.junk); row(.browserCache); row(.large); row(.duplicates) }
-                Section("المساحة والتطبيقات") { row(.spaceLens); row(.trash); row(.uninstaller); row(.login) }
-            }
-            .listStyle(.sidebar)
-            .tint(Theme.accent)
-            .safeAreaInset(edge: .top) { brand }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 232, max: 280)
+            GlassSidebar(selection: $model.pane)
+                .tint(Theme.accent)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 232, max: 280)
         } detail: {
-            detail
-                .background(Theme.background)
-        }
-    }
-
-    private var brand: some View {
-        HStack(spacing: 12) {
-            LogoMark(size: 32).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Sweeply").font(.headline)
-                Text("ماكك نضيف وخفيف").font(.caption).foregroundStyle(.secondary)
+            ZStack {
+                detail
+                    .id(model.pane ?? .smart)
+                    .transition(.paneSwap(reduceMotion: reduceMotion))
             }
-            .accessibilityElement(children: .combine)
-            Spacer()
+            .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.88), value: model.pane ?? .smart)
+            .background(GlassBackdrop())
+            .tint(Theme.accent)
+            .toolbarBackground(.hidden, for: .windowToolbar)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-    }
-
-    private func row(_ pane: Pane) -> some View {
-        // One quiet symbol color, so selection is the strongest thing in the column.
-        Label {
-            Text(pane.title).lineLimit(1)
-        } icon: {
-            Image(systemName: pane.symbol).accessibilityHidden(true)
-        }
-        .listItemTint(Theme.accent)
-        .help(pane.subtitle)
-        .accessibilityHint(pane.subtitle)
-        .tag(pane)
     }
 
     @ViewBuilder private var detail: some View {

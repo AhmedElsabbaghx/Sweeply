@@ -18,73 +18,79 @@ struct SmartScanView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    HStack {
-                        Label("مساحتك، بوضوح", systemImage: "sparkle").font(.callout.weight(.medium)).foregroundStyle(Theme.secondaryText)
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("مساحتك").foregroundStyle(.primary)
+                            Text("بوضوح").foregroundStyle(.primary.opacity(0.5))
+                        }
+                        .font(.system(size: 36, weight: .semibold))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("مساحتك بوضوح")
+                        .accessibilityAddTraits(.isHeader)
                         Spacer()
                         ScanEvidencePill(evidence: evidence)
                     }
                     hero
-                    ScanWorkflowStrip(evidence: evidence)
                     VStack(spacing: 0) {
                         ScanExclusionsView()
                         ScanStatusView(scan: model.junkScan)
                     }.padding(.horizontal, -20)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("ابدأ من اللي يهمّك").font(.system(size: 19, weight: .semibold))
-                        Spacer()
-                        Text("أدوات محددة. قرار واضح.").font(.caption).foregroundStyle(Theme.secondaryText)
-                    }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 16)], spacing: 16) {
+                    VStack(spacing: 8) {
                         SummaryCard(pane: .junk,
-                                    value: evidence.showsMeasuredBytes && model.junkScanned ? model.junkTotal.bytes : "فحص الملفات المؤقتة",
+                                    value: evidence.showsMeasuredBytes && model.junkScanned ? model.junkTotal.bytes : nil,
                                     caption: evidence.showsMeasuredBytes ? evidence.measurementLabel : "الكاش والسجلات وملفات التثبيت، مع سبب كل عنصر") { model.pane = .junk }
-                        SummaryCard(pane: .large, value: "راجع الملفات الكبيرة",
-                                    caption: "حدّد الحجم والعمر؛ الاختيار بإيدك") { model.pane = .large }
-                        SummaryCard(pane: .spaceLens, value: "اعرف المساحة فين",
-                                    caption: "استكشف أحجام المجلدات خطوة بخطوة") { model.pane = .spaceLens }
-                        SummaryCard(pane: .uninstaller, value: "راجع تطبيقاتك",
-                                    caption: "التطبيق وبياناته، بحدود ملكية واضحة") { model.pane = .uninstaller }
+                        SummaryCard(pane: .large, caption: "حدّد الحجم والعمر؛ الاختيار بإيدك") { model.pane = .large }
+                        SummaryCard(pane: .spaceLens, caption: "استكشف أحجام المجلدات خطوة بخطوة") { model.pane = .spaceLens }
+                        SummaryCard(pane: .uninstaller, caption: "التطبيق وبياناته، بحدود ملكية واضحة") { model.pane = .uninstaller }
+                        SummaryCard(pane: .advisor, caption: "يربط هدفك بالبيانات المتاحة، ويقولك إيه اللي لسه محتاج قياس") { model.pane = .advisor }
                     }
-                    assistantCard
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(LinearGradient(colors: [.clear, Theme.accent, .clear], startPoint: .top, endPoint: .bottom))
+                            .frame(width: 1)
+                            .shadow(color: Theme.accent.opacity(0.7), radius: 7)
+                            .padding(.vertical, 10)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .padding(24)
             }
             if model.junkScanned {
-                Divider()
                 TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
                                selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
                     .disabled(model.isScanningJunk || model.junkScan.isRestored || model.junkScan.scopeChanged)
             }
         }
-        .background(Theme.background)
         .onAppear(perform: refreshDisk)
     }
 
     private var hero: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 28) {
+                heroVisual
                 heroText.frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
-                DiskSpaceVisual(reading: .init(total: disk.total, free: disk.free))
             }
             VStack(alignment: .leading, spacing: 24) {
+                heroVisual.frame(maxWidth: .infinity)
                 heroText
-                DiskSpaceVisual(reading: .init(total: disk.total, free: disk.free)).frame(maxWidth: .infinity)
             }
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.border))
+        .glowPanel()
+    }
+
+    @ViewBuilder private var heroVisual: some View {
+        if model.isScanningJunk {
+            ScanCapsule(count: model.junkScan.progress.inspected, width: 280)
+        } else {
+            DiskSpaceVisual(reading: .init(total: disk.total, free: disk.free))
+        }
     }
 
     private var heroText: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                LogoMark(size: 32).accessibilityHidden(true)
-                Text("مساحة أوضح.\nاختيار على بيّنة.")
-                    .font(.system(size: 30, weight: .semibold))
-            }
             Text(evidence.message).font(.callout).foregroundStyle(Theme.secondaryText)
             HStack(spacing: 12) {
                 Button {
@@ -94,14 +100,7 @@ struct SmartScanView: View {
                           systemImage: "magnifyingglass")
                 }
                 .buttonStyle(BrandButtonStyle()).disabled(model.isScanningJunk)
-                Button("راجع الملفات") { model.pane = .junk }.buttonStyle(.bordered)
-            }
-            if model.isScanningJunk {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("اتراجع \(model.junkScan.progress.inspected) عنصر حتى الآن")
-                        .font(.caption).monospacedDigit()
-                }.foregroundStyle(Theme.secondaryText)
+                Button("راجع الملفات") { model.pane = .junk }.buttonStyle(GlassButtonStyle())
             }
             Text("فحص فقط • راجع الاختيار قبل أي نقل للسلة")
                 .font(.caption).foregroundStyle(Theme.secondaryText)
@@ -114,51 +113,40 @@ struct SmartScanView: View {
         }
     }
 
-    private var assistantCard: some View {
-        HStack(alignment: .center, spacing: 16) {
-            IconTile(symbol: "lightbulb", tint: Theme.accent, size: 44).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                Text("مش عارف تبدأ منين؟").font(.headline)
-                Text("المساعد يربط هدفك بالبيانات المتاحة، ويقولك إيه اللي لسه محتاج قياس.")
-                    .font(.callout).foregroundStyle(Theme.secondaryText)
-            }
-            Spacer(minLength: 8)
-            Button("افتح المساعد") { model.pane = .advisor }.buttonStyle(.bordered)
-        }
-        .padding(20)
-        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 18))
-    }
-
     private func refreshDisk() { disk = DiskInfo.current(); diskReadAt = Date() }
 }
 
 private struct SummaryCard: View {
     let pane: Pane
-    let value: String
+    var value: String? = nil
     let caption: String
     let action: () -> Void
     @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    IconTile(symbol: pane.symbol, tint: Theme.accent, size: 38).accessibilityHidden(true)
-                    Spacer()
-                    Image(systemName: "chevron.left").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondaryText).accessibilityHidden(true)
+            HStack(spacing: 13) {
+                IconTile(symbol: pane.symbol, tint: Theme.accent, size: 42).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pane.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                    Text(caption).font(.callout).foregroundStyle(Theme.secondaryText).lineLimit(2)
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(pane.title).font(.caption).foregroundStyle(Theme.secondaryText)
-                    Text(value).font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary).monospacedDigit()
-                    Text(caption).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(3)
-                }
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+                if let value { Text(value).font(.system(size: 17, weight: .semibold)).monospacedDigit().foregroundStyle(.primary) }
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.glassEdge)
+                    .overlay(Image(systemName: "arrow.left").font(.caption.weight(.semibold)).foregroundStyle(.primary))
+                    .frame(width: 34, height: 34)
+                    .accessibilityHidden(true)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, minHeight: 156, alignment: .topLeading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(hovered ? Theme.accent : Theme.border))
-            .contentShape(RoundedRectangle(cornerRadius: 18))
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(hovered ? Theme.glassFill.opacity(2) : Theme.glassFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(hovered ? Theme.glassEdge : Theme.glassEdge.opacity(0.55)))
+            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .offset(x: hovered && !reduceMotion ? -4 : 0)
+            .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.68), value: hovered)
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
@@ -196,9 +184,8 @@ struct JunkView: View {
             }.padding(.horizontal, 24).padding(.bottom, 12)
             ScanExclusionsView()
             ScanStatusView(scan: model.junkScan)
-            Divider()
             if model.isScanningJunk {
-                ScanningView(text: "بنراجع الملفات في الأماكن المحددة…")
+                ScanningView(text: "بنراجع الملفات في الأماكن المحددة…", count: model.junkScan.progress.inspected)
             } else if !model.junkScanned {
                 EmptyStateView(symbol: "doc.text.magnifyingglass", title: "خلّينا نشوف الموجود الأول",
                                message: "ابدأ الفحص لعرض الكاش والسجلات وملفات التثبيت مع أسبابها، وبعدها راجع الاختيار قبل أي نقل.")
@@ -209,12 +196,10 @@ struct JunkView: View {
                 GroupedChecklist(groups: model.junkGroups, selected: $model.junkSelected,
                                  selectionEnabled: evidence.hasCurrentResult)
             }
-            Divider()
             TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
                            selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
                 .disabled(!evidence.hasCurrentResult)
         }
-        .background(Theme.background)
         .onChange(of: evidence.hasCurrentResult, initial: true) { _, canSelect in
             if !canSelect { model.junkSelected = [] }
         }
@@ -257,9 +242,8 @@ struct LargeFilesView: View {
             }.padding(.horizontal, 24).padding(.bottom, 12)
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
-            Divider()
             if scanning {
-                ScanningView(text: "بلف على Desktop و Documents و Downloads و Movies و Music و Pictures…")
+                ScanningView(text: "بلف على Desktop و Documents و Downloads و Movies و Music و Pictures…", count: scanJob.progress.inspected)
             } else if !scanned {
                 EmptyStateView(symbol: "externaldrive", title: "دوّر على اللي واكل المساحة",
                                message: "اختار الحجم والعمر ودوس افحص. مفيش حاجة بتتعلّم لوحدها هنا، انت اللي بتختار.")
@@ -268,7 +252,6 @@ struct LargeFilesView: View {
             } else {
                 ItemChecklist(items: items, selected: $selected, selectionEnabled: !reviewLocked)
             }
-            Divider()
             TrashActionBar(items: items.filter { selected.contains($0.id) }, onDone: { r in
                 Task { await scan() }
             },
@@ -313,6 +296,7 @@ struct DuplicatesView: View {
         VStack(spacing: 0) {
             PaneHeader(pane: .duplicates) {
                 Button { addFolder() } label: { Label("ضيف فولدر", systemImage: "folder.badge.plus") }
+                    .buttonStyle(GlassButtonStyle())
                     .disabled(scanning)
                 Button { Task { await scan() } } label: { Label("افحص", systemImage: "magnifyingglass") }
                     .buttonStyle(BrandButtonStyle())
@@ -322,14 +306,15 @@ struct DuplicatesView: View {
                 HStack {
                     ForEach(roots, id: \.self) { root in
                         HStack(spacing: 6) {
-                            Image(systemName: "folder.fill").foregroundStyle(Pane.duplicates.tint).accessibilityHidden(true)
+                            Image(systemName: "folder.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
                             Text(root.lastPathComponent)
                             Button { roots.removeAll { $0 == root } } label: { Image(systemName: "xmark.circle.fill") }
                                 .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(scanning)
                                 .accessibilityLabel("شيل مجلد \(root.lastPathComponent) من الفحص")
                         }
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Theme.card, in: Capsule())
+                        .background(Theme.glassFill, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.glassEdge))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -337,9 +322,8 @@ struct DuplicatesView: View {
             .padding(.bottom, 12)
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
-            Divider()
             if scanning {
-                ScanningView(text: "بقارن الملفات بالحجم وبعدين بالـ SHA-256…")
+                ScanningView(text: "بقارن الملفات بالحجم وبعدين بالـ SHA-256…", count: scanJob.progress.inspected)
             } else if !scanned {
                 EmptyStateView(symbol: "square.on.square", title: "لاقي النسخ المكررة",
                                message: "بنقارن محتوى الملفات نفسه مش الأسماء بس. أقدم نسخة في كل مجموعة بتفضل، ومينفعش تشيل كل النسخ.")
@@ -348,7 +332,6 @@ struct DuplicatesView: View {
             } else {
                 GroupedChecklist(groups: groups, selected: $selected, expandedByDefault: true, selectionEnabled: !reviewLocked)
             }
-            Divider()
             TrashActionBar(items: groups.flatMap(\.items).filter { selected.contains($0.id) },
                            validate: validate, onDone: { _ in Task { await scan() } },
                            selectableCount: groups.reduce(0) { $0 + $1.items.count - 1 },

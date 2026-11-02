@@ -14,6 +14,10 @@ enum Theme {
     static let border = Color(nsColor: SweeplyPalette.border)
     static let secondaryText = Color(nsColor: SweeplyPalette.secondary)
     static let onAccent = Color(nsColor: SweeplyPalette.onAccent)
+    static let accentInk = Color(nsColor: SweeplyPalette.accentInk)
+    static let glassFill = Color(nsColor: SweeplyPalette.glassFill)
+    static let glassEdge = Color(nsColor: SweeplyPalette.glassEdge)
+    static let glassGlow = Color(nsColor: SweeplyPalette.glassGlow)
 }
 
 /// The Sweeply mark: a rounded tile with a sweeping arc and a sparkle.
@@ -60,13 +64,27 @@ struct PaneHeader<Trailing: View>: View {
         HStack(spacing: 14) {
             IconTile(symbol: pane.symbol, tint: Theme.accent, size: 46)
             VStack(alignment: .leading, spacing: 3) {
-                Text(pane.title).font(.system(size: 25, weight: .semibold))
+                titleText
                 Text(pane.subtitle).font(.callout).foregroundStyle(Theme.secondaryText)
             }
             Spacer()
             trailing
         }
         .padding(20)
+    }
+
+    /// The first word stays bright and the rest fades, as one title for VoiceOver.
+    private var titleText: some View {
+        let words = pane.title.split(separator: " ", maxSplits: 1).map(String.init)
+        return HStack(spacing: 7) {
+            Text(words[0]).foregroundStyle(.primary)
+            if words.count > 1 { Text(words[1]).foregroundStyle(.primary.opacity(0.5)) }
+        }
+        .font(.system(size: 28, weight: .semibold))
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(pane.title)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -81,16 +99,22 @@ struct BrandButtonStyle: ButtonStyle {
         let configuration: ButtonStyleConfiguration
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var hovered = false
         var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
             configuration.label
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
-                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .foregroundStyle(Theme.onAccent)
+                .background(LinearGradient(colors: [Theme.accent.opacity(hovered ? 0.42 : 0.3), Theme.accent.opacity(hovered ? 0.2 : 0.13)], startPoint: .top, endPoint: .bottom), in: shape)
+                .overlay(shape.strokeBorder(Theme.accent.opacity(0.6)))
+                .foregroundStyle(Theme.accentInk)
+                .contentShape(shape)
+                .shadow(color: isEnabled ? Theme.accent.opacity(hovered ? 0.42 : 0.24) : .clear, radius: hovered ? 15 : 11)
                 .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.42)
-                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
+                .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.62), value: configuration.isPressed)
+                .onHover { hovered = $0 }
         }
     }
 }
@@ -114,13 +138,10 @@ struct EmptyStateView: View {
 
 struct ScanningView: View {
     let text: String
+    var count: Int? = nil
     var body: some View {
-        VStack(spacing: 20) {
-            ZStack {
-                Circle().fill(Theme.subtle).frame(width: 88, height: 88)
-                Image(systemName: "doc.text.magnifyingglass").font(.system(size: 32, weight: .light)).foregroundStyle(Theme.accent)
-            }.accessibilityHidden(true)
-            ProgressView().controlSize(.regular)
+        VStack(spacing: 18) {
+            ScanCapsule(count: count, width: 340)
             Text(text).font(.callout).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center).frame(maxWidth: 380)
             Text("فحص فقط؛ انت بتراجع وتختار قبل أي نقل.").font(.caption).foregroundStyle(Theme.secondaryText)
         }
@@ -323,8 +344,10 @@ struct ItemChecklist: View {
                     if $0 { selected.insert(item.id) } else { selected.remove(item.id) }
                 }), selectionEnabled: selectionEnabled, showDetails: { detail = item })
                 .tag(item.id)
+                .glassRowBackground(selected: selected.contains(item.id))
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
         .modifier(ChecklistKeyboard(detail: $detail, rowID: rowID, toggle: { id in
             guard selectionEnabled, items.contains(where: { $0.id == id }) else { return false }
             if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
@@ -354,6 +377,7 @@ struct GroupedChecklist: View {
             }
         }
         .listStyle(.inset(alternatesRowBackgrounds: false))
+        .scrollContentBackground(.hidden)
         .modifier(ChecklistKeyboard(detail: $detail, rowID: rowID, toggle: toggle, activate: activate))
     }
 
@@ -402,6 +426,7 @@ private struct GroupSection: View {
                         if $0 { selected.insert(item.id) } else { selected.remove(item.id) }
                     }), selectionEnabled: selectionEnabled, showDetails: { showDetails(item) })
                     .tag(item.id)
+                    .glassRowBackground(selected: selected.contains(item.id))
             }
         } label: {
             HStack(spacing: 10) {
@@ -427,6 +452,8 @@ private struct GroupSection: View {
             .padding(.vertical, 8).padding(.horizontal, 12)
             .tag(group.id)
         }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
 
@@ -480,9 +507,11 @@ struct TrashActionBar: View {
                 }
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(.bar)
+        .glass(radius: 20)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .sheet(isPresented: $showConfirm) {
             ConfirmTrashSheet(items: reviewedItems) { run() }
                 .environment(\.layoutDirection, .rightToLeft)
