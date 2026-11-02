@@ -248,10 +248,16 @@ enum DuplicateFinder {
         var remaining = limit ?? Int.max
         while remaining > 0 {
             if context?.isCancelled == true { throw CancellationError() }
-            guard let data = try read(min(1 << 20, remaining)), !data.isEmpty else { break }
-            hasher.update(data: data)
-            count += data.count
-            remaining -= data.count
+            // FileHandle may return autoreleased Foundation buffers. Drain each chunk
+            // instead of retaining every read until a long background scan finishes.
+            let bytes = try autoreleasepool { () throws -> Int in
+                guard let data = try read(min(1 << 20, remaining)), !data.isEmpty else { return 0 }
+                hasher.update(data: data)
+                return data.count
+            }
+            guard bytes > 0 else { break }
+            count += bytes
+            remaining -= bytes
         }
         return (hasher.finalize().map { String(format: "%02x", $0) }.joined(), count)
     }

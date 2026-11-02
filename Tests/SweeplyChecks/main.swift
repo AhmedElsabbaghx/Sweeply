@@ -864,6 +864,25 @@ final class SafetyChecks {
         })
     }
 
+    func testStreamingHashCrossesChunkBoundaries() throws {
+        let size = 2 * 1_048_576 + 17
+        func streamed(_ limit: Int?) throws -> (hash: String, count: Int) {
+            var remaining = size
+            return try DuplicateFinder.digest(limit: limit) { requested in
+                expectEqual(requested <= 1_048_576, true)
+                let count = min(requested, remaining)
+                remaining -= count
+                return Data(repeating: 97, count: count)
+            }
+        }
+        let full = try streamed(nil)
+        expectEqual(full.count, size)
+        expectEqual(full.hash, "c2273a45bd6d19d2714b8279b1fd1123bb746e7f7f6331085fb6ecaa30164546")
+        let prefix = try streamed(1_048_576 + 3)
+        expectEqual(prefix.count, 1_048_576 + 3)
+        expectEqual(prefix.hash, "f5e25b6b994188fdb721357d459785dc479934edfd40f95658a45ab2ce2d8027")
+    }
+
     func testHashAndLimit() throws {
         let file = root.appendingPathComponent("a")
         try Data("abc".utf8).write(to: file)
@@ -1596,6 +1615,7 @@ var cases: [(String, () throws -> Void)] = [
     ("Running application protection", checks.testRunningApplicationAndAncestorProtected),
     ("Hash read failures", checks.testHashReadErrorNeverProducesPartialDigest),
     ("SHA-256 and partial digest", checks.testHashAndLimit),
+    ("Streaming hash crosses chunk boundaries", checks.testStreamingHashCrossesChunkBoundaries),
     ("Duplicate roots and symbolic links", checks.testDuplicateRootsAndSymlinksDoNotCreateExtraCopies),
     ("Missing versus empty directories", checks.testMissingAndEmptyDirectoriesHaveDifferentReports),
     ("Actual permission-denied directory", checks.testPermissionDeniedIsNotAnEmptySuccess),
