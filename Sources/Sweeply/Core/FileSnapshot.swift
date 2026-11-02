@@ -89,9 +89,23 @@ enum FileActionValidator {
     /// Preserve a parent selection, but do not execute its children a second time.
     static func normalized(_ items: [CleanItem]) -> [CleanItem] {
         var result: [CleanItem] = []
+        var retainedPaths = Set<String>()
         for item in items.sorted(by: { $0.url.path.count < $1.url.path.count }) {
-            guard !result.contains(where: { covers($0.url, item.url) }) else { continue }
+            // Resolve once per selected item, not once per pair on every action-bar redraw.
+            // Keep the existing lexical ordering and canonical ancestor/boundary semantics.
+            let path = item.url.standardizedFileURL.resolvingSymlinksInPath().path
+            var candidate = path[...]
+            var covered = false
+            while true {
+                if retainedPaths.contains(String(candidate)) { covered = true; break }
+                guard let slash = candidate.lastIndex(of: "/") else { break }
+                if candidate == "/" { candidate = candidate.prefix(0) }
+                else if slash == candidate.startIndex { candidate = candidate.prefix(1) }
+                else { candidate = candidate[..<slash] }
+            }
+            guard !covered else { continue }
             result.append(item)
+            retainedPaths.insert(path)
         }
         // Validate and move data before its app bundle, so the owner identity still exists.
         return result.enumerated().sorted { left, right in

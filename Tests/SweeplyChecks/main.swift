@@ -1454,6 +1454,29 @@ final class SafetyChecks {
         expectEqual(try journal.listing().entries.first?.status, .moved)
     }
 
+    func testNormalizationPreservesAliasAndComponentBoundaries() throws {
+        let child = try fixtureFile("data/folder/child.txt")
+        let adjacent = try fixtureFile("data/folder-adjacent/keep.txt")
+        let folder = child.deletingLastPathComponent()
+        let alias = root.appendingPathComponent("alias")
+        try FS.fm.createSymbolicLink(at: alias, withDestinationURL: folder)
+        let aliasedChild = alias.appendingPathComponent("child.txt")
+        let input = [CleanItem(url: child, size: 12), CleanItem(url: alias, size: 12),
+                     CleanItem(url: aliasedChild, size: 12), CleanItem(url: adjacent, size: 12)]
+        let result = FileActionValidator.normalized(input)
+        expectEqual(Set(result.map(\.url)), Set([alias, adjacent]))
+        expectEqual(result.count, 2)
+        expectEqual(FileActionValidator.normalized([input[0], input[0]]).count, 1)
+        // A lexically shorter child alias must not introduce a new choice of selected parent.
+        // Preserve the old ordering contract; identity/duplicate checks still use the full input.
+        let longerParent = CleanItem(url: folder, size: 12)
+        var reference: [CleanItem] = []
+        for item in [input[2], longerParent].sorted(by: { $0.url.path.count < $1.url.path.count }) {
+            if !reference.contains(where: { FileActionValidator.covers($0.url, item.url) }) { reference.append(item) }
+        }
+        expectEqual(FileActionValidator.normalized([input[2], longerParent]).map(\.url), reference.map(\.url))
+    }
+
     func testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest() {
         expectEqual(DiagnosisEngine.inferGoal("المساحة بتخلص"), .storage)
         expectEqual(DiagnosisEngine.inferGoal("الماك بطيء"), .slowdown)
@@ -1610,6 +1633,7 @@ var cases: [(String, () throws -> Void)] = [
     ("Restore rechecks exclusions after journal checkpoint", checks.testRestoreRechecksExclusionsAfterTheJournalCheckpoint),
     ("Failed restore checkpoint prevents move", checks.testFailedRestoreCheckpointPreventsTheFilesystemMove),
     ("Restore preserves a late conflicting file", checks.testRestoreNeverOverwritesALateConflict),
+    ("Selection normalization preserves aliases and path boundaries", checks.testNormalizationPreservesAliasAndComponentBoundaries),
     ("Goal routing and unsupported diagnostic requests", checks.testDiagnosisRoutesUserGoalsAndKeepsUnsupportedRequestsHonest),
     ("Partial and stale evidence limits", checks.testDiagnosisDoesNotTrustPartialOrStaleMeasurements),
 ]
@@ -1798,6 +1822,38 @@ func testScanPersistence() async throws {
     print("PASS Cache write errors are surfaced")
 }
 try await testScanPersistence()
+
+func testDuplicateSnapshotBudgetPreservesThePreviousReport() async throws {
+    let previousFailures = failures
+    let directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".duplicate-budget-" + UUID().uuidString)
+    defer { try? FS.fm.removeItem(at: directory) }
+    let cache = ScanCache(directory: directory)
+    let policy = ExclusionPolicy(urls: [])
+    let small = ScanReport(value: [CleanGroup](), context: ScanContext(exclusions: policy))
+    try await cache.save(small, key: .duplicates, configuration: "budget", exclusions: policy)
+    let saved = try Data(contentsOf: directory.appendingPathComponent("duplicates.json"))
+    let peers = (0..<250).map { URL(fileURLWithPath: "/owned-budget/" + String(repeating: "p", count: 450) + "/copy-\($0)") }
+    let items = peers.map { CleanItem(url: $0, size: 1, captureIdentity: false, duplicateProof: .init(digest: "fixture", peers: peers)) }
+    let context = ScanContext(exclusions: policy)
+    let large = ScanReport(value: [CleanGroup(title: "large", subtitle: "fixture", symbol: "doc", items: items)], context: context)
+    do {
+        try await cache.save(large, key: .duplicates, configuration: "budget", exclusions: policy)
+        failures += 1; print("FAIL Oversized duplicate snapshot should be refused")
+    } catch { expectEqual((error as NSError).code, NSFileWriteOutOfSpaceError) }
+    expectEqual(try Data(contentsOf: directory.appendingPathComponent("duplicates.json")), saved)
+    context.cancel()
+    try await cache.save(ScanReport(value: large.value, context: context), key: .duplicates, configuration: "budget", exclusions: policy)
+    expectEqual(try Data(contentsOf: directory.appendingPathComponent("duplicates.json")), saved)
+    let boundedPeers = Array(peers.prefix(2))
+    let boundedItems = boundedPeers.map { CleanItem(url: $0, size: 1, captureIdentity: false,
+        duplicateProof: .init(digest: "fixture", peers: boundedPeers)) }
+    let bounded = ScanReport(value: [CleanGroup(title: "small", subtitle: "fixture", symbol: "doc", items: boundedItems)], context: ScanContext(exclusions: policy))
+    try await cache.save(bounded, key: .duplicates, configuration: "budget", exclusions: policy)
+    let loaded = try await cache.load([CleanGroup].self, key: .duplicates, configuration: "budget", exclusions: policy)
+    expectEqual(loaded?.value.first?.items.first?.duplicateProof, boundedItems.first?.duplicateProof)
+    if failures == previousFailures { print("PASS Duplicate snapshot budget preserves old data, cancellation and complete proofs") }
+}
+try await testDuplicateSnapshotBudgetPreservesThePreviousReport()
 @MainActor
 func testPerformanceCaptureCancellation() async {
     let capture = PerformanceCapture()
@@ -1857,5 +1913,5 @@ let livePerformance = ProcessInfo.processInfo.environment["SWEEPLY_TEST_LIVE_PER
 if livePerformance { await testLivePerformanceMeasurements() }
 await testPerformanceCaptureCancellation()
 await testCoordinator()
-print("\(cases.count + 10 + (livePerformance ? 2 : 0)) checks, \(failures) failures")
+print("\(cases.count + 11 + (livePerformance ? 2 : 0)) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

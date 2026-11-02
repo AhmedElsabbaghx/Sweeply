@@ -52,3 +52,6 @@ zsh test-trash-result-presentation.sh
 
 # Bounded killed-subprocess/restart recovery with fixture write confinement; no real Trash.
 zsh test-recovery.sh
+
+# Independent duplicate-group disclosure and stable refreshed group identity.
+zsh test-checklist-expansion.sh

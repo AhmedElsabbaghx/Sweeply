@@ -20,6 +20,24 @@ actor ScanCache {
                               configuration: String, exclusions: ExclusionPolicy) throws {
         guard report.outcome != .cancelled else { return }
         guard report.exclusions == exclusions else { throw CocoaError(.fileWriteUnknown) }
+        // Each duplicate item repeats the group's peer URLs in Codable. Refuse an
+        // already-oversized lower bound before JSONEncoder allocates the whole report.
+        // This targets peer amplification; the final encoded-byte limit still applies.
+        if let groups = report.value as? [CleanGroup] {
+            var remaining = maximumBytes
+            for group in groups {
+                for item in group.items {
+                    guard let proof = item.duplicateProof else { continue }
+                    for peer in proof.peers {
+                        // An absolute URL encodes at least its string bytes. Relative URLs
+                        // can encode their base separately, so count their actual small encoding.
+                        let bytes = peer.baseURL == nil ? peer.absoluteString.utf8.count : try JSONEncoder().encode(peer).count
+                        guard bytes <= remaining else { throw CocoaError(.fileWriteOutOfSpace) }
+                        remaining -= bytes
+                    }
+                }
+            }
+        }
         let value = CachedScan(schema: 1, configuration: configuration, exclusions: exclusions.paths, report: report)
         let data = try JSONEncoder().encode(value)
         guard data.count <= maximumBytes else { throw CocoaError(.fileWriteOutOfSpace) }

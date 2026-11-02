@@ -344,8 +344,7 @@ struct GroupedChecklist: View {
     var selectionEnabled = true
     @State private var rowID: UUID?
     @State private var detail: CleanItem?
-    /// Keyed by title: a new scan makes new group IDs and must not fold what the person opened.
-    @State private var flipped: Set<String> = []
+    @State private var expansionState = ChecklistExpansion()
 
     var body: some View {
         List(selection: $rowID) {
@@ -359,8 +358,8 @@ struct GroupedChecklist: View {
     }
 
     private func expansion(_ group: CleanGroup) -> Binding<Bool> {
-        Binding(get: { flipped.contains(group.title) != expandedByDefault },
-                set: { if $0 == expandedByDefault { flipped.remove(group.title) } else { flipped.insert(group.title) } })
+        Binding(get: { expansionState.isExpanded(group, defaultExpanded: expandedByDefault) },
+                set: { expansionState.setExpanded($0, for: group, defaultExpanded: expandedByDefault) })
     }
 
     private func toggle(_ id: UUID) -> Bool {
