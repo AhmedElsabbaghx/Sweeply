@@ -19,6 +19,7 @@ rm -rf $APP
 mkdir -p $APP/Contents/{MacOS,Resources}
 cp "$BIN" $APP/Contents/MacOS/Sweeply
 cp Resources/Info.plist $APP/Contents/Info.plist
+cp "${BIN:h}/SweeplyFanHelper" $APP/Contents/Resources/SweeplyFanHelper
 
 # App icon
 ICONSET=build/Sweeply.iconset

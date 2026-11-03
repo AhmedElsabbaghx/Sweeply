@@ -5,6 +5,8 @@ let package = Package(
     name: "Sweeply",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Sweeply", path: "Sources/Sweeply")
+        .target(name: "FanCore", path: "Sources/FanCore"),
+        .executableTarget(name: "Sweeply", dependencies: ["FanCore"], path: "Sources/Sweeply"),
+        .executableTarget(name: "SweeplyFanHelper", dependencies: ["FanCore"], path: "Sources/SweeplyFanHelper"),
     ]
 )

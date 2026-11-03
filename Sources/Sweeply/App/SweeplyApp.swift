@@ -11,7 +11,10 @@ struct SweeplyApp: App {
         Window("Sweeply", id: "main") {
             ContentView()
                 .environmentObject(model)
-                .task { AutoScanner.shared.start(model: model) }
+                .task {
+                    AutoScanner.shared.start(model: model)
+                    model.startBackgroundWork()
+                }
                 .environment(\.layoutDirection, .rightToLeft)
                 .frame(minWidth: 1000, minHeight: 660)
         }
@@ -20,7 +23,11 @@ struct SweeplyApp: App {
         MenuBarExtra(isInserted: $menuBarEnabled) {
             MenuBarView().environmentObject(model)
         } label: {
-            Image(systemName: "sparkles")
+            MenuBarLabel(watcher: model.watcher)
+                .task {
+                    AutoScanner.shared.start(model: model)
+                    model.startBackgroundWork()
+                }
         }
         .menuBarExtraStyle(.window)
 
@@ -36,13 +43,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard LoginLaunch.startedInBackground else {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        // Started with the Mac: wait in the menu bar without a window or a Dock icon.
+        NSApp.setActivationPolicy(.accessory)
+        // SwiftUI creates the main window a moment after launch, so keep closing it briefly.
+        Task { @MainActor in
+            for _ in 0..<20 {
+                NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }.forEach { $0.close() }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        return true
     }
 
     /// With the menu bar item on, closing the window keeps Sweeply running there.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !UserDefaults.standard.bool(forKey: Prefs.menuBar)
+        !UserDefaults.standard.bool(forKey: Prefs.menuBar) && !LoginLaunch.startedInBackground
     }
 }
 
@@ -58,6 +82,9 @@ final class AppModel: ObservableObject {
     let junkScan = ScanCoordinator<[CleanGroup]>()
     let trashScan = ScanCoordinator<Int64?>()
     let performance = PerformanceCapture()
+    let fans = FanController()
+    let watcher = HealthWatcher()
+    private var backgroundWorkStarted = false
     private var scanUpdates: AnyCancellable?
     private var trashUpdates: AnyCancellable?
     private var performanceUpdates: AnyCancellable?
@@ -73,6 +100,13 @@ final class AppModel: ObservableObject {
                 junkGroups = saved.value; junkSelected = []; junkScanned = true
             }
         }
+    }
+
+    func startBackgroundWork() {
+        guard !backgroundWorkStarted else { return }
+        backgroundWorkStarted = true
+        fans.start()
+        watcher.start(fans: fans)
     }
 
     var isScanningJunk: Bool { junkScan.isRunning }

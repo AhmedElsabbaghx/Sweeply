@@ -7,10 +7,12 @@ enum Prefs {
     static let autoScanHours = "autoScanHours"
     static let thresholdMB = "notifyThresholdMB"
     static let lastAutoScan = "lastAutoScan"
+    static let healthWatch = "healthWatchEnabled"
+    static let fanPercent = "fanPercent"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
-            menuBar: true, autoScan: true, autoScanHours: 24, thresholdMB: 1000,
+            menuBar: true, autoScan: true, autoScanHours: 24, thresholdMB: 1000, healthWatch: true, fanPercent: -1,
         ])
     }
 }

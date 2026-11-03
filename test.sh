@@ -44,6 +44,9 @@ zsh test-browser-review-ui.sh
 # Adaptive palette contrast and dashboard evidence states.
 zsh test-visual-foundation.sh
 
+# Fan command limits and health alert rules.
+zsh test-fan-health.sh
+
 # Advisor presentation rules.
 zsh test-advisor-ui.sh
 
