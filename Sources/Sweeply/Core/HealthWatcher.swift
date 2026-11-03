@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import AppKit
 import UserNotifications
 
 /// A once-a-minute look at the Mac. It reads a few counters and never changes anything,
@@ -8,6 +9,7 @@ import UserNotifications
 final class HealthWatcher: ObservableObject {
     @Published private(set) var issues: [HealthIssue] = []
     @Published private(set) var uptimeDays = 0.0
+    @Published private(set) var testAlarmResult: String?
     private var timer: Timer?
     private var previousTicks: [UInt32]?
     private var busySamples = 0
@@ -79,9 +81,31 @@ final class HealthWatcher: ObservableObject {
         issues = found
     }
 
-    func sendTestAlarm() {
-        AutoScanner.requestPermission()
-        Self.alarm(title: "تجربة التنبيه", body: "ده تنبيه تجريبي من Sweeply، ومفيش مشكلة حقيقية.", id: "health-test")
+    /// Reports what really happened, so a blocked notification never looks like a working one.
+    func sendTestAlarm() async {
+        let center = UNUserNotificationCenter.current()
+        var settings = await center.notificationSettings()
+        if settings.authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            settings = await center.notificationSettings()
+        }
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+            testAlarmResult = "الإشعارات مقفولة لـ Sweeply. فتحتلك صفحتها، فعّلها وجرب تاني."
+            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
+            return
+        }
+        let content = UNMutableNotificationContent()
+        content.title = "تجربة التنبيه"
+        content.body = "ده تنبيه تجريبي من Sweeply، ومفيش مشكلة حقيقية."
+        content.sound = .default
+        do {
+            try await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+            testAlarmResult = settings.soundSetting == .enabled
+                ? "اتبعت. لو ما سمعتش صوت، اتأكد إن Focus مقفول وإن صوت التنبيهات عالي."
+                : "اتبعت من غير صوت، لأن صوت إشعارات Sweeply مقفول في إعدادات النظام."
+        } catch {
+            testAlarmResult = "النظام رفض التنبيه: " + error.localizedDescription
+        }
     }
 
     private static func alarm(title: String, body: String, id: String) {

@@ -309,6 +309,16 @@ private struct FanTile: View {
 
 // MARK: - Settings
 
+private struct TestAlarmRow: View {
+    @ObservedObject var watcher: HealthWatcher
+    var body: some View {
+        Button("جرّب صوت التنبيه") { Task { await watcher.sendTestAlarm() } }
+        if let result = watcher.testAlarmResult {
+            Text(result).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Prefs.menuBar) private var menuBar = true
@@ -342,7 +352,7 @@ struct SettingsView: View {
                 Toggle("تابع حالة الجهاز ونبّهني لو فيه مشكلة", isOn: $healthWatch)
                 Text("بينبهك بصوت لو الجهاز تقل، أو الكاش زاد، أو برنامج بقى تقيل، أو الجهاز محتاج ريستارت. التنبيه عمره ما بيقفل أو يمسح حاجة.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("جرّب صوت التنبيه") { model.watcher.sendTestAlarm() }
+                TestAlarmRow(watcher: model.watcher)
             }
             Section("الوصول الكامل للقرص") {
                 Text("اختياري. من غيره الفحص بيعدّي الأماكن المحمية ويقول إن النتيجة جزئية.")
