@@ -823,7 +823,7 @@ final class SafetyChecks {
         let home = FS.home
         func reason(_ path: String) -> String? { SafetyGuard.reason(home.appendingPathComponent(path)) }
         expectNil(reason("Library/Containers/com.apple.fixture/Data/Library/Caches/a"))
-        expectNil(reason("Library/Containers/com.apple.mail/Data/Library/Mail Downloads/a"))
+        expectNotNil(reason("Library/Containers/com.apple.mail/Data/Library/Mail Downloads/a"))
         expectNotNil(reason("Library/Containers/com.apple.fixture/Documents/Caches/a"))
         expectNotNil(reason("Library/Application Support/com.apple.fixture/Caches/a"))
         expectNotNil(reason("Library/Containers/com.apple.fixture/Data/Library/Caches"))
@@ -833,11 +833,44 @@ final class SafetyChecks {
     }
 
     func testEssentialDevelopmentAndBackupRootsProtected() {
-        for path in ["Library/Developer/Xcode/DerivedData", "Library/Developer/Xcode/Archives",
-                     "Library/Developer/CoreSimulator/Caches", "Library/Application Support/MobileSync/Backup"] {
+        for path in ["Library/Developer/Xcode/DerivedData", "Library/Developer/CoreSimulator/Caches"] {
             expectNotNil(SafetyGuard.reason(FS.home.appendingPathComponent(path)), path)
             expectNil(SafetyGuard.reason(FS.home.appendingPathComponent(path + "/fixture")), path)
         }
+        for path in ["Library/Developer/Xcode/Archives", "Library/Application Support/MobileSync/Backup"] {
+            expectNotNil(SafetyGuard.reason(FS.home.appendingPathComponent(path)), path)
+            expectNotNil(SafetyGuard.reason(FS.home.appendingPathComponent(path + "/fixture")), path)
+        }
+    }
+
+    func testCriticalFilesCanNeverMove() throws {
+        for path in [".ssh/id_rsa", ".gnupg/a", ".aws/credentials", "Library/Mobile Documents/com~apple~CloudDocs/thesis.pages",
+                     "Library/CloudStorage/GoogleDrive/a", "Library/Mail/V10/a", "Library/Messages/chat.db", "Library/Photos/a",
+                     "Library/Safari/Bookmarks.plist", "Library/Application Support/MobileSync/Backup/phone/a",
+                     "Library/Application Support/AddressBook/a", "Pictures/Photos Library.photoslibrary", "Pictures/Photos Library.photoslibrary/database/a",
+                     "Music/Music Library.musiclibrary", "Documents/vault.kdbx", "Downloads/server.pem", "Downloads/apple.p12",
+                     "Desktop/project/.git", "Desktop/project/.git/config", "Desktop/project/.env", "Documents/wallet.dat"] {
+            expectEqual(SafetyGuard.reason(FS.home.appendingPathComponent(path)), SafetyGuard.criticalMessage)
+        }
+        expectEqual(SafetyGuard.reason(URL(fileURLWithPath: "/Applications/XAMPP/xamppfiles/var/mysql/db_university")), SafetyGuard.criticalMessage)
+        expectEqual(SafetyGuard.reason(URL(fileURLWithPath: "/Applications/XAMPP")), SafetyGuard.criticalMessage)
+        expectEqual(SafetyGuard.reason(FS.home.appendingPathComponent("Library/Mobile Documents/..")), SafetyGuard.reason(FS.home.appendingPathComponent("Library")))
+        for path in ["Library/Caches/net.example", "Library/Logs/net.example", "Downloads/fixture.dmg", "Documents/report.pdf", "Desktop/photo.jpg"] {
+            expectNil(SafetyGuard.criticalReason(FS.home.appendingPathComponent(path)), path)
+        }
+        let root = FS.home.appendingPathComponent("Library/Caches/sweeply-fixture-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("inner/.git"), withIntermediateDirectories: true)
+        expectNil(SafetyGuard.criticalInsideReason(root), "Rebuildable folders are not walked")
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("critical-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        try FileManager.default.createDirectory(at: temporary.appendingPathComponent("plain"), withIntermediateDirectories: true)
+        expectNil(SafetyGuard.criticalInsideReason(temporary), "Plain folder moves")
+        try FileManager.default.createDirectory(at: temporary.appendingPathComponent("plain/album.photoslibrary"), withIntermediateDirectories: true)
+        expectNotNil(SafetyGuard.criticalInsideReason(temporary), "Folder holding a library stays")
+        let project = temporary.appendingPathComponent("project")
+        try FileManager.default.createDirectory(at: project.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        expectNotNil(SafetyGuard.criticalInsideReason(project), "Project with history stays")
     }
 
     func testSystemAndHomePrefixBoundaries() {
@@ -1625,6 +1658,7 @@ var cases: [(String, () throws -> Void)] = [
     ("Streaming hash crosses chunk boundaries", checks.testStreamingHashCrossesChunkBoundaries),
     ("Duplicate roots and symbolic links", checks.testDuplicateRootsAndSymlinksDoNotCreateExtraCopies),
     ("Junk never offers user-owned data", checks.testJunkNeverOffersUserOwnedData),
+    ("Critical files can never move", checks.testCriticalFilesCanNeverMove),
     ("Missing versus empty directories", checks.testMissingAndEmptyDirectoriesHaveDifferentReports),
     ("Actual permission-denied directory", checks.testPermissionDeniedIsNotAnEmptySuccess),
     ("Manual-only installer selection", checks.testInstallerFilesAreNeverRecommended),

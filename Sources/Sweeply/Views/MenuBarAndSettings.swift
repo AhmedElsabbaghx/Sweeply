@@ -15,6 +15,7 @@ struct MenuBarView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var monitor = SystemMonitor()
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 12) {
@@ -27,13 +28,17 @@ struct MenuBarView: View {
                 RingTile(title: "الديسك", value: ratio(monitor.diskTotal - monitor.diskFree, monitor.diskTotal),
                          detail: "\(monitor.diskFree.bytes) فاضي", tint: Pane.large.tint)
             }
-            PanelUptime(watcher: model.watcher)
+            HStack(spacing: 10) {
+                PanelUptime(watcher: model.watcher)
+                PanelBattery()
+            }
             FanTile(fans: model.fans)
             scanTile
             HStack(spacing: 8) {
                 Button("افتح Sweeply") { open(.smart) }.buttonStyle(BrandButtonStyle())
                 Spacer()
-                SettingsLink { Image(systemName: "gearshape") }.accessibilityLabel("الإعدادات").help("الإعدادات")
+                Button(action: showSettings) { Image(systemName: "gearshape") }
+                    .accessibilityLabel("الإعدادات").help("الإعدادات")
                 Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
                     .accessibilityLabel("اقفل Sweeply").help("اقفل Sweeply")
             }
@@ -90,6 +95,23 @@ struct MenuBarView: View {
         .glass(radius: 14)
     }
 
+    /// The panel closes as focus moves, so the app comes forward first or the window stays behind everything.
+    private func showSettings() {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        openSettings()
+        Task { @MainActor in
+            for _ in 0..<5 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeKey && $0.identifier?.rawValue.contains("Settings") == true }) else { continue }
+                window.collectionBehavior.insert(.moveToActiveSpace)
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+                return
+            }
+        }
+    }
+
     private func ratio(_ part: Int64, _ whole: Int64) -> Double {
         whole > 0 ? Double(part) / Double(whole) : 0
     }
@@ -119,15 +141,50 @@ private struct PanelUptime: View {
     @ObservedObject var watcher: HealthWatcher
     var body: some View {
         let restart = watcher.issues.contains { $0.kind == .restart }
-        HStack(spacing: 8) {
-            Image(systemName: "clock").foregroundStyle(restart ? Theme.warningText : Theme.accent).accessibilityHidden(true)
-            Text("الجهاز شغال من \(HealthRules.uptimeText(days: watcher.uptimeDays))").font(.callout)
-            Spacer()
-            Text(restart ? "محتاج ريستارت" : "مش محتاج ريستارت").font(.caption)
-                .foregroundStyle(restart ? Theme.warningText : Color.secondary)
+        VStack(alignment: .leading, spacing: 3) {
+            Label("شغال من", systemImage: "clock").font(.caption).foregroundStyle(.secondary)
+            Text(HealthRules.uptimeText(days: watcher.uptimeDays)).font(.callout.weight(.semibold)).lineLimit(1)
+            Text(restart ? "محتاج ريستارت" : "مش محتاج ريستارت").font(.caption2)
+                .foregroundStyle(restart ? Theme.warningText : Color.secondary).lineLimit(1)
         }
+        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
         .padding(10)
         .glass(radius: 14)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PanelBattery: View {
+    @State private var status = BatteryInfo.status()
+    @State private var health: BatteryHealth?
+    private let ticks = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Group {
+            if let status {
+                VStack(alignment: .leading, spacing: 3) {
+                    Label(status.charging ? "بتشحن" : status.onPower ? "على الشاحن" : "البطارية",
+                          systemImage: status.charging ? "battery.100.bolt" : "battery.75")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("\(status.percent)%").font(.callout.weight(.semibold)).monospacedDigit()
+                    Text(healthLine).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                .padding(10)
+                .glass(radius: 14)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .onReceive(ticks) { _ in status = BatteryInfo.status() }
+        .task {
+            health = await Task.detached(priority: .utility) { BatteryInfo.health() }.value
+        }
+    }
+
+    private var healthLine: String {
+        guard let capacity = health?.maximumCapacity else { return "الصحة مش معروفة" }
+        if let cycles = health?.cycles { return "الصحة \(capacity)% و\(cycles) دورة" }
+        return "الصحة \(capacity)%"
     }
 }
 
@@ -268,6 +325,12 @@ struct SettingsView: View {
                 Toggle("اعرض Sweeply في شريط القوائم", isOn: $menuBar)
                 Text("لما يكون شغّال، قفل الشباك مش بيقفل التطبيق، ويفضل في شريط القوائم.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("حماية الملفات المهمة") {
+                Text("مفاتيح الدخول وكلمات السر، وملفات iCloud والتخزين السحابي، والنسخ الاحتياطية، ومكتبات الصور والموسيقى، والبريد والرسايل، وقواعد بيانات XAMPP، وأي مشروع فيه تاريخ git: دي كلها Sweeply مش بينقلها أبدًا، حتى لو حد اختارها.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("أي ملف تاني مش بيتحرك غير لما تختاره وتأكد، وبيروح السلة وتقدر ترجعه.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section("التشغيل والمتابعة") {
                 Toggle("شغّل Sweeply مع الجهاز", isOn: $startsWithMac)

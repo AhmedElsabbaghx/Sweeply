@@ -22,6 +22,77 @@ enum SafetyGuard {
         "/Library/Application Support/MobileSync/Backup",
     ]
 
+    /// Things a person would be badly hurt to lose. No screen, selection or confirmation can move these.
+    static let criticalHomePaths = [
+        "/.ssh", "/.gnupg", "/.aws", "/.kube", "/.password-store",
+        "/Library/Keychains", "/Library/Mobile Documents", "/Library/CloudStorage", "/Library/Mail", "/Library/Messages",
+        "/Library/Photos", "/Library/Accounts", "/Library/Calendars", "/Library/Safari", "/Library/Passes",
+        "/Library/Application Support/MobileSync/Backup", "/Library/Application Support/AddressBook",
+        "/Library/Developer/Xcode/Archives", "/Library/Containers/com.apple.mail",
+    ]
+    static let criticalSystemPaths = ["/Applications/XAMPP/xamppfiles/var"]
+    /// Whole libraries, password stores, private keys and wallets, wherever they live.
+    static let criticalExtensions: Set<String> = [
+        "photoslibrary", "musiclibrary", "tvlibrary", "imovielibrary", "fcpbundle", "aplibrary", "logicx", "keychain", "keychain-db",
+        "kdbx", "agilekeychain", "opvault", "pem", "key", "p12", "pfx", "ovpn",
+    ]
+    static let criticalNames: Set<String> = [".git", "id_rsa", "id_ed25519", "id_ecdsa", "wallet.dat", ".env"]
+    /// Inside another folder only the unmistakable ones count. Apps and packages routinely ship harmless .pem or .key files.
+    static let criticalInsideExtensions: Set<String> = [
+        "photoslibrary", "musiclibrary", "tvlibrary", "imovielibrary", "fcpbundle", "aplibrary", "logicx", "keychain", "keychain-db", "kdbx", "agilekeychain", "opvault",
+    ]
+    static let criticalInsideNames: Set<String> = [".git", ".ssh", "id_rsa", "id_ed25519", "wallet.dat"]
+    static let criticalMessage = "ملف مهم جدًا ومحمي. Sweeply مش بينقله أبدًا."
+    /// Rebuildable folders where a stray name inside means nothing.
+    static let rebuildableHomePaths = [
+        "/Library/Caches", "/Library/Logs", "/Library/Developer/Xcode/DerivedData", "/Library/Developer/CoreSimulator/Caches",
+        "/.npm", "/.cache", "/.gradle", "/.cocoapods", "/.pnpm-store",
+    ]
+    static let insideCheckLimit = 200_000
+
+    static func criticalReason(_ url: URL) -> String? {
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        let home = FS.home.standardizedFileURL.resolvingSymlinksInPath().path
+        let roots = criticalHomePaths.map { home + $0 } + criticalSystemPaths
+        for root in roots {
+            // The Mail attachments folder used to be offered; a parent of a critical path is refused as well.
+            if path == root || path.hasPrefix(root + "/") || root.hasPrefix(path + "/") {
+                if path == home { continue }
+                return criticalMessage
+            }
+        }
+        for component in path.split(separator: "/").map(String.init) {
+            let lower = component.lowercased()
+            if criticalNames.contains(lower) { return criticalMessage }
+            if let dot = lower.lastIndex(of: "."), criticalExtensions.contains(String(lower[lower.index(after: dot)...])) {
+                return criticalMessage
+            }
+        }
+        return nil
+    }
+
+    /// Looks inside a folder before it moves, so a project with its history or a folder holding a Photos library stays put.
+    /// Runs on the move itself, not during scans, because it walks the folder.
+    static func criticalInsideReason(_ url: URL) -> String? {
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        let home = FS.home.standardizedFileURL.resolvingSymlinksInPath().path
+        for root in rebuildableHomePaths where path == home + root || path.hasPrefix(home + root + "/") { return nil }
+        guard url.pathExtension.lowercased() != "app",
+              (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+              let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil, options: [], errorHandler: { _, _ in true })
+        else { return nil }
+        var seen = 0
+        for case let child as URL in walker {
+            seen += 1
+            if seen > insideCheckLimit { return "الفولدر كبير جدًا ومقدرناش نتأكد إنه مفيهوش ملفات مهمة، فما اتنقلش." }
+            let name = child.lastPathComponent.lowercased()
+            if criticalInsideNames.contains(name) || criticalInsideExtensions.contains(child.pathExtension.lowercased()) {
+                return "الفولدر فيه ملفات مهمة جدًا، فما اتنقلش."
+            }
+        }
+        return nil
+    }
+
     static func canTrash(_ url: URL) -> Bool {
         reason(url) == nil
     }
@@ -40,6 +111,7 @@ enum SafetyGuard {
 
     /// Returns why a path is refused, or nil when it is safe to move to the Trash.
     static func reason(_ url: URL) -> String? {
+        if let critical = criticalReason(url) { return critical }
         if ExclusionPolicy.current.blocksAction(url) { return "عنصر مستثنى أو مجلد يحتوي على استثناء" }
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
         let home = FS.home.standardizedFileURL.resolvingSymlinksInPath().path

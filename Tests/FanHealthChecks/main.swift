@@ -92,6 +92,11 @@ check(HealthRules.uptimeText(days: 2.2) == "يومين", "two days")
 check(HealthRules.uptimeText(days: 12) == "12 يوم", "many days")
 check(!HealthRules.shouldNotify(lastNotified: now.addingTimeInterval(-7 * 3600), now: now, kind: .restart), "restart repeats daily only")
 
+// Battery report
+let report = BatteryHealth.parse("Battery Information:\n  Health Information:\n          Cycle Count: 153\n          Condition: Normal\n          Maximum Capacity: 94%\n")
+check(report == BatteryHealth(maximumCapacity: 94, cycles: 153, condition: "Normal"), "battery report parsed")
+check(BatteryHealth.parse("nothing here") == BatteryHealth(), "missing report stays unknown")
+
 // Login agent
 let agent = LoginLaunch.agent(executable: "/a/b/Sweeply")
 check((agent["ProgramArguments"] as? [String]) == ["/a/b/Sweeply", "--background"], "agent starts in background")

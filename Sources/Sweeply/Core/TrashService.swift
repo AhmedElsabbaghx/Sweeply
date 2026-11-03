@@ -58,7 +58,7 @@ enum TrashService {
     }
 
     private static func operationReason(_ url: URL) -> String? {
-        if let reason = SafetyGuard.reason(url) { return reason }
+        if let reason = SafetyGuard.reason(url) ?? SafetyGuard.criticalInsideReason(url) { return reason }
         return SafetyGuard.runningApplicationReason(url, runningBundles:
             NSWorkspace.shared.runningApplications.compactMap(\.bundleURL))
     }
