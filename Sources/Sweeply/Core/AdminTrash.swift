@@ -1,0 +1,218 @@
+import AppKit
+import Darwin
+
+/// One invocation, one exclusive same-volume rename. No installed daemon, socket, chmod,
+/// chown, recursive copy/delete or password parameter. The authenticated child exits immediately.
+enum AdminTrash {
+    static let argument = "--sweeply-admin-transfer"
+    struct Request: Codable {
+        let uid: uid_t
+        let home: URL
+        let item: CleanItem
+        let selection: [CleanItem]
+        let destination: URL
+        let restoring: Bool
+        let exclusions: ExclusionPolicy
+        let preferences: URL
+        let preferencesSnapshot: FileSnapshot?
+        let parent: FileSnapshot
+        let trash: FileSnapshot
+    }
+    struct Reply: Codable {
+        let destination: URL?
+        let error: String?
+        var definitelyRefused = false
+    }
+    struct UncertainTransfer: LocalizedError {
+        var errorDescription: String? { "Temporary privilege release failed after a possible move; inspect both paths." }
+    }
+    // Set only in the isolated command-line child, before any policy access. Never in the GUI.
+    static var workerHome: URL?
+    static var workerExclusions: ExclusionPolicy?
+
+    static func request(item: CleanItem, selection: [CleanItem], destination: URL? = nil) throws -> Request {
+        guard getuid() != 0 else { throw JournalError(text: "التطبيق مينفعش يشتغل كمدير.") }
+        let home = FS.home.standardizedFileURL
+        let trash = home.appendingPathComponent(".Trash")
+        let restoring = destination != nil
+        let target = destination ?? trash.appendingPathComponent(item.name)
+        UserDefaults.standard.synchronize()
+        let preferences = home.appendingPathComponent("Library/Preferences/" + (Bundle.main.bundleIdentifier ?? "app.sweeply") + ".plist")
+        return Request(uid: getuid(), home: home, item: item, selection: selection, destination: target,
+                       restoring: restoring, exclusions: .current, preferences: preferences,
+                       preferencesSnapshot: try? FileSnapshot.read(preferences),
+                       parent: try FileSnapshot.read((restoring ? target : item.url).deletingLastPathComponent()),
+                       trash: try FileSnapshot.read(trash))
+    }
+
+    /// Uses the system's authentication UI. AppleScript never receives a password field.
+    /// A fresh script is created for each item; the authenticated operation has no reusable IPC.
+    static func authenticate(_ request: Request) -> Reply {
+        do {
+            guard let executable = Bundle.main.executableURL else { throw JournalError(text: "ملف التطبيق مش متاح.") }
+            let encoded = try JSONEncoder().encode(request).base64EncodedString()
+            guard encoded.count <= 128_000 else { throw JournalError(text: "بيانات التحقق أكبر من الحد المسموح.") }
+            let command = shellQuote(executable.path) + " " + argument + " " + shellQuote(encoded)
+            let source = "do shell script " + appleQuote(command) + " with administrator privileges"
+            var error: NSDictionary?
+            guard let script = NSAppleScript(source: source) else { throw JournalError(text: "تعذر تجهيز طلب الصلاحية.") }
+            let output = script.executeAndReturnError(&error)
+            if let error {
+                let cancelled = (error[NSAppleScript.errorNumber] as? NSNumber)?.intValue == -128
+                return Reply(destination: nil, error: cancelled ? "اتلغى طلب صلاحية المدير؛ النقل متنفذش." : (error[NSAppleScript.errorMessage] as? String ?? "النظام رفض طلب الصلاحية."), definitelyRefused: cancelled)
+            }
+            guard let data = output.stringValue?.data(using: .utf8) else { throw JournalError(text: "مفيش رد مؤكد من النظام.") }
+            return try JSONDecoder().decode(Reply.self, from: data)
+        } catch { return Reply(destination: nil, error: error.localizedDescription) }
+    }
+    /// URL directory hints may serialize with a trailing slash; filesystem paths still agree.
+    static func confirms(_ reply: Reply, destination: URL, snapshot: FileSnapshot?) -> Bool {
+        reply.destination?.isFileURL == true && destination.isFileURL
+            && reply.destination?.standardizedFileURL.path == destination.standardizedFileURL.path
+            && snapshot?.matchesTrashItem(destination) == true
+    }
+
+    static func shellQuote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+    static func appleQuote(_ value: String) -> String {
+        "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    /// Called before SwiftUI/AppModel creation. No GUI, fan helper or background work runs as root.
+    static func runWorkerIfRequested() -> Bool {
+        guard CommandLine.arguments.dropFirst().first == argument else { return false }
+        let reply: Reply
+        var stage = "request"
+        do {
+            guard geteuid() == 0, CommandLine.arguments.count == 3,
+                  CommandLine.arguments[2].count <= 128_000,
+                  let data = Data(base64Encoded: CommandLine.arguments[2]) else { throw JournalError(text: "طلب صلاحية غير صالح.") }
+            let request = try JSONDecoder().decode(Request.self, from: data)
+            guard request.uid != 0, let account = getpwuid(request.uid),
+                  URL(fileURLWithPath: String(cString: account.pointee.pw_dir)).standardizedFileURL.path == request.home.path else {
+                throw JournalError(text: "هوية المستخدم غير متطابقة.")
+            }
+            stage = "groups"
+            let userName = String(cString: account.pointee.pw_name)
+            guard initgroups(userName, Int32(bitPattern: account.pointee.pw_gid)) == 0, setegid(account.pointee.pw_gid) == 0 else { throw POSIXError(.EPERM) }
+            workerHome = request.home
+            workerExclusions = request.exclusions
+            // All content/proof reads run with the requesting user's privileges, not root's.
+            stage = "user-identity"
+            guard seteuid(request.uid) == 0 else { throw POSIXError(.EPERM) }
+            stage = "validation"
+            do { try validate(request) }
+            catch { _ = seteuid(0); throw error }
+            // Open/inspect only as the original user. Elevate for rename itself, not reads.
+            stage = "transfer"
+            let destination = try transfer(request, privilegedUID: request.uid)
+            reply = Reply(destination: destination, error: nil)
+        } catch { reply = Reply(destination: nil, error: stage + ": " + error.localizedDescription, definitelyRefused: !(error is UncertainTransfer)) }
+        if let data = try? JSONEncoder().encode(reply) { FileHandle.standardOutput.write(data) }
+        return true
+    }
+
+    static func validate(_ r: Request) throws {
+        let trash = r.home.appendingPathComponent(".Trash")
+        guard r.item.url.isFileURL, r.destination.isFileURL,
+              r.home.path == r.home.standardizedFileURL.resolvingSymlinksInPath().path,
+              r.item.url.path == r.item.url.standardizedFileURL.resolvingSymlinksInPath().path,
+              r.destination.path == r.destination.standardizedFileURL.resolvingSymlinksInPath().path,
+              (try? FileSnapshot.read(r.preferences)) == r.preferencesSnapshot else {
+            throw JournalError(text: "المسار أو إعدادات الحماية اتغيرت أثناء طلب الصلاحية.")
+        }
+        let source = r.item.url
+        let policyTarget = r.restoring ? r.destination : source
+        if let why = SafetyGuard.reason(policyTarget) ?? SafetyGuard.reason(source) ?? SafetyGuard.criticalInsideReason(source)
+            ?? SafetyGuard.runningApplicationReason(policyTarget, runningBundles: NSWorkspace.shared.runningApplications.compactMap(\.bundleURL))
+            ?? FileActionValidator.reason(r.item, selection: r.selection) { throw JournalError(text: why) }
+        guard !r.exclusions.blocksAction(source), !r.exclusions.blocksAction(r.destination),
+              r.trash.isDirectory, r.trash.matchesIdentity(trash),
+              r.parent.matchesIdentity(policyTarget.deletingLastPathComponent()),
+              r.restoring ? source.deletingLastPathComponent().path == trash.path : r.destination.deletingLastPathComponent().path == trash.path else {
+            throw JournalError(text: "السلة أو الفولدر الأصلي اتغير أو أصبح مستثنى.")
+        }
+        // Do not authorize an arbitrary root move. Only reviewed root-owned applications are
+        // eligible; data/duplicates/browser caches keep their normal permissions-only behavior.
+        let app = r.restoring ? r.destination : source
+        var info = stat()
+        guard app.pathExtension.lowercased() == "app", r.item.snapshot?.isDirectory == true,
+              lstat(source.path, &info) == 0, info.st_uid == 0,
+              info.st_flags & UInt32(SF_IMMUTABLE | SF_APPEND | UF_IMMUTABLE | UF_APPEND | SF_RESTRICTED) == 0 else {
+            throw JournalError(text: "صلاحية المدير متاحة فقط لتطبيق مملوك للمدير وغير محمي بالنظام.")
+        }
+    }
+
+    /// Descriptor anchored directories plus RENAME_EXCL: no overwrite, no symlink traversal,
+    /// no cross-volume copy/delete fallback. Destination is a direct child of this user's Trash.
+    static func transfer(_ r: Request, privilegedUID: uid_t? = nil) throws -> URL {
+        let trash = r.home.appendingPathComponent(".Trash")
+        let sourceParent = r.item.url.deletingLastPathComponent()
+        let targetParent = r.destination.deletingLastPathComponent()
+        let sourceFD = try openDirectory(sourceParent)
+        defer { close(sourceFD) }
+        let targetFD = try openDirectory(targetParent)
+        defer { close(targetFD) }
+        let trashFD = r.restoring ? sourceFD : targetFD
+        var trashStat = stat(), a = stat(), b = stat(), sourceStat = stat()
+        guard fstat(trashFD, &trashStat) == 0, trashStat.st_uid == r.uid,
+              trashStat.st_mode & 0o077 == 0, trashStat.st_ino == r.trash.inode, trashStat.st_dev == r.trash.device,
+              fstat(sourceFD, &a) == 0, fstat(targetFD, &b) == 0, a.st_dev == b.st_dev,
+              r.parent.inode == (r.restoring ? b.st_ino : a.st_ino),
+              r.parent.device == (r.restoring ? b.st_dev : a.st_dev),
+              fstatat(sourceFD, r.item.url.lastPathComponent, &sourceStat, AT_SYMLINK_NOFOLLOW) == 0,
+              FileSnapshot(value: sourceStat) == r.item.snapshot,
+              sourceStat.st_flags & UInt32(SF_IMMUTABLE | SF_APPEND | UF_IMMUTABLE | UF_APPEND | SF_RESTRICTED) == 0 else {
+            throw JournalError(text: "هوية العنصر أو السلة اتغيرت، أو النقل بين وحدتين؛ النقل متوقف.")
+        }
+        for index in 0..<100 {
+            // Restore destination is selected/validated by the journal; never invent another one.
+            let name = r.restoring ? r.destination.lastPathComponent : "Sweeply-" + UUID().uuidString + "-" + r.destination.lastPathComponent
+            if r.restoring && index > 0 { throw POSIXError(.EEXIST) }
+            let destination = targetParent.appendingPathComponent(name)
+            guard !r.exclusions.blocksAction(destination) else { throw JournalError(text: "وجهة النقل مستثناة.") }
+            guard (try? FileSnapshot.read(r.preferences)) == r.preferencesSnapshot,
+                  r.item.snapshot?.matches(r.item.url) == true,
+                  r.parent.matchesIdentity((r.restoring ? targetParent : sourceParent)),
+                  r.trash.matchesIdentity(trash) else { throw JournalError(text: "المسار اتغير قبل التنفيذ.") }
+            if let uid = privilegedUID {
+                guard geteuid() == uid, seteuid(0) == 0 else { throw POSIXError(.EPERM) }
+            }
+            let renamed = renameatx_np(sourceFD, r.item.url.lastPathComponent, targetFD, name, UInt32(RENAME_EXCL))
+            let code = errno
+            if let uid = privilegedUID, seteuid(uid) != 0 {
+                // The worker must exit without doing any further filesystem operation.
+                throw UncertainTransfer()
+            }
+            if renamed == 0 {
+                // Do not change ownership or mode. A lost/unverifiable reply stays uncertain in caller.
+                return destination
+            }
+            if code != EEXIST { throw JournalError(text: "Exclusive rename refused (errno \(code)).") }
+        }
+        throw JournalError(text: "مقدرناش نختار اسم آمن في السلة.")
+    }
+    // Search-only descriptors do not request enumeration/read access to the Trash.
+    static func openDirectory(_ url: URL) throws -> Int32 {
+        var fd = open("/", O_SEARCH | O_CLOEXEC)
+        guard fd >= 0 else { throw POSIXError(.EIO) }
+        for part in url.path.split(separator: "/") {
+            let next = openat(fd, String(part), O_SEARCH | O_NOFOLLOW | O_CLOEXEC)
+            close(fd)
+            guard next >= 0 else { throw JournalError(text: "Directory open refused: \(url.path), component \(part), errno \(errno).") }
+            fd = next
+        }
+        return fd
+    }
+}
+
+extension FileSnapshot {
+    init(value: stat) {
+        self.init(device: value.st_dev, inode: value.st_ino, mode: value.st_mode, size: value.st_size,
+                  modifiedSeconds: Int64(value.st_mtimespec.tv_sec), modifiedNanoseconds: Int64(value.st_mtimespec.tv_nsec),
+                  changedSeconds: Int64(value.st_ctimespec.tv_sec), changedNanoseconds: Int64(value.st_ctimespec.tv_nsec))
+    }
+    func matchesIdentity(_ url: URL) -> Bool {
+        guard let now = try? Self.read(url) else { return false }
+        return now.identityKey == identityKey && now.mode == mode && now.isDirectory
+    }
+}

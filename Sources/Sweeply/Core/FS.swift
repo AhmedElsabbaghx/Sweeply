@@ -2,7 +2,7 @@ import Foundation
 
 enum FS {
     static let fm = FileManager.default
-    static var home: URL { fm.homeDirectoryForCurrentUser }
+    static var home: URL { AdminTrash.workerHome ?? fm.homeDirectoryForCurrentUser }
     static var library: URL { home.appendingPathComponent("Library") }
 
     static let sizeKeys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey,

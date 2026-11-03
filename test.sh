@@ -5,7 +5,7 @@ export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.s
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/check-module-cache"
 mkdir -p .build/checks
 swiftc -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
-  Sources/Sweeply/Core/BrowserFileIO.swift Sources/Sweeply/Core/BrowserCacheScanner.swift Sources/Sweeply/Core/LoginItemsService.swift Sources/Sweeply/Core/SpaceScanner.swift Sources/Sweeply/Core/UninstallOwnership.swift Sources/Sweeply/Core/AppUninstaller.swift Sources/Sweeply/Core/ScanExclusions.swift Sources/Sweeply/Core/ScanCache.swift Sources/Sweeply/Core/PerformanceMemoryPressure.swift Sources/Sweeply/Core/PerformanceProcesses.swift Sources/Sweeply/Core/PerformanceCapture.swift Sources/Sweeply/Core/PerformanceEvidence.swift Sources/Sweeply/Core/FileSnapshot.swift Sources/Sweeply/Core/OperationJournal.swift Sources/Sweeply/Core/DiagnosisEngine.swift Sources/Sweeply/Core/TrashService.swift \
+  Sources/Sweeply/Core/AdminTrash.swift Sources/Sweeply/Core/BrowserFileIO.swift Sources/Sweeply/Core/BrowserCacheScanner.swift Sources/Sweeply/Core/LoginItemsService.swift Sources/Sweeply/Core/SpaceScanner.swift Sources/Sweeply/Core/UninstallOwnership.swift Sources/Sweeply/Core/AppUninstaller.swift Sources/Sweeply/Core/ScanExclusions.swift Sources/Sweeply/Core/ScanCache.swift Sources/Sweeply/Core/PerformanceMemoryPressure.swift Sources/Sweeply/Core/PerformanceProcesses.swift Sources/Sweeply/Core/PerformanceCapture.swift Sources/Sweeply/Core/PerformanceEvidence.swift Sources/Sweeply/Core/FileSnapshot.swift Sources/Sweeply/Core/OperationJournal.swift Sources/Sweeply/Core/DiagnosisEngine.swift Sources/Sweeply/Core/TrashService.swift \
   Sources/Sweeply/Core/ScanSession.swift Sources/Sweeply/Core/FS.swift Sources/Sweeply/Core/Models.swift \
   Sources/Sweeply/Core/SafetyGuard.swift Sources/Sweeply/Core/Scanners.swift \
   Tests/SweeplyChecks/main.swift -o .build/checks/safety-checks
@@ -61,3 +61,6 @@ zsh test-checklist-expansion.sh
 
 # External Finder replies can fail after the filesystem action.
 zsh test-finder-fallback.sh
+
+# One-shot administrator transfer: fixture-only exclusive rename and negative gates.
+zsh test-admin-trash.sh

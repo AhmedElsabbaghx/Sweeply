@@ -202,6 +202,7 @@ private struct AdvisorSectionTitle: View {
 }
 
 struct CleanupHistoryView: View {
+    @State private var adminRestoreID: UUID?
     @State private var listing = JournalListing(entries: [], unreadableCount: 0)
     @State private var loading = false
     @State private var restoring = false
@@ -268,7 +269,10 @@ struct CleanupHistoryView: View {
         }
         .task { await reload() }
         .alert("نتيجة العملية", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("تمام", role: .cancel) {}
+            if let id = adminRestoreID {
+                Button("استرجع بصلاحية المدير") { Task { await restore(id, asAdministrator: true) } }
+            }
+            Button("تمام", role: .cancel) { adminRestoreID = nil }
         } message: { Text(message ?? "") }
     }
 
@@ -280,13 +284,25 @@ struct CleanupHistoryView: View {
         } catch { loadError = "مقدرناش نقرا السجل: " + error.localizedDescription }
         loading = false
     }
-    private func restore(_ id: UUID) async {
+    private func restore(_ id: UUID, asAdministrator: Bool = false) async {
         guard !restoring else { return }
         restoring = true
+        adminRestoreID = nil
         do {
-            let result = try await Task.detached { try OperationJournal.shared.restoreResult(id) }.value
+            let result: RestoreResult
+            if asAdministrator {
+                try? await Task.sleep(for: .milliseconds(400))
+                result = try OperationJournal.shared.restoreAsAdministrator(id)
+            }
+            else { result = try await Task.detached { try OperationJournal.shared.restoreResult(id) }.value }
             message = result.message
-        } catch { message = error.localizedDescription }
+        } catch {
+            message = error.localizedDescription
+            if !asAdministrator && TrashService.isPermissionError(error as NSError) {
+                adminRestoreID = id
+                message = error.localizedDescription + "\n\nممكن تطلب من النظام صلاحية مؤقتة للاسترجاع فقط، من غير استبدال أي ملف موجود."
+            }
+        }
         await reload()
         restoring = false
     }

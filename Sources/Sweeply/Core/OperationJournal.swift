@@ -40,6 +40,10 @@ struct JournalError: LocalizedError {
     var errorDescription: String? { text }
 }
 
+struct UncertainAdminRestore: LocalizedError {
+    var errorDescription: String? { "نتيجة الاسترجاع غير مؤكدة؛ راجع السجل والمسارين قبل إعادة المحاولة." }
+}
+
 struct RestoreResult: Sendable {
     let destination: URL
     let warning: String?
@@ -125,7 +129,8 @@ final class OperationJournal: @unchecked Sendable {
 
     /// Separates a successful filesystem restore from a failure to persist its final journal update.
     /// Callers presenting a result to the person must display the warning as well as the destination.
-    func restoreResult(_ id: UUID, trashRoot: URL = FS.home.appendingPathComponent(".Trash")) throws -> RestoreResult {
+    func restoreResult(_ id: UUID, trashRoot: URL = FS.home.appendingPathComponent(".Trash"),
+                       move: ((URL, URL) throws -> Void)? = nil) throws -> RestoreResult {
         try locked {
             var entry = try read(id)
             guard entry.originalURL.isFileURL else { throw JournalError(text: "مسار الاسترجاع غير مدعوم.") }
@@ -178,7 +183,11 @@ final class OperationJournal: @unchecked Sendable {
             do {
                 // Recheck immediately before the OS operation. moveItem never overwrites a conflict.
                 try validateRestorePaths()
-                try FS.fm.moveItem(at: trash, to: destination)
+                if let move { try move(trash, destination) }
+                else { try FS.fm.moveItem(at: trash, to: destination) }
+            } catch is UncertainAdminRestore {
+                // Keep the durable restoring checkpoint: never offer a blind retry.
+                throw UncertainAdminRestore()
             } catch {
                 entry.status = .moved; entry.message = error.localizedDescription; entry.updatedAt = Date()
                 try? save(entry)
@@ -195,6 +204,24 @@ final class OperationJournal: @unchecked Sendable {
             }
             return RestoreResult(destination: destination, warning: nil)
         }
+    }
+
+    /// Explicit History retry only after an ordinary restore was denied for permissions.
+    /// The normal restore checkpoint, exclusions, conflict choice and final journal update remain shared.
+    func restoreAsAdministrator(_ id: UUID, authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil) throws -> RestoreResult {
+        try restoreResult(id, move: { source, destination in
+            let item = CleanItem(url: source, size: 0)
+            let request = try AdminTrash.request(item: item, selection: [item], destination: destination)
+            try AdminTrash.validate(request)
+            let reply = (authorize ?? AdminTrash.authenticate)(request)
+            if AdminTrash.confirms(reply, destination: destination, snapshot: item.snapshot) {
+                do { _ = try FileSnapshot.read(source) }
+                catch let error as POSIXError where error.code == .ENOENT { return }
+                catch { throw UncertainAdminRestore() }
+            }
+            guard reply.definitelyRefused || item.snapshot?.matches(source) == true else { throw UncertainAdminRestore() }
+            throw JournalError(text: reply.error ?? "الاسترجاع متنفذش؛ العنصر لسه في السلة.")
+        })
     }
 
     private func update(_ id: UUID, _ change: (inout JournalEntry) -> Void) throws {

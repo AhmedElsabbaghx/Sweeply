@@ -3,6 +3,15 @@ import Combine
 import UserNotifications
 
 @main
+enum SweeplyEntryPoint {
+    static func main() {
+        if AdminTrash.runWorkerIfRequested() { return }
+        // Never create the normal GUI or background services in a root process.
+        guard geteuid() != 0 else { return }
+        SweeplyApp.main()
+    }
+}
+
 struct SweeplyApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @StateObject private var model = AppModel()

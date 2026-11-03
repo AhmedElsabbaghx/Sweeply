@@ -22,7 +22,8 @@ struct ExclusionPolicy: Codable, Sendable, Equatable {
         return resolved.standardizedFileURL.path
     }
     static var current: Self {
-        .init(urls: (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).map { URL(fileURLWithPath: $0) })
+        if let policy = AdminTrash.workerExclusions { return policy }
+        return .init(urls: (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).map { URL(fileURLWithPath: $0) })
     }
     private func covers(_ parent: String, _ child: String) -> Bool {
         parent == child || (parent == "/" ? child.hasPrefix("/") : child.hasPrefix(parent + "/"))

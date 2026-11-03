@@ -533,7 +533,7 @@ struct TrashActionBar: View {
         }
         .alert(result.map { TrashResultPresentation.title(for: $0) } ?? "نتيجة النقل", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
             if let pending = result?.needsAdmin, !pending.isEmpty {
-                Button("أعد المحاولة عبر النظام") { runAsAdmin(pending) }
+                Button("اطلب صلاحية المدير وانقل للسلة") { runAsAdmin(pending) }
                 Button("لأ، سيبهم", role: .cancel) {}
             } else {
                 Button("تمام", role: .cancel) {}
@@ -595,7 +595,7 @@ struct TrashActionBar: View {
         if !r.needsAdmin.isEmpty {
             text += "\n\n\(r.needsAdmin.count) عنصر مفيش صلاحية كافية لنقله:\n"
             text += r.needsAdmin.prefix(6).map { "• \($0.name)" }.joined(separator: "\n")
-            text += "\n\nتقدر تعيد المحاولة عبر النظام. ممكن يطلب موافقتك أو يرفض حسب صلاحيات العنصر؛ النقل مش مضمون، والتطبيق مش بيشوف كلمة السر."
+            text += "\n\nللتطبيقات المملوكة للمدير، تقدر تطلب صلاحية مؤقتة للنقل بس. النظام هو اللي بيعرض نافذة التأكيد وكلمة السر؛ التطبيق مش بيشوفها، ومفيش خدمة دائمة. المسارات المحمية تفضل مرفوضة."
         }
         if !r.warnings.isEmpty { text += "\n\n" + r.warnings.joined(separator: "\n") }
         text += "\n\nتقدر تراجع وجهة كل عنصر والاسترجاع المتاح من سجل التنظيف."
@@ -611,7 +611,10 @@ struct TrashActionBar: View {
         Task { @MainActor in
             // Let the current alert close before the system operation may show its own UI.
             try? await Task.sleep(for: .milliseconds(400))
-            let r = await TrashService.moveToTrashWithFinder(pending)
+            guard reviewEnabled, validate?() == nil else {
+                working = false; blockMessage = "النتيجة اتغيرت؛ افحص وراجع العناصر تاني."; return
+            }
+            let r = await TrashService.moveToTrashAsAdministrator(pending)
             working = false
             result = r
             onDone(r)

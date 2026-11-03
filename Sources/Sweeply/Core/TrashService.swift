@@ -6,7 +6,7 @@ struct TrashResult {
     var uncertain: [(url: URL, reason: String)] = []
     var freed: Int64 = 0
     var warnings: [String] = []
-    /// Items macOS refused for lack of permission (e.g. apps installed as root); they can be retried through Finder.
+    /// Items macOS refused for lack of permission (e.g. apps installed as root); root-owned applications can be explicitly retried with temporary system authorization.
     var needsAdmin: [CleanItem] = []
 }
 
@@ -63,7 +63,7 @@ enum TrashService {
             NSWorkspace.shared.runningApplications.compactMap(\.bundleURL))
     }
 
-    private static func isPermissionError(_ error: NSError) -> Bool {
+    static func isPermissionError(_ error: NSError) -> Bool {
         if error.domain == NSCocoaErrorDomain,
            [NSFileWriteNoPermissionError, NSFileReadNoPermissionError].contains(error.code) { return true }
         if error.domain == NSPOSIXErrorDomain, [Int(EACCES), Int(EPERM)].contains(error.code) { return true }
@@ -134,6 +134,55 @@ enum TrashService {
             }
         }
         return result
+    }
+
+    /// Explicitly authenticated retry. The caller supplies only items refused for permissions.
+    /// All normal checks run again, and the one-shot child repeats them after authentication.
+    @MainActor
+    static func moveToTrashAsAdministrator(_ items: [CleanItem], journal: OperationJournal = .shared,
+                                          authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil) async -> TrashResult {
+        var result = TrashResult()
+        let batchID = UUID()
+        for item in FileActionValidator.normalized(items) {
+            if let why = operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
+                result.failed.append((item.url, why)); continue
+            }
+            let id: UUID
+            let request: AdminTrash.Request
+            do {
+                request = try AdminTrash.request(item: item, selection: items)
+                try AdminTrash.validate(request)
+                id = try journal.plan(item, batchID: batchID)
+            } catch { result.failed.append((item.url, error.localizedDescription)); continue }
+            // The GUI is blocked by the modal system authorization; there is no policy editor
+            // running concurrently here. The child also rejects a changed preference file.
+            let reply = (authorize ?? AdminTrash.authenticate)(request)
+            if let destination = reply.destination,
+               destination.isFileURL, destination.deletingLastPathComponent().path == trashURL.path,
+               request.trash.matchesIdentity(trashURL),
+               !sourceExists(item.url), item.snapshot?.matchesTrashItem(destination) == true {
+                result.trashed.append(item.url); result.freed += item.size
+                do { try journal.moved(id, destination: destination) }
+                catch { result.warnings.append("اتنقل التطبيق، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.") }
+            } else if reply.definitelyRefused || item.snapshot?.matches(item.url) == true {
+                let message = reply.error ?? "مقدرناش نؤكد النقل؛ التطبيق لسه في مكانه."
+                do { try journal.failed(id, message: message) }
+                catch { result.warnings.append("تعذر حفظ نتيجة الرفض في السجل.") }
+                result.failed.append((item.url, message))
+            } else {
+                let message = "نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة."
+                do { try journal.uncertain(id, message: message) }
+                catch { result.warnings.append("تعذر تحديث السجل؛ احتفظنا بنقطة العملية السابقة.") }
+                result.uncertain.append((item.url, message))
+            }
+        }
+        return result
+    }
+
+    private static func sourceExists(_ url: URL) -> Bool {
+        do { _ = try FileSnapshot.read(url); return true }
+        catch let error as POSIXError { return error.code != .ENOENT }
+        catch { return true }
     }
 
     /// Size of ~/.Trash, or nil when macOS doesn't let us read it (needs Full Disk Access).
