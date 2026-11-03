@@ -9,10 +9,21 @@ struct HealthSample: Equatable {
     var thermalState: Int
     var fanShare: Double?
     var fansHeld: Bool
+    var uptimeDays: Double = 0
+    var swapUsed: Int64 = 0
+    var memoryTotal: Int64 = 0
+    var heavyByMemory: HeavyProcess? = nil
+    var heavyByCPU: String? = nil
+    var cacheGrowth: Int64 = 0
+}
+
+struct HeavyProcess: Equatable {
+    let name: String
+    let memory: Int64
 }
 
 struct HealthIssue: Equatable, Identifiable {
-    enum Kind: String { case thermal, memory, disk, cpu, fans }
+    enum Kind: String { case thermal, memory, disk, cpu, fans, heavyApp, cache, restart }
     let kind: Kind
     let title: String
     let detail: String
@@ -24,6 +35,13 @@ enum HealthRules {
     static let busyCPU = 0.85
     static let busySamplesNeeded = 3
     static let lowDiskBytes: Int64 = 10_000_000_000
+    static let heavySwapBytes: Int64 = 6_000_000_000
+    static let restartSwapBytes: Int64 = 4_000_000_000
+    static let cacheGrowthBytes: Int64 = 2_000_000_000
+    static let heavyMemoryShare = 0.25
+    static let restartDays = 7.0
+    static let earlyRestartDays = 3.0
+    static let ignoredProcesses: Set<String> = ["kernel_task", "WindowServer", "launchd"]
 
     static func issues(_ sample: HealthSample, topProcess: String? = nil) -> [HealthIssue] {
         var found: [HealthIssue] = []
@@ -31,8 +49,8 @@ enum HealthRules {
             found.append(.init(kind: .thermal, title: "الجهاز سخن",
                                detail: "النظام بيهدّي الأداء عشان يبرّد الجهاز. شوف إيه اللي شغال دلوقتي."))
         }
-        if sample.memoryPressure >= 2 {
-            found.append(.init(kind: .memory, title: "الذاكرة تحت ضغط",
+        if sample.memoryPressure >= 2 || sample.swapUsed >= heavySwapBytes {
+            found.append(.init(kind: .memory, title: "الجهاز بدأ يتقل",
                                detail: "الجهاز ممكن يبطأ. اقفل اللي مش محتاجه من البرامج التقيلة."))
         }
         if sample.diskTotal > 0, sample.diskFree < lowDiskBytes || Double(sample.diskFree) / Double(sample.diskTotal) < 0.05 {
@@ -47,12 +65,53 @@ enum HealthRules {
             found.append(.init(kind: .fans, title: "المراوح شغالة على الآخر",
                                detail: "النظام بيبرّد الجهاز بأقصى سرعة. غالبًا فيه شغل تقيل."))
         }
+        if let heavy = sample.heavyByCPU {
+            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy) بياخد معالج كتير من فترة. اقفله لو مش محتاجه."))
+        } else if let heavy = sample.heavyByMemory, sample.memoryTotal > 0,
+                  Double(heavy.memory) / Double(sample.memoryTotal) >= heavyMemoryShare {
+            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy.name) واخد جزء كبير من الذاكرة. اقفله لو مش محتاجه."))
+        }
+        if sample.cacheGrowth >= cacheGrowthBytes {
+            found.append(.init(kind: .cache, title: "الكاش زاد", detail: "الكاش زاد عن آخر مرة. افتح Sweeply وراجعه."))
+        }
+        if needsRestart(sample) {
+            found.append(.init(kind: .restart, title: "الجهاز محتاج ريستارت",
+                               detail: "الجهاز شغال من \(uptimeText(days: sample.uptimeDays)). اعمل ريستارت وقت ما تفضى، وسيف شغلك الأول."))
+        }
         return found
     }
 
+    static func needsRestart(_ sample: HealthSample) -> Bool {
+        if sample.uptimeDays >= restartDays { return true }
+        return sample.uptimeDays >= earlyRestartDays && (sample.memoryPressure >= 2 || sample.swapUsed >= restartSwapBytes)
+    }
+
+    static func uptimeText(days: Double) -> String {
+        let whole = Int(days)
+        switch whole {
+        case ..<1: return "أقل من يوم"
+        case 1: return "يوم"
+        case 2: return "يومين"
+        case 3...10: return "\(whole) أيام"
+        default: return "\(whole) يوم"
+        }
+    }
+
+    /// Two readings in a row, so one busy moment never raises an alarm.
+    static func heavyStreak(previous: String?, current: String?, cpu: Double) -> (candidate: String?, confirmed: String?) {
+        guard let current, cpu >= 80, !ignoredProcesses.contains(current) else { return (nil, nil) }
+        return (current, previous == current ? current : nil)
+    }
+
+    /// The baseline follows the cache down and only moves up once the user has been told.
+    static func cacheBaseline(saved: Int64?, current: Int64) -> Int64 {
+        guard let saved else { return current }
+        return min(saved, current)
+    }
+
     /// A repeat of the same issue stays quiet for six hours.
-    static func shouldNotify(lastNotified: Date?, now: Date) -> Bool {
+    static func shouldNotify(lastNotified: Date?, now: Date, kind: HealthIssue.Kind = .cpu) -> Bool {
         guard let lastNotified else { return true }
-        return now.timeIntervalSince(lastNotified) >= 6 * 3600
+        return now.timeIntervalSince(lastNotified) >= (kind == .restart ? 24 : 6) * 3600
     }
 }

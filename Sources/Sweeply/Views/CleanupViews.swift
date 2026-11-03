@@ -376,7 +376,8 @@ struct DuplicatesView: View {
         let report = await scanJob.runCached(key: .duplicates, configuration: DuplicateFinder.configuration(roots: roots)) { DuplicateFinder.scan(roots: r, context: $0) }
         guard scanJob.report?.finishedAt == report.finishedAt else { return }
         groups = report.outcome == .cancelled ? [] : report.value
-        selected = report.outcome == .completed ? Set(groups.flatMap { $0.items.filter(\.recommended).map(\.id) }) : []
+        // Copies are the user's own files, so nothing starts ticked.
+        selected = []
         scanned = report.outcome != .cancelled
     }
 }

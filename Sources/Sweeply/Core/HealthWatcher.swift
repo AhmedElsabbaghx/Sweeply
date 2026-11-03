@@ -2,15 +2,21 @@ import Foundation
 import Darwin
 import UserNotifications
 
-/// A once-a-minute look at the Mac. It reads a few counters and does no scanning,
+/// A once-a-minute look at the Mac. It reads a few counters and never changes anything,
 /// so it costs almost nothing while Sweeply waits in the background.
 @MainActor
 final class HealthWatcher: ObservableObject {
     @Published private(set) var issues: [HealthIssue] = []
+    @Published private(set) var uptimeDays = 0.0
     private var timer: Timer?
     private var previousTicks: [UInt32]?
     private var busySamples = 0
-    private var notified: [String: Date] = [:]
+    private var heavyCandidate: String?
+    private var heavyByCPU: String?
+    private var heavyByMemory: HeavyProcess?
+    private var cacheGrowth: Int64 = 0
+    private var processTimer: Timer?
+    private var cacheTimer: Timer?
     private weak var fans: FanController?
 
     func start(fans: FanController) {
@@ -23,6 +29,21 @@ final class HealthWatcher: ObservableObject {
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
         _ = cpuShare()
+        uptimeDays = Self.uptimeDays()
+        if UserDefaults.standard.bool(forKey: Prefs.healthWatch) { AutoScanner.requestPermission() }
+        // Slower readings on their own schedules: a process list every 5 minutes, the cache size every 3 hours.
+        processTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in
+            Task { @MainActor [weak self] in await self?.readProcesses() }
+        }
+        processTimer?.tolerance = 60
+        cacheTimer = Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { _ in
+            Task { @MainActor [weak self] in await self?.measureCache() }
+        }
+        cacheTimer?.tolerance = 600
+        Task {
+            try? await Task.sleep(for: .seconds(300))
+            await measureCache()
+        }
     }
 
     func check() {
@@ -31,26 +52,103 @@ final class HealthWatcher: ObservableObject {
             return
         }
         let cpu = cpuShare()
+        uptimeDays = Self.uptimeDays()
         busySamples = cpu >= HealthRules.busyCPU ? busySamples + 1 : 0
         let (total, free) = DiskInfo.current()
         let readings = fans?.currentReadings() ?? []
         let sample = HealthSample(cpu: cpu, cpuBusySamples: busySamples, memoryPressure: Self.memoryPressure(),
                                   diskFree: free, diskTotal: total,
                                   thermalState: ProcessInfo.processInfo.thermalState.rawValue,
-                                  fanShare: readings.map(\.share).max(), fansHeld: fans?.isHolding ?? false)
+                                  fanShare: readings.map(\.share).max(), fansHeld: fans?.isHolding ?? false,
+                                  uptimeDays: uptimeDays, swapUsed: Self.swapUsed(),
+                                  memoryTotal: Int64(ProcessInfo.processInfo.physicalMemory),
+                                  heavyByMemory: heavyByMemory, heavyByCPU: heavyByCPU, cacheGrowth: cacheGrowth)
         // The process list costs a subprocess, so it is read only when the processor is already the problem.
         let top = busySamples >= HealthRules.busySamplesNeeded ? Self.topProcess() : nil
         let found = HealthRules.issues(sample, topProcess: top)
         let now = Date()
-        for issue in found where HealthRules.shouldNotify(lastNotified: notified[issue.id], now: now) {
-            notified[issue.id] = now
-            let content = UNMutableNotificationContent()
-            content.title = issue.title
-            content.body = issue.detail
-            let request = UNNotificationRequest(identifier: "health-\(issue.id)", content: content, trigger: nil)
-            UNUserNotificationCenter.current().add(request) { _ in }
+        var times = UserDefaults.standard.dictionary(forKey: Prefs.healthAlerts) as? [String: Double] ?? [:]
+        for issue in found {
+            let last = times[issue.id].map(Date.init(timeIntervalSince1970:))
+            guard HealthRules.shouldNotify(lastNotified: last, now: now, kind: issue.kind) else { continue }
+            times[issue.id] = now.timeIntervalSince1970
+            Self.alarm(title: issue.title, body: issue.detail, id: "health-\(issue.id)")
+            if issue.kind == .cache { acknowledgeCacheGrowth() }
         }
+        UserDefaults.standard.set(times, forKey: Prefs.healthAlerts)
         issues = found
+    }
+
+    func sendTestAlarm() {
+        AutoScanner.requestPermission()
+        Self.alarm(title: "تجربة التنبيه", body: "ده تنبيه تجريبي من Sweeply، ومفيش مشكلة حقيقية.", id: "health-test")
+    }
+
+    private static func alarm(title: String, body: String, id: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { _ in }
+    }
+
+    private func acknowledgeCacheGrowth() {
+        let saved = UserDefaults.standard.object(forKey: Prefs.cacheBaseline) as? Int64 ?? 0
+        UserDefaults.standard.set(saved + cacheGrowth, forKey: Prefs.cacheBaseline)
+    }
+
+    private func readProcesses() async {
+        guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
+        let list = await Task.detached(priority: .utility) { Self.processList() }.value
+        let byCPU = list.max { $0.cpu < $1.cpu }
+        let streak = HealthRules.heavyStreak(previous: heavyCandidate, current: byCPU?.name, cpu: byCPU?.cpu ?? 0)
+        heavyCandidate = streak.candidate
+        heavyByCPU = streak.confirmed
+        heavyByMemory = list.filter { !HealthRules.ignoredProcesses.contains($0.name) }
+            .max { $0.memory < $1.memory }
+            .map { HeavyProcess(name: $0.name, memory: $0.memory) }
+    }
+
+    /// Only adds up sizes. It never moves or deletes anything.
+    private func measureCache() async {
+        guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
+        let caches = FS.home.appendingPathComponent("Library/Caches")
+        let current = await Task.detached(priority: .background) { FS.size(of: caches) }.value
+        let defaults = UserDefaults.standard
+        let baseline = HealthRules.cacheBaseline(saved: defaults.object(forKey: Prefs.cacheBaseline) as? Int64, current: current)
+        defaults.set(baseline, forKey: Prefs.cacheBaseline)
+        cacheGrowth = max(current - baseline, 0)
+    }
+
+    private static func uptimeDays() -> Double {
+        var boot = timeval()
+        var size = MemoryLayout<timeval>.stride
+        guard sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0 else { return 0 }
+        return max(Date().timeIntervalSince1970 - Double(boot.tv_sec), 0) / 86_400
+    }
+
+    private static func swapUsed() -> Int64 {
+        var usage = xsw_usage()
+        var size = MemoryLayout<xsw_usage>.stride
+        guard sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0 else { return 0 }
+        return Int64(usage.xsu_used)
+    }
+
+    nonisolated private static func processList() -> [ProcessUsage] {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/ps")
+        process.arguments = ["-Aceo", "pid=,pcpu=,rss=,comm="]
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return [] }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
+            guard parts.count == 4, let pid = Int32(parts[0]), let cpu = Double(parts[1]), let rss = Int64(parts[2]) else { return nil }
+            return ProcessUsage(id: pid, name: String(parts[3]), cpu: cpu, memory: rss * 1024)
+        }
     }
 
     private func cpuShare() -> Double {

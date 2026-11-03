@@ -59,6 +59,39 @@ check(HealthRules.shouldNotify(lastNotified: nil, now: now), "first alert sent")
 check(!HealthRules.shouldNotify(lastNotified: now.addingTimeInterval(-3600), now: now), "repeat stays quiet")
 check(HealthRules.shouldNotify(lastNotified: now.addingTimeInterval(-6 * 3600), now: now), "repeat allowed after six hours")
 
+// Alarms
+var a = calm
+a.uptimeDays = 6.9
+check(!HealthRules.needsRestart(a), "six days needs no restart")
+a.uptimeDays = 7
+check(HealthRules.issues(a).contains { $0.kind == .restart }, "a week asks for restart")
+a.uptimeDays = 3; a.swapUsed = 4_000_000_000
+check(HealthRules.needsRestart(a), "three heavy days ask for restart")
+a.uptimeDays = 2
+check(!HealthRules.needsRestart(a), "fresh start never asks")
+a = calm; a.swapUsed = 6_000_000_000
+check(HealthRules.issues(a).contains { $0.kind == .memory }, "heavy swap reported")
+a = calm; a.cacheGrowth = 1_999_999_999
+check(HealthRules.issues(a).isEmpty, "small cache growth stays quiet")
+a.cacheGrowth = 2_000_000_000
+check(HealthRules.issues(a).first?.kind == .cache, "cache growth reported")
+check(HealthRules.cacheBaseline(saved: nil, current: 5) == 5, "first reading sets baseline")
+check(HealthRules.cacheBaseline(saved: 9, current: 5) == 5, "baseline follows cleaning down")
+check(HealthRules.cacheBaseline(saved: 5, current: 9) == 5, "growth keeps baseline")
+a = calm; a.memoryTotal = 100; a.heavyByMemory = HeavyProcess(name: "Blender", memory: 24)
+check(HealthRules.issues(a).isEmpty, "normal app memory stays quiet")
+a.heavyByMemory = HeavyProcess(name: "Blender", memory: 25)
+check(HealthRules.issues(a).first?.detail.contains("Blender") == true, "heavy app named")
+check(HealthRules.heavyStreak(previous: nil, current: "X", cpu: 90).confirmed == nil, "one busy reading is not heavy")
+check(HealthRules.heavyStreak(previous: "X", current: "X", cpu: 90).confirmed == "X", "two busy readings are heavy")
+check(HealthRules.heavyStreak(previous: "Y", current: "X", cpu: 90).confirmed == nil, "different program restarts count")
+check(HealthRules.heavyStreak(previous: "X", current: "X", cpu: 50).confirmed == nil, "calm program is fine")
+check(HealthRules.heavyStreak(previous: "kernel_task", current: "kernel_task", cpu: 300).confirmed == nil, "system process ignored")
+check(HealthRules.uptimeText(days: 0.4) == "أقل من يوم", "under a day")
+check(HealthRules.uptimeText(days: 2.2) == "يومين", "two days")
+check(HealthRules.uptimeText(days: 12) == "12 يوم", "many days")
+check(!HealthRules.shouldNotify(lastNotified: now.addingTimeInterval(-7 * 3600), now: now, kind: .restart), "restart repeats daily only")
+
 // Login agent
 let agent = LoginLaunch.agent(executable: "/a/b/Sweeply")
 check((agent["ProgramArguments"] as? [String]) == ["/a/b/Sweeply", "--background"], "agent starts in background")

@@ -27,6 +27,7 @@ struct MenuBarView: View {
                 RingTile(title: "الديسك", value: ratio(monitor.diskTotal - monitor.diskFree, monitor.diskTotal),
                          detail: "\(monitor.diskFree.bytes) فاضي", tint: Pane.large.tint)
             }
+            PanelUptime(watcher: model.watcher)
             FanTile(fans: model.fans)
             scanTile
             HStack(spacing: 8) {
@@ -74,7 +75,7 @@ struct MenuBarView: View {
             } else {
                 Group {
                     if model.junkScanned {
-                        Text(model.junkScan.isRestored ? "نتيجة محفوظة: \(model.junkTotal.bytes)" : model.junkScan.report?.outcome == .partial ? "فحص جزئي: \(model.junkTotal.bytes)" : "نتيجة الفحص: \(model.junkTotal.bytes)")
+                        Text(model.junkScan.isRestored ? "محفوظ: \(model.junkTotal.bytes)" : model.junkScan.report?.outcome == .partial ? "جزئي: \(model.junkTotal.bytes)" : "النتيجة: \(model.junkTotal.bytes)")
                     } else {
                         Text("لسه مفحصناش").foregroundStyle(.secondary)
                     }
@@ -114,18 +115,34 @@ private struct PanelStatus: View {
     }
 }
 
+private struct PanelUptime: View {
+    @ObservedObject var watcher: HealthWatcher
+    var body: some View {
+        let restart = watcher.issues.contains { $0.kind == .restart }
+        HStack(spacing: 8) {
+            Image(systemName: "clock").foregroundStyle(restart ? Theme.warningText : Theme.accent).accessibilityHidden(true)
+            Text("الجهاز شغال من \(HealthRules.uptimeText(days: watcher.uptimeDays))").font(.callout)
+            Spacer()
+            Text(restart ? "محتاج ريستارت" : "مش محتاج ريستارت").font(.caption)
+                .foregroundStyle(restart ? Theme.warningText : Color.secondary)
+        }
+        .padding(10)
+        .glass(radius: 14)
+    }
+}
+
 private struct PanelIssues: View {
     @ObservedObject var watcher: HealthWatcher
     let openPane: (Pane) -> Void
     var body: some View {
-        if let issue = watcher.issues.first {
+        ForEach(watcher.issues.filter { $0.kind != .restart }.prefix(3)) { issue in
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(issue.title).font(.callout.weight(.semibold))
                     Text(issue.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
-                Button("شوف") { openPane(issue.kind == .disk ? .junk : .monitor) }
+                Button("شوف") { openPane(issue.kind == .disk || issue.kind == .cache ? .junk : .monitor) }
             }
             .padding(10)
             .glass(radius: 14, tint: Theme.warningText)
@@ -236,6 +253,7 @@ private struct FanTile: View {
 // MARK: - Settings
 
 struct SettingsView: View {
+    @EnvironmentObject var model: AppModel
     @AppStorage(Prefs.menuBar) private var menuBar = true
     @AppStorage(Prefs.autoScan) private var autoScan = true
     @AppStorage(Prefs.autoScanHours) private var hours = 24
@@ -259,8 +277,9 @@ struct SettingsView: View {
                 Text("بيستنى في شريط القوائم من غير شباك، وبترجع نفس سرعة المراوح اللي اخترتها.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("تابع حالة الجهاز ونبّهني لو فيه مشكلة", isOn: $healthWatch)
-                Text("نظرة كل دقيقة على الحرارة والذاكرة والمعالج والمساحة والمراوح، من غير فحص ملفات.")
+                Text("بينبهك بصوت لو الجهاز تقل، أو الكاش زاد، أو برنامج بقى تقيل، أو الجهاز محتاج ريستارت. التنبيه عمره ما بيقفل أو يمسح حاجة.")
                     .font(.caption).foregroundStyle(.secondary)
+                Button("جرّب صوت التنبيه") { model.watcher.sendTestAlarm() }
             }
             Section("الوصول الكامل للقرص") {
                 Text("اختياري. من غيره الفحص بيعدّي الأماكن المحمية ويقول إن النتيجة جزئية.")

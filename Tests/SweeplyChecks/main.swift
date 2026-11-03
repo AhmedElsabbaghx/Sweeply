@@ -904,6 +904,13 @@ final class SafetyChecks {
         expectEqual(groups.first?.items.count, 2)
         expectEqual(groups.first?.items.filter(\.recommended).count, 1)
     }
+    func testJunkNeverOffersUserOwnedData() throws {
+        let library = URL(fileURLWithPath: "/fixture/Library")
+        let rules = JunkScanner.rules(library: library)
+        expectEqual(rules.map { String($0.3.path.dropFirst(library.path.count + 1)) },
+                    ["Caches", "Logs", "Developer/Xcode/DerivedData", "Developer/CoreSimulator/Caches"])
+        expectEqual(rules.allSatisfy { $0.4 }, true)
+    }
     func testMissingAndEmptyDirectoriesHaveDifferentReports() throws {
         let empty = ScanContext()
         expectEqual(FS.children(root, context: empty).count, 0)
@@ -1617,6 +1624,7 @@ var cases: [(String, () throws -> Void)] = [
     ("SHA-256 and partial digest", checks.testHashAndLimit),
     ("Streaming hash crosses chunk boundaries", checks.testStreamingHashCrossesChunkBoundaries),
     ("Duplicate roots and symbolic links", checks.testDuplicateRootsAndSymlinksDoNotCreateExtraCopies),
+    ("Junk never offers user-owned data", checks.testJunkNeverOffersUserOwnedData),
     ("Missing versus empty directories", checks.testMissingAndEmptyDirectoriesHaveDifferentReports),
     ("Actual permission-denied directory", checks.testPermissionDeniedIsNotAnEmptySuccess),
     ("Manual-only installer selection", checks.testInstallerFilesAreNeverRecommended),

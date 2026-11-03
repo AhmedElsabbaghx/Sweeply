@@ -32,7 +32,7 @@ struct SweeplyApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView()
+            SettingsView().environmentObject(model)
         }
     }
 }
@@ -95,7 +95,7 @@ final class AppModel: ObservableObject {
         scanUpdates = junkScan.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         Task { @MainActor [weak self] in
             guard let self else { return }
-            await junkScan.restoreCached(key: .junk, configuration: "junk-v1")
+            await junkScan.restoreCached(key: .junk, configuration: "junk-v2")
             if let saved = junkScan.report, junkScan.isRestored {
                 junkGroups = saved.value; junkSelected = []; junkScanned = true
             }
@@ -122,13 +122,14 @@ final class AppModel: ObservableObject {
     var junkCount: Int { junkGroups.reduce(0) { $0 + $1.items.count } }
 
     func selectAllJunk(_ on: Bool) {
-        junkSelected = on ? Set(junkGroups.flatMap { $0.items.map(\.id) }) : []
+        // Installers and partly measured items are only ever ticked one by one.
+        junkSelected = on ? Set(junkGroups.flatMap { $0.items.filter(\.recommended).map(\.id) }) : []
     }
 
     func scanJunk() async {
         // New callers join the shared run without clearing selections a second time.
         if !junkScan.isRunning { junkSelected = [] }
-        let report = await junkScan.runCached(key: .junk, configuration: "junk-v1") { JunkScanner.scan(context: $0) }
+        let report = await junkScan.runCached(key: .junk, configuration: "junk-v2") { JunkScanner.scan(context: $0) }
         guard junkScan.report?.finishedAt == report.finishedAt else { return }
         guard report.outcome != .cancelled else {
             junkGroups = []

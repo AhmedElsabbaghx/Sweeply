@@ -9,6 +9,8 @@ enum Prefs {
     static let lastAutoScan = "lastAutoScan"
     static let healthWatch = "healthWatchEnabled"
     static let fanPercent = "fanPercent"
+    static let cacheBaseline = "cacheBaselineBytes"
+    static let healthAlerts = "healthAlertTimes"
 
     static func register() {
         UserDefaults.standard.register(defaults: [

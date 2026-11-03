@@ -4,18 +4,19 @@ import CryptoKit
 // MARK: - System junk
 
 enum JunkScanner {
-    static func scan(home: URL = FS.home, context: ScanContext = ScanContext()) -> [CleanGroup] {
-        let lib = home.appendingPathComponent("Library")
-        let rules: [(String, String, String, URL, Bool)] = [
+    // Only rebuildable data. Device backups, archives and mail attachments are the user's, so they are never offered here.
+    static func rules(library lib: URL) -> [(String, String, String, URL, Bool)] {
+        [
             ("كاش التطبيقات", "نسخ مؤقتة؛ راجع تأثير إزالتها قبل الاختيار", "shippingbox", lib.appendingPathComponent("Caches"), true),
             ("سجلات التطبيقات", "سجلات بتساعد في تتبع الأخطاء", "doc.text.magnifyingglass", lib.appendingPathComponent("Logs"), true),
             ("ملفات بناء إكس كود", "ملفات مؤقتة هتحتاج تتبني تاني", "hammer", lib.appendingPathComponent("Developer/Xcode/DerivedData"), true),
-            ("دعم أجهزة آيفون", "راجع احتياجك لرموز الأجهزة قبل الإزالة", "iphone", lib.appendingPathComponent("Developer/Xcode/iOS DeviceSupport"), false),
             ("كاش المحاكيات", "ملفات مؤقتة للمحاكيات", "ipad.and.iphone", lib.appendingPathComponent("Developer/CoreSimulator/Caches"), true),
-            ("أرشيف إكس كود", "نسخ بناء محفوظة — مش مختارة تلقائيًا", "archivebox", lib.appendingPathComponent("Developer/Xcode/Archives"), false),
-            ("نسخ احتياطية للأجهزة", "راجع النسخ قبل إزالة أي نسخة", "iphone.gen3", lib.appendingPathComponent("Application Support/MobileSync/Backup"), false),
-            ("مرفقات البريد", "نسخ محلية — راجعها قبل الإزالة", "paperclip", lib.appendingPathComponent("Containers/com.apple.mail/Data/Library/Mail Downloads"), false),
         ]
+    }
+
+    static func scan(home: URL = FS.home, context: ScanContext = ScanContext()) -> [CleanGroup] {
+        let lib = home.appendingPathComponent("Library")
+        let rules = rules(library: lib)
         var groups: [CleanGroup] = []
         for (title, subtitle, symbol, directory, recommend) in rules {
             guard !context.isCancelled else { break }
