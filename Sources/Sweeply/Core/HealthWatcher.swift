@@ -20,6 +20,8 @@ final class HealthWatcher: ObservableObject {
     private var processTimer: Timer?
     private var cacheTimer: Timer?
     private weak var fans: FanController?
+    /// Stuck background processes, found from the same 5-minute process reading.
+    let runaway = RunawayMonitor()
 
     func start(fans: FanController) {
         self.fans = fans
@@ -124,6 +126,9 @@ final class HealthWatcher: ObservableObject {
     private func readProcesses() async {
         guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
         let list = await Task.detached(priority: .utility) { Self.processList() }.value
+        // Cumulative CPU counters from the kernel, so a 5-minute gap gives a true average per process.
+        let counters = await Task.detached(priority: .utility) { PerformanceProcesses.snapshot() }.value
+        runaway.ingest(counters)
         let byCPU = list.max { $0.cpu < $1.cpu }
         let streak = HealthRules.heavyStreak(previous: heavyCandidate, current: byCPU?.name, cpu: byCPU?.cpu ?? 0)
         heavyCandidate = streak.candidate
