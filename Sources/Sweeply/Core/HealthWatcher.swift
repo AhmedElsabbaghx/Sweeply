@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import Darwin
 import AppKit
 import UserNotifications
@@ -17,11 +18,22 @@ final class HealthWatcher: ObservableObject {
     private var heavyByCPU: String?
     private var heavyByMemory: HeavyProcess?
     private var cacheGrowth: Int64 = 0
+    private let cacheRefresh: CacheHealthRefresh
+    private var cleanupUpdates: AnyCancellable?
     private var processTimer: Timer?
     private var cacheTimer: Timer?
     private weak var fans: FanController?
     /// Stuck background processes, found from the same 5-minute process reading.
     let runaway = RunawayMonitor()
+
+    init(cacheRefresh: CacheHealthRefresh? = nil, notifications: NotificationCenter = .default) {
+        self.cacheRefresh = cacheRefresh ?? CacheHealthRefresh(defaults: .standard) {
+            await Self.readCompleteCacheSize()
+        }
+        cleanupUpdates = notifications.publisher(for: TrashService.didMoveItemsNotification).sink { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.measureCache() }
+        }
+    }
 
     func start(fans: FanController) {
         self.fans = fans
@@ -78,7 +90,6 @@ final class HealthWatcher: ObservableObject {
             guard HealthRules.shouldNotify(lastNotified: last, now: now, kind: issue.kind) else { continue }
             times[issue.id] = now.timeIntervalSince1970
             Self.alarm(title: issue.title, body: issue.detail, id: "health-\(issue.id)")
-            if issue.kind == .cache { acknowledgeCacheGrowth() }
         }
         UserDefaults.standard.set(times, forKey: Prefs.healthAlerts)
         issues = found
@@ -119,11 +130,6 @@ final class HealthWatcher: ObservableObject {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { _ in }
     }
 
-    private func acknowledgeCacheGrowth() {
-        let saved = UserDefaults.standard.object(forKey: Prefs.cacheBaseline) as? Int64 ?? 0
-        UserDefaults.standard.set(saved + cacheGrowth, forKey: Prefs.cacheBaseline)
-    }
-
     private func readProcesses() async {
         guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
         let list = await Task.detached(priority: .utility) { Self.processList() }.value
@@ -144,14 +150,23 @@ final class HealthWatcher: ObservableObject {
     }
 
     /// Only adds up sizes. It never moves or deletes anything.
-    private func measureCache() async {
+    func measureCache() async {
         guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
-        let caches = FS.home.appendingPathComponent("Library/Caches")
-        let current = await Task.detached(priority: .background) { FS.size(of: caches) }.value
-        let defaults = UserDefaults.standard
-        let baseline = HealthRules.cacheBaseline(saved: defaults.object(forKey: Prefs.cacheBaseline) as? Int64, current: current)
-        defaults.set(baseline, forKey: Prefs.cacheBaseline)
-        cacheGrowth = max(current - baseline, 0)
+        guard let growth = await cacheRefresh.measure(),
+              UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
+        cacheGrowth = growth
+        // Publish immediately; don't wait for the next health timer or clear other kinds of warning.
+        issues = HealthRules.replacingCacheIssue(in: issues, growth: growth)
+    }
+
+    nonisolated private static func readCompleteCacheSize() async -> Int64? {
+        await Task.detached(priority: .utility) {
+            let context = ScanContext()
+            let size = FS.size(of: FS.home.appendingPathComponent("Library/Caches"), context: context)
+            // A partial traversal could undercount. It cannot prove that the warning was resolved.
+            guard !context.isCancelled, context.snapshot.issueCount == 0 else { return nil }
+            return size
+        }.value
     }
 
     private static func uptimeDays() -> Double {

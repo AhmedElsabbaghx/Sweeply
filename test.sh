@@ -67,3 +67,6 @@ zsh test-admin-trash.sh
 
 # Background process detection and stop gates; the real burner trial stays explicitly opt-in.
 zsh test-runaway-processes.sh
+
+# Fresh post-cleanup cache health evidence and stale-read ordering.
+zsh test-cache-health.sh

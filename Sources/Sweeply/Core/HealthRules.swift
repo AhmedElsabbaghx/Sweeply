@@ -71,14 +71,24 @@ enum HealthRules {
                   Double(heavy.memory) / Double(sample.memoryTotal) >= heavyMemoryShare {
             found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy.name) واخد جزء كبير من الذاكرة. اقفله لو مش محتاجه."))
         }
-        if sample.cacheGrowth >= cacheGrowthBytes {
-            found.append(.init(kind: .cache, title: "الكاش زاد", detail: "الكاش زاد عن آخر مرة. افتح Sweeply وراجعه."))
-        }
+        if let issue = cacheIssue(growth: sample.cacheGrowth) { found.append(issue) }
         if needsRestart(sample) {
             found.append(.init(kind: .restart, title: "الجهاز محتاج ريستارت",
                                detail: "الجهاز شغال من \(uptimeText(days: sample.uptimeDays)). اعمل ريستارت وقت ما تفضى، وسيف شغلك الأول."))
         }
         return found
+    }
+
+    static func cacheIssue(growth: Int64) -> HealthIssue? {
+        guard growth >= cacheGrowthBytes else { return nil }
+        return .init(kind: .cache, title: "الكاش زاد", detail: "الكاش زاد عن آخر مرة. افتح Sweeply وراجعه.")
+    }
+
+    /// Replace only cache evidence; a cache cleanup must never dismiss unrelated warnings.
+    static func replacingCacheIssue(in issues: [HealthIssue], growth: Int64) -> [HealthIssue] {
+        var refreshed = issues.filter { $0.kind != .cache }
+        if let issue = cacheIssue(growth: growth) { refreshed.append(issue) }
+        return refreshed
     }
 
     static func needsRestart(_ sample: HealthSample) -> Bool {
@@ -103,7 +113,7 @@ enum HealthRules {
         return (current, previous == current ? current : nil)
     }
 
-    /// The baseline follows the cache down and only moves up once the user has been told.
+    /// The baseline follows confirmed cache sizes down; merely notifying is not resolution.
     static func cacheBaseline(saved: Int64?, current: Int64) -> Int64 {
         guard let saved else { return current }
         return min(saved, current)

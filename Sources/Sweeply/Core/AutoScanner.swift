@@ -10,7 +10,7 @@ enum Prefs {
     static let healthWatch = "healthWatchEnabled"
     static let runawayAutoStop = RunawayRules.autoStopKey
     static let fanPercent = "fanPercent"
-    static let cacheBaseline = "cacheBaselineBytes"
+    static let cacheBaseline = CacheHealthRefresh.baselineKey
     static let healthAlerts = "healthAlertTimes"
 
     static func register() {

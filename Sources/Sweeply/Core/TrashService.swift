@@ -11,6 +11,9 @@ struct TrashResult {
 }
 
 enum TrashService {
+    /// Confirmed moves trigger a read-only health refresh, including partial batches and admin retries.
+    static let didMoveItemsNotification = Notification.Name("Sweeply.didMoveItemsToTrash")
+
     static var trashURL: URL { FS.home.appendingPathComponent(".Trash") }
 
     /// Moves items to the Trash. Nothing is ever deleted permanently here.
@@ -19,6 +22,11 @@ enum TrashService {
                             journal: OperationJournal = .shared,
                             move: ((URL) throws -> URL?)? = nil) -> TrashResult {
         var result = TrashResult()
+        defer {
+            if !result.trashed.isEmpty {
+                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil)
+            }
+        }
         let selection = FileActionValidator.normalized(items)
         let batchID = UUID()
         for item in selection {
@@ -79,6 +87,11 @@ enum TrashService {
     static func moveToTrashWithFinder(_ items: [CleanItem], journal: OperationJournal = .shared,
                                      recycle: ((URL) async -> FinderReply)? = nil) async -> TrashResult {
         var result = TrashResult()
+        defer {
+            if !result.trashed.isEmpty {
+                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil)
+            }
+        }
         let selection = FileActionValidator.normalized(items)
         let batchID = UUID()
         for item in selection {
@@ -142,6 +155,11 @@ enum TrashService {
     static func moveToTrashAsAdministrator(_ items: [CleanItem], journal: OperationJournal = .shared,
                                           authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil) async -> TrashResult {
         var result = TrashResult()
+        defer {
+            if !result.trashed.isEmpty {
+                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil)
+            }
+        }
         let batchID = UUID()
         for item in FileActionValidator.normalized(items) {
             if let why = operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {

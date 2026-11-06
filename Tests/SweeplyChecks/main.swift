@@ -1191,6 +1191,10 @@ final class SafetyChecks {
     }
 
     func testJournalFailureBlocksMoveBeforeItStarts() throws {
+        let notifications = InvocationCounter()
+        let token = NotificationCenter.default.addObserver(forName: TrashService.didMoveItemsNotification, object: nil, queue: nil) { _ in notifications.increment() }
+        defer { NotificationCenter.default.removeObserver(token) }
+
         let original = try fixtureFile("data/file")
         let badDirectory = try fixtureFile("journal-is-file")
         let journal = OperationJournal(directory: badDirectory)
@@ -1202,9 +1206,14 @@ final class SafetyChecks {
         expectEqual(result.trashed.count, 0)
         expectEqual(result.failed.count, 1)
         expectEqual(FS.fm.fileExists(atPath: original.path), true)
+        expectEqual(notifications.value, 0)
     }
 
     func testExecutorMovesParentOnlyOnceAndRecordsDestination() throws {
+        let notifications = InvocationCounter()
+        let token = NotificationCenter.default.addObserver(forName: TrashService.didMoveItemsNotification, object: nil, queue: nil) { _ in notifications.increment() }
+        defer { NotificationCenter.default.removeObserver(token) }
+
         let child = try fixtureFile("data/file")
         let parent = child.deletingLastPathComponent()
         let trash = root.appendingPathComponent("fixture-trash")
@@ -1221,6 +1230,7 @@ final class SafetyChecks {
         expectEqual(moves, 1)
         expectEqual(result.trashed, [parent])
         expectEqual(try journal.listing().entries.first?.canRestore, true)
+        expectEqual(notifications.value, 1)
     }
 
     func testChangedReviewedFileNeverReachesMover() throws {
@@ -1234,6 +1244,10 @@ final class SafetyChecks {
     }
 
     func testMixedMoveResultsAreJournaledIndependently() throws {
+        let notifications = InvocationCounter()
+        let token = NotificationCenter.default.addObserver(forName: TrashService.didMoveItemsNotification, object: nil, queue: nil) { _ in notifications.increment() }
+        defer { NotificationCenter.default.removeObserver(token) }
+
         let good = try fixtureFile("data/good.txt")
         let bad = try fixtureFile("data/bad.txt")
         let trash = root.appendingPathComponent("fixture-trash")
@@ -1256,6 +1270,7 @@ final class SafetyChecks {
         expectEqual(FS.fm.fileExists(atPath: bad.path), true)
         let moved = entries.first { $0.originalURL == good }!
         expectEqual(try journal.restore(moved.id, trashRoot: trash), good)
+        expectEqual(notifications.value, 1)
     }
 
     func testPostMoveJournalFailureIsWarningNotFalseMoveFailure() throws {
