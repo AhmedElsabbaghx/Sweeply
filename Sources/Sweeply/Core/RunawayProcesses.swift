@@ -38,6 +38,7 @@ enum RunawayRules {
     /// Processes we never stop, whatever their path says.
     static let neverStop: Set<String> = ["WindowServer", "kernel_task", "launchd", "loginwindow"]
     static let autoStopKey = "runawayAutoStopEnabled"
+    static let healthWatchKey = "healthWatchEnabled"
 
     static var autoStopEnabled: Bool { UserDefaults.standard.bool(forKey: autoStopKey) }
 }
@@ -296,6 +297,15 @@ enum ProcessInspector {
                     cpuSeconds: (Double(value.ptinfo.pti_total_user) + Double(value.ptinfo.pti_total_system)) * secondsPerTick)
     }
 
+    /// Failed reads alone do not prove exit. Only a kernel ESRCH is an absence observation.
+    static func isAbsent(_ pid: Int32) -> Bool {
+        guard pid > 1 else { return false }
+        var value = proc_bsdinfo()
+        errno = 0
+        let bytes = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &value, Int32(MemoryLayout<proc_bsdinfo>.size))
+        return bytes == 0 && errno == ESRCH
+    }
+
     static func path(_ pid: Int32) -> String? {
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
@@ -322,7 +332,7 @@ enum ProcessInspector {
 // MARK: - Stopping
 
 enum RunawayOutcome: String, Codable, Sendable {
-    case calm, gone, stillBusy, didNotExit, refused, failed
+    case calm, gone, stillBusy, didNotExit, refused, failed, unverified
 
     var title: String {
         switch self {
@@ -332,6 +342,7 @@ enum RunawayOutcome: String, Codable, Sendable {
         case .didNotExit: RunawayText.t("ما استجابتش لطلب الإيقاف", "Did not respond to the stop request")
         case .refused: RunawayText.t("ما اتقفلتش للأمان", "Not stopped, for safety")
         case .failed: RunawayText.t("الإيقاف فشل", "The stop failed")
+        case .unverified: RunawayText.t("نتيجة الإيقاف مش مؤكدة", "Stop outcome unconfirmed")
         }
     }
 }
@@ -347,9 +358,15 @@ struct RunawayStopResult: Sendable, Equatable {
 struct ProcessSystem: Sendable {
     var info: @Sendable (Int32) -> ProcessInspector.Info? = { ProcessInspector.info($0) }
     var path: @Sendable (Int32) -> String? = { ProcessInspector.path($0) }
+    var isAbsent: @Sendable (Int32) -> Bool = { ProcessInspector.isAbsent($0) }
     var signal: @Sendable (Int32, Int32) -> Int32 = { Darwin.kill($0, $1) }
     var sleep: @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
     var pidsForPath: @Sendable (String) -> [Int32] = { RunawayStopper.pids(matching: $0) }
+    var uptime: @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    /// Runs again at the action boundary, including queued auto-stop preference checks.
+    var permitsStop: @Sendable (RunawayTarget) async -> Bool = { target in
+        await MainActor.run { !ProcessInspector.isUserFacingApp(target.pid) }
+    }
     var currentUID: uid_t = getuid()
     var ownPID: Int32 = getpid()
 }
@@ -363,13 +380,16 @@ struct RunawayTarget: Sendable, Equatable {
 }
 
 enum RunawayStopper {
-    /// Re-checks identity right before the signal, so a reused PID never gets stopped.
+    /// Re-checks identity immediately before the signal. The final kernel-check-to-kill race remains.
     /// `userFacing` must come from a fresh main-thread check made just before calling.
     static func stop(_ target: RunawayTarget, userFacing: Bool, system: ProcessSystem = ProcessSystem(),
                      catalog: [KnownProcess] = RunawayCatalog.entries,
                      roots: [String] = RunawayCatalog.allowedRoots) async -> RunawayStopResult {
         guard let info = system.info(target.pid) else {
-            return .init(outcome: .gone, detail: RunawayText.t("العملية كانت قفلت لوحدها قبل الإيقاف.", "It had already exited."))
+            if system.isAbsent(target.pid) {
+                return .init(outcome: .gone, detail: RunawayText.t("العملية كانت قفلت لوحدها قبل الإيقاف.", "It had already exited."))
+            }
+            return refuse(RunawayText.t("مقدرناش نقرأ هوية العملية؛ مش هنوقفها.", "Its identity could not be read; it will not be stopped."))
         }
         guard info.startSeconds == target.startSeconds, info.startMicroseconds == target.startMicroseconds else {
             return refuse(RunawayText.t("رقم العملية بقى لبرنامج تاني، فمش هنقفل حاجة.", "The process ID now belongs to another program."))
@@ -388,6 +408,21 @@ enum RunawayStopper {
             return refuse(RunawayText.t("ده برنامج مفتوح قدامك.", "It is an app you have open."))
         }
 
+        // Existing same-path siblings must never count as a replacement for this target.
+        let existing = Set(system.pidsForPath(target.path).compactMap { pid in
+            system.info(pid).map { ProcessInspector.identity(pid: pid, info: $0) }
+        })
+        guard await system.permitsStop(target) else {
+            return refuse(RunawayText.t("شروط الإيقاف اتغيرت قبل التنفيذ.", "The stop conditions changed before execution."))
+        }
+        // Repeat after the async main-thread gate and sibling enumeration, with no suspension before kill.
+        guard let final = system.info(target.pid), final.startSeconds == target.startSeconds,
+              final.startMicroseconds == target.startMicroseconds,
+              final.uid == system.currentUID, final.uid != 0,
+              system.path(target.pid) == target.path else {
+            return refuse(RunawayText.t("هوية العملية أو مالكها أو مسارها اتغير قبل التنفيذ.",
+                                       "The process identity, owner or path changed before execution."))
+        }
         if system.signal(target.pid, SIGTERM) != 0 {
             let code = errno
             if code == ESRCH { return .init(outcome: .gone, detail: RunawayText.t("كانت قفلت لوحدها.", "It had already exited.")) }
@@ -408,10 +443,16 @@ enum RunawayStopper {
                                                                        "It was asked to quit and did not. A restart will clear it."))
         }
 
+        if system.info(target.pid) == nil && !system.isAbsent(target.pid) {
+            return .init(outcome: .unverified,
+                         detail: RunawayText.t("بعتنا طلب الإيقاف، لكن تعذّر التأكد إن العملية خرجت؛ النتيجة مش مؤكدة.",
+                                               "The stop request was sent, but exit could not be confirmed."))
+        }
         await system.sleep(RunawayRules.relaunchWait)
         // Any copy for this account that is not the stopped one (a reused PID has a new start time).
         let relaunched = system.pidsForPath(target.path).filter { pid in
-            guard let info = system.info(pid), info.uid == system.currentUID else { return false }
+            guard let info = system.info(pid), info.uid == system.currentUID, system.path(pid) == target.path,
+                  !existing.contains(ProcessInspector.identity(pid: pid, info: info)) else { return false }
             return pid != target.pid || info.startSeconds != target.startSeconds || info.startMicroseconds != target.startMicroseconds
         }
         guard !relaunched.isEmpty else {
@@ -419,13 +460,29 @@ enum RunawayStopper {
                                                                  "macOS will start it again when it is needed."))
         }
         // Measure every relaunched copy over a short window; the busiest one decides.
-        let first = relaunched.compactMap { pid in system.info(pid).map { (pid, $0) } }
+        let first = relaunched.compactMap { pid -> (Int32, ProcessInspector.Info)? in
+            guard let info = system.info(pid), info.uid == system.currentUID, system.path(pid) == target.path,
+                  !existing.contains(ProcessInspector.identity(pid: pid, info: info)) else { return nil }
+            return (pid, info)
+        }
+        let began = system.uptime()
         await system.sleep(RunawayRules.calmWindow)
+        let elapsed = system.uptime() - began
         var busiest = 0.0
+        var measured = 0
         for (pid, before) in first {
-            guard let after = system.info(pid), after.startSeconds == before.startSeconds,
-                  after.startMicroseconds == before.startMicroseconds else { continue }
-            busiest = max(busiest, max(after.cpuSeconds - before.cpuSeconds, 0) / RunawayRules.calmWindow)
+            guard elapsed.isFinite, elapsed >= RunawayRules.calmWindow, elapsed <= RunawayRules.calmWindow * 2,
+                  let after = system.info(pid), after.startSeconds == before.startSeconds,
+                  after.startMicroseconds == before.startMicroseconds, after.uid == system.currentUID,
+                  system.path(pid) == target.path, after.cpuSeconds.isFinite, before.cpuSeconds.isFinite,
+                  after.cpuSeconds >= before.cpuSeconds else { continue }
+            measured += 1
+            busiest = max(busiest, (after.cpuSeconds - before.cpuSeconds) / elapsed)
+        }
+        guard measured > 0, measured == first.count else {
+            return .init(outcome: .unverified,
+                         detail: RunawayText.t("الأصلية قفلت، لكن قراءة النسخة الجديدة اتقطعت أو هويتها اتغيرت؛ مش هنقول إنها هديت.",
+                                               "The original exited, but the replacement could not be measured consistently; calm is not confirmed."))
         }
         let percent = Int((busiest * 100).rounded())
         if busiest >= RunawayRules.cpuThreshold {
@@ -523,6 +580,11 @@ final class RunawayMonitor: ObservableObject {
 #endif
     }
 
+    func pause() {
+        detector = RunawayDetector()
+        processes = []
+    }
+
     func ingest(_ snapshot: PerformanceProcessSnapshot) {
         detector.update(uptime: snapshot.uptime, readings: snapshot.counters.map {
             RunawayReading(identity: $0.identity, pid: $0.pid, name: $0.name, cpuSeconds: $0.cpuSeconds)
@@ -584,8 +646,23 @@ final class RunawayMonitor: ObservableObject {
                                    startMicroseconds: process.startMicroseconds, name: process.name, path: path)
         // A fresh Dock/app check on the main thread, right before the signal.
         let userFacing = ProcessInspector.isUserFacingApp(process.pid)
-        let system = system
-        var result = await Task.detached { await RunawayStopper.stop(target, userFacing: userFacing, system: system) }.value
+        var system = system
+        let originalGate = system.permitsStop
+        system.permitsStop = { [weak self] target in
+            guard await originalGate(target) else { return false }
+            return await MainActor.run {
+                guard let self else { return false }
+                if automatic {
+                    return RunawayRules.autoStopEnabled && UserDefaults.standard.bool(forKey: RunawayRules.healthWatchKey)
+                        && self.processes.contains {
+                        $0.id == process.id && $0.action == .stoppable && $0.duration >= RunawayRules.autoStopAfter
+                    }
+                }
+                return true
+            }
+        }
+        let actionSystem = system
+        var result = await Task.detached { await RunawayStopper.stop(target, userFacing: userFacing, system: actionSystem) }.value
         let record = ProcessActionRecord(id: UUID(), date: Date(), name: process.name, path: path, pid: process.pid,
                                          automatic: automatic, shareBefore: process.share,
                                          highMinutes: Int(process.duration / 60), outcome: result.outcome, detail: result.detail)
@@ -601,7 +678,7 @@ final class RunawayMonitor: ObservableObject {
         if result.outcome == .calm || result.outcome == .gone { processes.removeAll { $0.id == process.id } }
         await loadHistory()
         if automatic {
-            RunawayText.notify(title: RunawayText.t("Sweeply وقف \(process.name)", "Sweeply stopped \(process.name)"),
+            RunawayText.notify(title: RunawayText.t("نتيجة محاولة الإيقاف: \(process.name)", "Stop attempt result: \(process.name)"),
                                body: result.outcome.title + ". " + result.detail, id: "runaway-auto-\(record.id)")
         }
     }

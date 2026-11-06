@@ -53,6 +53,7 @@ final class HealthWatcher: ObservableObject {
     func check() {
         guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else {
             issues = []
+            runaway.pause()
             return
         }
         let cpu = cpuShare()
@@ -128,6 +129,10 @@ final class HealthWatcher: ObservableObject {
         let list = await Task.detached(priority: .utility) { Self.processList() }.value
         // Cumulative CPU counters from the kernel, so a 5-minute gap gives a true average per process.
         let counters = await Task.detached(priority: .utility) { PerformanceProcesses.snapshot() }.value
+        guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else {
+            runaway.pause()
+            return
+        }
         runaway.ingest(counters)
         let byCPU = list.max { $0.cpu < $1.cpu }
         let streak = HealthRules.heavyStreak(previous: heavyCandidate, current: byCPU?.name, cpu: byCPU?.cpu ?? 0)

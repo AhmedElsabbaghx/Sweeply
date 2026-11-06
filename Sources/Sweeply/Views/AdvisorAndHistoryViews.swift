@@ -203,6 +203,7 @@ private struct AdvisorSectionTitle: View {
 
 struct CleanupHistoryView: View {
     @State private var adminRestoreID: UUID?
+    @State private var processRecords: [ProcessActionRecord] = []
     @State private var listing = JournalListing(entries: [], unreadableCount: 0)
     @State private var loading = false
     @State private var restoring = false
@@ -219,6 +220,17 @@ struct CleanupHistoryView: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
+            if !processRecords.isEmpty {
+                ScrollView {
+                    RunawayHistoryList(records: processRecords)
+                        .padding(12)
+                }
+                .frame(maxHeight: 200)
+                .padding(.horizontal, 20)
+                Text("سجل الملفات والاسترجاع")
+                    .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+            }
             if listing.unreadableCount > 0 {
                 Label("فيه \(listing.unreadableCount) سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.warningText).padding(.horizontal, 20).padding(.bottom, 10)
@@ -278,6 +290,7 @@ struct CleanupHistoryView: View {
 
     private func reload() async {
         loading = true
+        processRecords = await Task.detached { ProcessActionLog.shared.list() }.value
         do {
             listing = try await Task.detached { try OperationJournal.shared.listing() }.value
             loadError = nil

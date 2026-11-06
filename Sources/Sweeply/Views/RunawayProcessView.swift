@@ -70,8 +70,8 @@ private struct RunawayCard: View {
             Button(RunawayText.t("أوقفها", "Stop it")) { Task { await monitor.stop(process) } }
             Button(RunawayText.t("إلغاء", "Cancel"), role: .cancel) {}
         } message: {
-            Text(RunawayText.t("بنبعتلها طلب قفل عادي (SIGTERM) زي ما النظام بيعمل، وmacOS بيشغّلها تاني لوحده. ملفاتك مش بتتلمس.",
-                               "It gets a normal quit request (SIGTERM), as macOS itself sends, and macOS starts it again. Your files are not touched."))
+            Text(RunawayText.t("الاستهلاك العالي ممكن يكون شغل طبيعي. هنبعت طلب إيقاف عادي (SIGTERM)، وده ممكن يقطع مزامنة أو فهرسة جارية. النظام ممكن يرجّعها عند الحاجة؛ رجوعها مش مضمون. Sweeply مش بينقل أو يمسح ملفات في العملية دي.",
+                               "High CPU can be legitimate work. SIGTERM may interrupt syncing or indexing. macOS may relaunch the helper when needed; a relaunch is not guaranteed. Sweeply does not move or delete files in this action."))
         }
     }
 
@@ -98,7 +98,7 @@ private struct RunawayCard: View {
         switch process.action {
         case .stoppable:
             HStack(spacing: 10) {
-                Button(RunawayText.t("إيقاف وإعادة تشغيل نضيفة", "Stop and restart cleanly")) { confirming = true }
+                Button(RunawayText.t("اطلب إيقاف العملية", "Request process stop")) { confirming = true }
                     .buttonStyle(BrandButtonStyle())
                     .disabled(busy)
                     .accessibilityHint(RunawayText.t("بيطلب تأكيد الأول", "Asks for confirmation first"))
@@ -122,13 +122,20 @@ private struct RunawayCard: View {
     }
 }
 
-private struct RunawayHistoryList: View {
+struct RunawayHistoryList: View {
     let records: [ProcessActionRecord]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(RunawayText.t("آخر الإيقافات", "Recent stops")).font(.subheadline.weight(.semibold))
             ForEach(records) { record in
+                DisclosureGroup {
+                    Text(record.detail).font(.caption).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(record.path).font(.caption2).textSelection(.enabled)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .fixedSize(horizontal: false, vertical: true)
+                } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(record.name).lineLimit(1).truncationMode(.middle)
                     Text(record.outcome.title).foregroundStyle(.secondary).lineLimit(1)
@@ -142,6 +149,7 @@ private struct RunawayHistoryList: View {
                 .font(.caption)
                 .help(record.detail)
                 .accessibilityElement(children: .combine)
+                }
             }
         }
     }
@@ -178,8 +186,8 @@ struct RunawayAutoStopSetting: View {
         Toggle(RunawayText.t("أوقف العمليات المسموح بيها تلقائيًا لو فضلت عالقة أكتر من \(Int(RunawayRules.autoStopAfter / 60)) دقيقة",
                              "Stop allowed processes automatically if stuck for over \(Int(RunawayRules.autoStopAfter / 60)) minutes"),
                isOn: $autoStop)
-        Text(RunawayText.t("مقفول من الأول. بيشتغل بس على عمليات خلفية معروفة إن macOS بيرجّعها لوحده، وبيبعتلك تنبيه بعد كل إيقاف.",
-                           "Off by default. Only for background helpers macOS relaunches on its own; you get a notification after each stop."))
+        Text(RunawayText.t("مقفول من الأول. بيشتغل مع متابعة حالة الجهاز على القائمة المسموح بيها فقط، وبيبعت تنبيه بنتيجة كل محاولة. الاستهلاك العالي مش دليل أكيد على التعليق؛ الإيقاف ممكن يقطع مزامنة أو فهرسة جارية.",
+                           "Off by default. Requires health watch, uses only the allowlist, and notifies after each attempt. High CPU is not proof of a hang; stopping can interrupt syncing or indexing."))
             .font(.caption).foregroundStyle(.secondary)
     }
 }

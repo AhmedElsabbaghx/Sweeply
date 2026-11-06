@@ -145,6 +145,8 @@ final class Fake: @unchecked Sendable {
 
     func system() -> ProcessSystem {
         var s = ProcessSystem()
+        s.permitsStop = { _ in true }
+        s.uptime = { self.lock.lock(); defer { self.lock.unlock() }; return self.clock }
         s.currentUID = me
         s.ownPID = 999_999
         s.info = { pid in self.lock.lock(); defer { self.lock.unlock() }
@@ -153,6 +155,8 @@ final class Fake: @unchecked Sendable {
                              cpuSeconds: r.info.cpuSeconds + r.busyPerSecond * self.clock)
             }
             return self.infos[pid] }
+        s.isAbsent = { pid in self.lock.lock(); defer { self.lock.unlock() }
+            return self.infos[pid] == nil && !(self.relaunched && self.relaunch?.pid == pid) }
         s.path = { pid in self.lock.lock(); defer { self.lock.unlock() }; return self.paths[pid] }
         s.signal = { pid, sig in self.lock.lock(); defer { self.lock.unlock() }
             self.signals.append((pid, sig))
@@ -229,6 +233,76 @@ f = fake(); f.relaunch = (pid: 77, info: .init(uid: 0, startSeconds: 300, startM
 r = run(f)
 check(r.outcome == .gone, "a relaunch under another account is not ours to judge")
 
+// Independent review regressions: a surviving older sibling is not a relaunch.
+f = fake()
+f.infos[77] = .init(uid: me, startSeconds: 50, startMicroseconds: 0, cpuSeconds: 5)
+f.paths[77] = appStorePath
+r = run(f)
+check(r.outcome == .gone && r.shareAfter == nil, "review: pre-existing sibling is not reported as a calm relaunch")
+
+// The replacement disappears between the two CPU readings.
+f = fake()
+f.relaunch = (pid: 77, info: .init(uid: me, startSeconds: 300, startMicroseconds: 0, cpuSeconds: 0), busyPerSecond: 0.05)
+var disappearingSystem = f.system()
+let disappearingFake = f
+let savedSleep = disappearingSystem.sleep
+disappearingSystem.sleep = { seconds in
+    await savedSleep(seconds)
+    if seconds == RunawayRules.calmWindow {
+        disappearingFake.lock.lock(); disappearingFake.relaunched = false; disappearingFake.lock.unlock()
+    }
+}
+func runSystem(_ system: ProcessSystem) -> RunawayStopResult {
+    var out: RunawayStopResult!
+    Task { out = await RunawayStopper.stop(target, userFacing: false, system: system); semaphore.signal() }
+    semaphore.wait()
+    return out
+}
+r = runSystem(disappearingSystem)
+check(r.outcome != .calm && r.shareAfter == nil, "review: missing second CPU reading cannot prove a calm relaunch")
+
+// Changes occurring during the final asynchronous permission gate must prevent the signal.
+for change in ["identity", "owner", "path", "disabled"] {
+    f = fake()
+    let changingFake = f
+    var system = f.system()
+    system.permitsStop = { _ in
+        changingFake.lock.lock(); defer { changingFake.lock.unlock() }
+        switch change {
+        case "identity": changingFake.infos[42] = .init(uid: me, startSeconds: 101, startMicroseconds: 5, cpuSeconds: 1)
+        case "owner": changingFake.infos[42] = .init(uid: 0, startSeconds: 100, startMicroseconds: 5, cpuSeconds: 1)
+        case "path": changingFake.paths[42] = "/tmp/appstoreagent"
+        default: return false
+        }
+        return true
+    }
+    r = runSystem(system)
+    check(r.outcome == .refused && f.signals.isEmpty, "review: late \(change) change refuses without a signal")
+}
+// Use elapsed monotonic time rather than assuming a five-second sleep was exact.
+f = fake(); f.relaunch = (pid: 77, info: .init(uid: me, startSeconds: 300, startMicroseconds: 0, cpuSeconds: 0), busyPerSecond: 0.5)
+var delayed = f.system()
+let delayedSleep = delayed.sleep
+delayed.sleep = { seconds in await delayedSleep(seconds == RunawayRules.calmWindow ? 8 : seconds) }
+r = runSystem(delayed)
+check(r.outcome == .calm && abs((r.shareAfter ?? -1) - 0.5) < 0.001, "review: delayed measurement uses actual elapsed time")
+
+f = fake(); f.relaunch = (pid: 77, info: .init(uid: me, startSeconds: 300, startMicroseconds: 0, cpuSeconds: 0), busyPerSecond: 0.5)
+var suspended = f.system()
+let suspendedSleep = suspended.sleep
+suspended.sleep = { seconds in await suspendedSleep(seconds == RunawayRules.calmWindow ? 100 : seconds) }
+r = runSystem(suspended)
+check(r.outcome == .unverified && r.shareAfter == nil, "review: a suspended measurement is not reported calm")
+
+f = fake(); f.infos[42] = nil
+var unreadableBefore = f.system(); unreadableBefore.isAbsent = { _ in false }
+r = runSystem(unreadableBefore)
+check(r.outcome == .refused && f.signals.isEmpty, "review: unreadable identity is not evidence of exit before action")
+f = fake()
+var unreadableAfter = f.system(); unreadableAfter.isAbsent = { _ in false }
+r = runSystem(unreadableAfter)
+check(r.outcome == .unverified && f.signals.count == 1, "review: unreadable identity after SIGTERM is an uncertain outcome")
+
 // MARK: History log
 let logDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("runaway-log-\(UUID().uuidString)")
 let log = ProcessActionLog(directory: logDir)
@@ -292,7 +366,7 @@ if ProcessInfo.processInfo.environment["SWEEPLY_RUNAWAY_REAL"] == "1" {
 
     func realStop(_ t: RunawayTarget, catalog: [KnownProcess], roots: [String]) -> RunawayStopResult {
         var out: RunawayStopResult!
-        Task { out = await RunawayStopper.stop(t, userFacing: false, catalog: catalog, roots: roots); semaphore.signal() }
+        Task { out = await RunawayStopper.stop(t, userFacing: false, system: { var s = ProcessSystem(); s.permitsStop = { _ in true }; return s }(), catalog: catalog, roots: roots); semaphore.signal() }
         semaphore.wait()
         return out
     }

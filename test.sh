@@ -64,3 +64,6 @@ zsh test-finder-fallback.sh
 
 # One-shot administrator transfer: fixture-only exclusive rename and negative gates.
 zsh test-admin-trash.sh
+
+# Background process detection and stop gates; the real burner trial stays explicitly opt-in.
+zsh test-runaway-processes.sh
