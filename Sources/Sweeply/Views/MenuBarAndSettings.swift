@@ -21,6 +21,7 @@ struct MenuBarView: View {
         VStack(spacing: 12) {
             header
             PanelIssues(watcher: model.watcher, openPane: open)
+            RunawayPanelRow(monitor: model.watcher.runaway) { open(.monitor) }
             HStack(spacing: 10) {
                 RingTile(title: "المعالج", value: monitor.cpu, detail: "الحمل دلوقتي", tint: Pane.monitor.tint)
                 RingTile(title: "الذاكرة", value: ratio(monitor.memoryUsed, monitor.memoryTotal),
@@ -353,6 +354,7 @@ struct SettingsView: View {
                 Text("بينبهك بصوت لو الجهاز تقل، أو الكاش زاد، أو برنامج بقى تقيل، أو الجهاز محتاج ريستارت. التنبيه عمره ما بيقفل أو يمسح حاجة.")
                     .font(.caption).foregroundStyle(.secondary)
                 TestAlarmRow(watcher: model.watcher)
+                RunawayAutoStopSetting()
             }
             Section("الوصول الكامل للقرص") {
                 Text("اختياري. من غيره الفحص بيعدّي الأماكن المحمية ويقول إن النتيجة جزئية.")

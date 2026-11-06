@@ -342,6 +342,7 @@ struct MonitorView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     PerformanceCaptureView(capture: model.performance)
+                    RunawayProcessView(monitor: model.watcher.runaway)
                     HStack(spacing: 18) {
                         UsageRing(value: monitor.cpu, title: "المعالج (CPU)",
                                   detail: "\(ProcessInfo.processInfo.activeProcessorCount) أنوية", tint: Pane.monitor.tint)
