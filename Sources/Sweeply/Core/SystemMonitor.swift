@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-struct ProcessUsage: Identifiable {
+struct ProcessUsage: Identifiable, Sendable {
     let id: Int32
     let name: String
     let cpu: Double
@@ -15,14 +15,28 @@ final class SystemMonitor: ObservableObject {
     @Published var memoryTotal: Int64 = Int64(ProcessInfo.processInfo.physicalMemory)
     @Published var diskTotal: Int64 = 0
     @Published var diskFree: Int64 = 0
+    enum ProcessSort: String, CaseIterable, Sendable { case cpu, memory }
     @Published var processes: [ProcessUsage] = []
+    @Published private(set) var processRows: [ManagedProcessRow] = []
+    @Published private(set) var processError: String?
+    @Published private(set) var processUpdatedAt: Date?
+    @Published var processSort = ProcessSort.cpu { didSet { if oldValue != processSort { refreshProcessList() } } }
+    private var processTask: Task<Void, Never>?
+    private var readGeneration: UInt64 = 0
+    private var active = false
+    private let processReader: @Sendable (ProcessSort) -> [ProcessUsage]?
+
+    init(processReader: (@Sendable (ProcessSort) -> [ProcessUsage]?)? = nil) {
+        self.processReader = processReader ?? { Self.topProcesses(sort: $0) }
+    }
 
     private var previousTicks: [UInt32]?
     private var timer: Timer?
 
     func start() {
+        stop()
+        active = true
         refresh()
-        timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -31,15 +45,44 @@ final class SystemMonitor: ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
+        active = false
+        readGeneration &+= 1
+        processTask?.cancel()
+        processTask = nil
     }
 
     func refresh() {
         cpu = cpuUsage()
         memoryUsed = Self.memoryUsed()
         (diskTotal, diskFree) = DiskInfo.current()
-        Task.detached {
-            let list = Self.topProcesses()
-            await MainActor.run { self.processes = list }
+        requestProcessList()
+    }
+
+    func refreshProcessList() {
+        readGeneration &+= 1
+        processTask?.cancel()
+        processTask = nil
+        requestProcessList()
+    }
+
+    private func requestProcessList() {
+        guard active, processTask == nil else { return }
+        let generation = readGeneration
+        let sort = processSort
+        let reader = processReader
+        processTask = Task { [weak self] in
+            let list = await Task.detached(priority: .utility) { reader(sort) }.value
+            guard let self, self.active, self.readGeneration == generation, !Task.isCancelled else { return }
+            self.processTask = nil
+            guard let list else {
+                self.processError = "تعذّر تحديث العمليات. مفيش بيانات حالية للإغلاق؛ جرّب تحديث القائمة."
+                self.processes = []; self.processRows = []
+                return
+            }
+            self.processes = list
+            self.processRows = list.map { ManagedProcessRow(usage: $0, snapshot: ManagedProcessInspector.snapshot($0.id)) }
+            self.processUpdatedAt = Date()
+            self.processError = nil
         }
     }
 
@@ -75,23 +118,31 @@ final class SystemMonitor: ObservableObject {
         return Int64(pages * UInt64(pageSize))
     }
 
-    nonisolated private static func topProcesses() -> [ProcessUsage] {
+    nonisolated private static func topProcesses(sort: ProcessSort) -> [ProcessUsage]? {
         let p = Process()
         let pipe = Pipe()
         p.executableURL = URL(fileURLWithPath: "/bin/ps")
         p.arguments = ["-Aceo", "pid=,pcpu=,rss=,comm=", "-r"]
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return [] }
+        guard (try? p.run()) != nil else { return nil }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
-            .split(separator: "\n")
-            .prefix(10)
-            .compactMap { line in
-                let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
-                guard parts.count == 4, let pid = Int32(parts[0]), let cpu = Double(parts[1]), let rss = Int64(parts[2]) else { return nil }
-                return ProcessUsage(id: pid, name: String(parts[3]), cpu: cpu, memory: rss * 1024)
-            }
+        guard p.terminationStatus == 0 else { return nil }
+        return parseProcesses(data, sort: sort)
+    }
+
+    nonisolated static func parseProcesses(_ data: Data, sort: ProcessSort) -> [ProcessUsage] {
+        let rows = String(decoding: data, as: UTF8.self).split(separator: "\n").prefix(4096).compactMap { line -> ProcessUsage? in
+            let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
+            guard parts.count == 4, let pid = Int32(parts[0]), pid > 0, let cpu = Double(parts[1]), cpu.isFinite, cpu >= 0,
+                  let rss = Int64(parts[2]), rss >= 0, rss <= Int64.max / 1024 else { return nil }
+            return ProcessUsage(id: pid, name: String(parts[3]), cpu: cpu, memory: rss * 1024)
+        }
+        return Array(rows.sorted {
+            let left = sort == .cpu ? $0.cpu : Double($0.memory)
+            let right = sort == .cpu ? $1.cpu : Double($1.memory)
+            return left == right ? $0.id < $1.id : left > right
+        }.prefix(10))
     }
 }

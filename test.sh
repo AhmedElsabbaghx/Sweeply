@@ -73,3 +73,6 @@ zsh test-cache-health.sh
 
 # Resident app lifetime and explicit/system quit authorization.
 zsh test-app-lifetime.sh
+
+# Manual own-process identity, classification, action and outcome checks.
+zsh test-manual-processes.sh

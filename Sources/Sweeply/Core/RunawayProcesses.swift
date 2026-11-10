@@ -332,7 +332,7 @@ enum ProcessInspector {
 // MARK: - Stopping
 
 enum RunawayOutcome: String, Codable, Sendable {
-    case calm, gone, stillBusy, didNotExit, refused, failed, unverified
+    case calm, gone, stillBusy, didNotExit, refused, failed, unverified, stopped, quitRequested
 
     var title: String {
         switch self {
@@ -342,6 +342,8 @@ enum RunawayOutcome: String, Codable, Sendable {
         case .didNotExit: RunawayText.t("ما استجابتش لطلب الإيقاف", "Did not respond to the stop request")
         case .refused: RunawayText.t("ما اتقفلتش للأمان", "Not stopped, for safety")
         case .failed: RunawayText.t("الإيقاف فشل", "The stop failed")
+        case .stopped: RunawayText.t("اتقفلت", "Exited")
+        case .quitRequested: RunawayText.t("طلبنا من البرنامج يقفل", "App quit requested")
         case .unverified: RunawayText.t("نتيجة الإيقاف مش مؤكدة", "Stop outcome unconfirmed")
         }
     }

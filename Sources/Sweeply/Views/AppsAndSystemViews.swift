@@ -353,28 +353,7 @@ struct MonitorView: View {
                                   title: "الديسك",
                                   detail: "\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", tint: Pane.large.tint)
                     }
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("أكتر العمليات استهلاكًا للمعالج").font(.headline)
-                        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                            GridRow {
-                                Text("العملية").foregroundStyle(.secondary)
-                                Text("CPU").foregroundStyle(.secondary)
-                                Text("الذاكرة").foregroundStyle(.secondary)
-                            }
-                            .font(.caption)
-                            Divider()
-                            ForEach(monitor.processes) { p in
-                                GridRow {
-                                    Text(p.name).lineLimit(1)
-                                    Text(String(format: "%.1f%%", p.cpu)).monospacedDigit()
-                                    Text(p.memory.bytes).monospacedDigit()
-                                }
-                            }
-                        }
-                    }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glass(radius: 16)
+                    ProcessControlView(monitor: monitor)
                 }
                 .padding(24)
             }
