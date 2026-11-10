@@ -69,9 +69,11 @@ struct ProcessControlView: View {
         }.fixedSize(horizontal: true, vertical: false)
     }
     private func details(_ row: ManagedProcessRow) -> some View {
-        Button("تفاصيل وإغلاق") { control.clearResult(); selected = row }
+        let advice = row.snapshot.map { ManualProcessPolicy.guidance($0) }
+        let title = advice == nil ? "تفاصيل الهوية غير المؤكدة" : advice?.action == .protectedProcess ? "التفاصيل وسبب الحماية" : "راجع واطلب الإغلاق"
+        return Button(title) { control.clearResult(); selected = row }
             .disabled(control.actingID != nil)
-            .accessibilityLabel("تفاصيل وإغلاق \(row.name)، رقم \(row.usage.id)")
+            .accessibilityLabel("\(title) \(row.name)، رقم \(row.usage.id)")
     }
 }
 
@@ -111,11 +113,6 @@ struct ProcessControlDetail: View {
                     Button(busy ? "بنتحقق من النتيجة…" : advice.action == .quitApplication ? "اطلب إغلاق البرنامج" : "اطلب إغلاق العملية") { confirming = true }
                         .buttonStyle(BrandButtonStyle()).disabled(busy || control.result != nil)
                 }
-                Button("افتح مراقب النشاط") {
-                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") {
-                        NSWorkspace.shared.openApplication(at: url, configuration: .init())
-                    }
-                }.disabled(busy)
                 Spacer()
                 Button("تمام") { dismiss() }.disabled(busy)
             }

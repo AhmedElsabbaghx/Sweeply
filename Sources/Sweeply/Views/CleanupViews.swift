@@ -56,7 +56,9 @@ struct SmartScanView: View {
                 }
                 .padding(24)
             }
-            if model.junkScanned {
+            if model.junkScan.isRestored && !model.isScanningJunk {
+                SavedResultActionBar { Task { await model.scanJunk(); refreshDisk() } }
+            } else if model.junkScanned {
                 TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
                                selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
                     .disabled(model.isScanningJunk || model.junkScan.isRestored || model.junkScan.scopeChanged)
@@ -200,9 +202,13 @@ struct JunkView: View {
                 GroupedChecklist(groups: model.junkGroups, selected: $model.junkSelected,
                                  selectionEnabled: evidence.hasCurrentResult)
             }
-            TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
-                           selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
-                .disabled(!evidence.hasCurrentResult)
+            if model.junkScan.isRestored && !model.isScanningJunk {
+                SavedResultActionBar { Task { await model.scanJunk() } }
+            } else {
+                TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
+                               selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
+                    .disabled(!evidence.hasCurrentResult)
+            }
         }
         .onChange(of: evidence.hasCurrentResult, initial: true) { _, canSelect in
             if !canSelect { model.junkSelected = [] }

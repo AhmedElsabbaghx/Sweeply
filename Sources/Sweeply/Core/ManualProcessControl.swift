@@ -38,7 +38,7 @@ enum ManualProcessPolicy {
     static func guidance(_ p: ManagedProcessSnapshot, currentUID: uid_t = getuid(), ownPID: Int32 = getpid()) -> ProcessGuidance {
         func blocked(_ why: String) -> ProcessGuidance {
             .init(badge: "محمية — سيبها", description: why,
-                  impact: "الإغلاق مش متاح من الجدول ده. افتح مراقب النشاط لو محتاج مراجعة أوسع.", action: .protectedProcess)
+                  impact: "الإغلاق من هنا غير متاح لحماية النظام أو البرنامج التابع له. دي مش توصية إنك توقفها بأداة تانية.", action: .protectedProcess)
         }
         guard p.pid > 1, p.pid != ownPID, p.bundleID != "app.sweeply.Sweeply" else { return blocked("عملية أساسية أو التطبيق نفسه؛ استخدم زر إنهاء التطبيق المخصص.") }
         guard currentUID != 0, p.uid == currentUID, p.uid != 0 else { return blocked("العملية تخص النظام أو مستخدم تاني.") }

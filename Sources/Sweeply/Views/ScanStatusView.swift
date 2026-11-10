@@ -29,7 +29,7 @@ struct ScanStatusView<Value>: View {
                     }
                 }
                 if scan.isRestored {
-                    Text("نتيجة محفوظة للمراجعة فقط؛ الاختيارات متصفّرة والتنظيف متوقف لحد فحص جديد.")
+                    Text("الاختيار مقفول لأن دي نتيجة محفوظة والملفات ممكن تكون اتغيّرت. اضغط «افحص من جديد عشان تختار»؛ الفحص وحده مش بينقل أي ملف.")
                         .font(.callout).foregroundStyle(Theme.warningText)
                 }
                 if scan.scopeChanged {
