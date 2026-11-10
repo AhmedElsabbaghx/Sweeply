@@ -262,7 +262,7 @@ let routeItems = run(routeHome).report.items
 let routeJournal = OperationJournal(directory: base.appendingPathComponent("RouteHistory"))
 var movedPaths: [String] = []
 let routed = TrashService.moveToTrash(routeItems, journal: routeJournal, move: { movedPaths.append($0.path); return nil })
-expect(routed.failed.isEmpty && movedPaths.count == 3, "Selected folders pass the validated route")
+expect(routed.failed.count == 3 && routed.trashed.isEmpty && movedPaths.count == 3, "Selected folders reach the validated mover but unchanged sources never imply success")
 expect(routed.trashed.allSatisfy { $0.path.contains("Cache") }, "Only cache folders were handed to the mover")
 expect(fm.fileExists(atPath: routeHome.appendingPathComponent("\(support)/Google/Chrome/Default/Cookies").path), "Personal data beside them is untouched")
 

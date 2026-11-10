@@ -129,7 +129,7 @@ def normal_conflict(root):
 
 def unknown_destination(root):
     result = run("unknown-destination", root)
-    assert result["moved"] == 1 and result["entries"][0]["status"] == "untracked"
+    assert result["moved"] == 0 and result["entries"][0]["status"] == "planned"
     assert not result["entries"][0]["canRestore"]
     assert (root / "fixture-trash/first.txt").exists()
 

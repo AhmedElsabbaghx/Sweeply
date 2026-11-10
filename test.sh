@@ -76,3 +76,6 @@ zsh test-app-lifetime.sh
 
 # Manual own-process identity, classification, action and outcome checks.
 zsh test-manual-processes.sh
+
+# Confirm actual Trash identity before reporting success or enabling History restore.
+zsh test-trash-confirmation.sh

@@ -35,6 +35,10 @@ struct FileSnapshot: Codable, Hashable, Sendable {
     /// ordinary edits. This is not a cryptographic content check or a recursive directory snapshot.
     func matchesTrashItem(_ url: URL) -> Bool {
         guard let current = try? Self.read(url) else { return false }
+        return matchesTrashSnapshot(current)
+    }
+
+    func matchesTrashSnapshot(_ current: FileSnapshot) -> Bool {
         return current.device == device && current.inode == inode && current.mode == mode && current.size == size
             && current.modifiedSeconds == modifiedSeconds && current.modifiedNanoseconds == modifiedNanoseconds
     }

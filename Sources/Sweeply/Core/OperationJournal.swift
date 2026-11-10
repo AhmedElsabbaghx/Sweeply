@@ -85,7 +85,12 @@ final class OperationJournal: @unchecked Sendable {
     func moved(_ id: UUID, destination: URL?) throws {
         try update(id) { entry in
             entry.trashURL = destination
-            entry.trashSnapshot = destination.flatMap { try? FileSnapshot.read($0) }
+            let observed = destination.flatMap { try? FileSnapshot.read($0) }
+            // Never offer restore for an unrelated file that replaced the returned destination.
+            if let observed, entry.originalSnapshot?.matchesTrashSnapshot(observed) != true {
+                throw JournalError(text: "هوية وجهة السلة مختلفة عن العنصر المراجع؛ الاسترجاع التلقائي متوقف.")
+            }
+            entry.trashSnapshot = observed
             entry.status = entry.trashSnapshot == nil ? .untracked : .moved
             if entry.trashSnapshot == nil { entry.message = "اتنقل للسلة، لكن مقدرناش نحفظ وجهة مؤكدة للاسترجاع." }
         }
@@ -224,8 +229,8 @@ final class OperationJournal: @unchecked Sendable {
         })
     }
 
-    private func update(_ id: UUID, _ change: (inout JournalEntry) -> Void) throws {
-        try locked { var entry = try read(id); change(&entry); entry.updatedAt = Date(); try save(entry) }
+    private func update(_ id: UUID, _ change: (inout JournalEntry) throws -> Void) throws {
+        try locked { var entry = try read(id); try change(&entry); entry.updatedAt = Date(); try save(entry) }
     }
     private func read(_ id: UUID) throws -> JournalEntry {
         let entry = try JSONDecoder().decode(JournalEntry.self, from: Data(contentsOf: file(id)))

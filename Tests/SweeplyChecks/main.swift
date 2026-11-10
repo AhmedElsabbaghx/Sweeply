@@ -231,7 +231,7 @@ final class SafetyChecks {
         try FileManager.default.removeItem(at: other.url)
         let trash = root.appendingPathComponent("FixtureTrash")
         try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
-        let moved = TrashService.moveToTrash(items, journal: journal, move: { url in
+        let moved = TrashService.moveToTrash(items, journal: journal, trashRoot: trash, move: { url in
             let destination = trash.appendingPathComponent(url.lastPathComponent)
             try FileManager.default.moveItem(at: url, to: destination)
             return destination
@@ -1220,7 +1220,7 @@ final class SafetyChecks {
         try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
         let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
         var moves = 0
-        let result = TrashService.moveToTrash([CleanItem(url: child, size: 12), CleanItem(url: parent, size: 12)], journal: journal, move: { url in
+        let result = TrashService.moveToTrash([CleanItem(url: child, size: 12), CleanItem(url: parent, size: 12)], journal: journal, trashRoot: trash, move: { url in
             guard url.path.hasPrefix(self.root.path + "/") else { throw JournalError(text: "fixture boundary") }
             moves += 1
             let destination = trash.appendingPathComponent(url.lastPathComponent)
@@ -1253,7 +1253,7 @@ final class SafetyChecks {
         let trash = root.appendingPathComponent("fixture-trash")
         try FS.fm.createDirectory(at: trash, withIntermediateDirectories: true)
         let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
-        let result = TrashService.moveToTrash([CleanItem(url: good, size: 12), CleanItem(url: bad, size: 12)], journal: journal, move: { url in
+        let result = TrashService.moveToTrash([CleanItem(url: good, size: 12), CleanItem(url: bad, size: 12)], journal: journal, trashRoot: trash, move: { url in
             if url == bad { throw CocoaError(.fileWriteUnknown) }
             let destination = trash.appendingPathComponent(url.lastPathComponent)
             try FS.fm.moveItem(at: url, to: destination)
@@ -1280,7 +1280,7 @@ final class SafetyChecks {
         let history = root.appendingPathComponent("journal")
         let retainedHistory = root.appendingPathComponent("retained-journal")
         let journal = OperationJournal(directory: history)
-        let result = TrashService.moveToTrash([CleanItem(url: original, size: 12)], journal: journal, move: { url in
+        let result = TrashService.moveToTrash([CleanItem(url: original, size: 12)], journal: journal, trashRoot: trash, move: { url in
             try FS.fm.moveItem(at: history, to: retainedHistory)
             try Data("synthetic journal write failure".utf8).write(to: history)
             let destination = trash.appendingPathComponent(url.lastPathComponent)

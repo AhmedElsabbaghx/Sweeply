@@ -99,7 +99,7 @@ do {
     let items = [CleanItem(url: original, size: 19), CleanItem(url: second, size: 20)]
     var result: TrashResult
     if mode.hasPrefix("restore-") || mode == "normal-conflict" || mode == "unknown-destination" || mode == "permission-refusal" {
-        result = TrashService.moveToTrash([items[0]], journal: journal, move: { source in
+        result = TrashService.moveToTrash([items[0]], journal: journal, trashRoot: trash, move: { source in
             if mode == "permission-refusal" { throw CocoaError(.fileWriteNoPermission) }
             let destination = trash.appendingPathComponent(source.lastPathComponent)
             try fm.moveItem(at: source, to: destination)
@@ -110,7 +110,7 @@ do {
             if mode == "before-move" || (mode == "batch-second-planned" && selected.first?.url == second) {
                 try! FixtureBarrier.checkpoint(mode)
             }
-        }, journal: journal, move: { source in
+        }, journal: journal, trashRoot: trash, move: { source in
             let destination = trash.appendingPathComponent(source.lastPathComponent)
             try fm.moveItem(at: source, to: destination)
             if mode == "after-move" { try FixtureBarrier.checkpoint("after-move") }

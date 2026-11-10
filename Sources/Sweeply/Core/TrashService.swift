@@ -20,6 +20,7 @@ enum TrashService {
     static func moveToTrash(_ items: [CleanItem],
                             before: (@Sendable ([CleanItem]) -> Void)? = nil,
                             journal: OperationJournal = .shared,
+                            trashRoot: URL = trashURL,
                             move: ((URL) throws -> URL?)? = nil) -> TrashResult {
         var result = TrashResult()
         defer {
@@ -39,27 +40,31 @@ enum TrashService {
                 result.failed.append((item.url, "مقدرناش نحفظ سجل العملية، فالنقل متنفذش: " + error.localizedDescription))
                 continue
             }
+            var attempted = false
             do {
                 before?([item])
                 if let why = operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
                     throw JournalError(text: why)
                 }
                 let destination: URL?
+                attempted = true
                 if let move { destination = try move(item.url) }
                 else {
                     var trashedURL: NSURL?
                     try FS.fm.trashItem(at: item.url, resultingItemURL: &trashedURL)
                     destination = trashedURL as URL?
                 }
-                result.trashed.append(item.url)
-                result.freed += item.size
-                do { try journal.moved(entryID, destination: destination) }
-                catch { result.warnings.append("اتنقل \(item.name)، لكن تحديث سجل الاسترجاع فشل: " + error.localizedDescription) }
+                recordMoveReply(item, destination: destination, error: nil, entryID: entryID,
+                                journal: journal, trashRoot: trashRoot, result: &result)
             } catch {
-                do { try journal.failed(entryID, message: error.localizedDescription) }
-                catch { result.warnings.append("تعذر تحديث نتيجة عنصر في السجل.") }
-                if isPermissionError(error as NSError) { result.needsAdmin.append(item) }
-                else { result.failed.append((item.url, error.localizedDescription)) }
+                if attempted {
+                    recordMoveReply(item, destination: nil, error: error, entryID: entryID,
+                                    journal: journal, trashRoot: trashRoot, result: &result)
+                } else {
+                    do { try journal.failed(entryID, message: error.localizedDescription) }
+                    catch { result.warnings.append("تعذر تحديث نتيجة عنصر في السجل.") }
+                    result.failed.append((item.url, error.localizedDescription))
+                }
             }
         }
         return result
@@ -85,6 +90,7 @@ enum TrashService {
 
     @MainActor
     static func moveToTrashWithFinder(_ items: [CleanItem], journal: OperationJournal = .shared,
+                                     trashRoot: URL = trashURL,
                                      recycle: ((URL) async -> FinderReply)? = nil) async -> TrashResult {
         var result = TrashResult()
         defer {
@@ -116,37 +122,44 @@ enum TrashService {
                     }
                 }
             }
-            let sourceState = Result { try FileSnapshot.read(item.url) }
-            let sourceUnchanged = (try? sourceState.get()) == item.snapshot
-            let sourceMissing: Bool
-            if case .failure(let error) = sourceState, let posix = error as? POSIXError, posix.code == .ENOENT {
-                sourceMissing = true
-            } else { sourceMissing = false }
-            if let destination = reply.destination, destination.isFileURL, sourceMissing {
-                guard FileActionValidator.covers(trashURL, destination), !FileActionValidator.covers(destination, trashURL) else {
-                    let message = "وجهة النقل غير متوقعة؛ العملية محتاجة مراجعة يدوية."
-                    try? journal.uncertain(entryID, message: message)
-                    result.uncertain.append((item.url, message)); continue
-                }
-                result.trashed.append(item.url); result.freed += item.size
-                do { try journal.moved(entryID, destination: destination) }
-                catch { result.warnings.append("اتنقل العنصر، لكن سجل الاسترجاع محتاج مراجعة.") }
-            } else {
-                // An external command can move the file and then fail while forming its reply.
-                // Only an unchanged original supports a definite non-move; absence proves neither
-                // a successful Trash destination nor a failed operation.
-                let detail = reply.error ?? "مقدرناش نؤكد وجهة النقل."
-                let message = sourceUnchanged ? detail : "نتيجة النقل غير مؤكدة. راجع السلة والسجل. " + detail
-                if sourceUnchanged {
-                    try? journal.failed(entryID, message: message)
-                    result.failed.append((item.url, message))
-                } else {
-                    try? journal.uncertain(entryID, message: message)
-                    result.uncertain.append((item.url, message))
-                }
-            }
+            recordMoveReply(item, destination: reply.destination,
+                            error: reply.error.map { JournalError(text: $0) }, entryID: entryID,
+                            journal: journal, trashRoot: trashRoot, result: &result)
         }
         return result
+    }
+
+    /// A successful callback alone is not filesystem evidence. Both ordinary and external
+    /// moves require the reviewed identity at a confined destination and ENOENT at source.
+    /// The injectable root is fixture-only; production callers use the user's Trash.
+    private static func recordMoveReply(_ item: CleanItem, destination: URL?, error: Error?, entryID: UUID,
+                                        journal: OperationJournal, trashRoot: URL, result: inout TrashResult) {
+        let sourceState = Result { try FileSnapshot.read(item.url) }
+        let unchanged = (try? sourceState.get()) == item.snapshot
+        let missing: Bool
+        if case .failure(let error) = sourceState, let posix = error as? POSIXError, posix.code == .ENOENT {
+            missing = true
+        } else { missing = false }
+        if missing, let destination, destination.isFileURL, trashRoot.isFileURL,
+           trashRoot.standardizedFileURL.path == trashRoot.resolvingSymlinksInPath().path,
+           (try? FileSnapshot.read(trashRoot))?.isDirectory == true,
+           FileActionValidator.covers(trashRoot, destination), !FileActionValidator.covers(destination, trashRoot),
+           item.snapshot?.matchesTrashItem(destination) == true {
+            result.trashed.append(item.url); result.freed += item.size
+            do { try journal.moved(entryID, destination: destination) }
+            catch { result.warnings.append("اتنقل العنصر، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.") }
+        } else if unchanged {
+            let message = error?.localizedDescription ?? "النقل متأكدش؛ العنصر لسه في مكانه من غير تغيير."
+            do { try journal.failed(entryID, message: message) }
+            catch { result.warnings.append("تعذر تحديث نتيجة عنصر في السجل.") }
+            if let error, isPermissionError(error as NSError) { result.needsAdmin.append(item) }
+            else { result.failed.append((item.url, message)) }
+        } else {
+            let message = "نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة. " + (error?.localizedDescription ?? "مقدرناش نثبت هوية العنصر في وجهة داخل السلة.")
+            do { try journal.uncertain(entryID, message: message) }
+            catch { result.warnings.append("تعذر تحديث السجل؛ احتفظنا بنقطة العملية السابقة.") }
+            result.uncertain.append((item.url, message))
+        }
     }
 
     /// Explicitly authenticated retry. The caller supplies only items refused for permissions.
