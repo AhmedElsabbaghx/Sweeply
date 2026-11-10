@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 actor Reader {
     var value: Int64?
@@ -16,6 +17,11 @@ actor PendingReads {
     }
     func finish(_ call: Int, _ value: Int64?) { waits.removeValue(forKey: call)!.resume(returning: value) }
 }
+actor CancellationEvidence {
+    var observed = false
+    func record(_ value: Bool) { observed = value }
+}
+
 @main
 struct Checks {
     @MainActor static func main() async {
@@ -59,7 +65,12 @@ struct Checks {
         let lower = await refresh.measure()
         check(lower == 0 && defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 500_000_000, "confirmed cleanup lowers future baseline")
         let pending = PendingReads()
-        let racing = CacheHealthRefresh(defaults: defaults) { await pending.read() }
+        let cancellation = CancellationEvidence()
+        let racing = CacheHealthRefresh(defaults: defaults) {
+            let value = await pending.read()
+            if Task.isCancelled { await cancellation.record(true) }
+            return value
+        }
         let old = Task { await racing.measure() }
         while await pending.calls < 1 { await Task.yield() }
         let fresh = Task { await racing.measure() }
@@ -70,12 +81,65 @@ struct Checks {
         await pending.finish(1, 9_000_000_000)
         let oldValue = await old.value
         check(oldValue == nil, "late pre-cleanup read cannot resurrect the warning")
+        check(await cancellation.observed, "superseded read receives cancellation instead of merely discarding output")
         check(defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 100, "stale read cannot overwrite newest baseline")
         let emptyDefaults = UserDefaults(suiteName: domain + ".empty")!
         defer { emptyDefaults.removePersistentDomain(forName: domain + ".empty") }
         let first = CacheHealthRefresh(defaults: emptyDefaults) { 2_500_000_000 }
         let firstValue = await first.measure()
         check(firstValue == 0, "first complete sample establishes baseline without invented growth")
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/cache-health-fixture-" + UUID().uuidString).resolvingSymlinksInPath()
+        let fm = FileManager.default
+        try! fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let cache = root.appendingPathComponent("cache")
+        try! fm.createDirectory(at: cache, withIntermediateDirectories: true)
+        let empty = await BackgroundCacheSizer.read(cache)
+        check(empty == 0, "complete empty synthetic cache is zero")
+        var expected: Int64 = 0
+        for i in 0..<96 {
+            let file = cache.appendingPathComponent("file-\(i)")
+            try! Data(repeating: 7, count: 4096).write(to: file)
+            let values = try! file.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey])
+            expected += Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
+        }
+        let outside = root.appendingPathComponent("outside")
+        try! fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        try! Data(repeating: 8, count: 8192).write(to: outside.appendingPathComponent("must-not-count"))
+        try! fm.createSymbolicLink(at: cache.appendingPathComponent("alias"), withDestinationURL: outside)
+        let full = await BackgroundCacheSizer.read(cache)
+        check(full == expected, "paced complete traversal matches allocated bytes without following aliases")
+        let capped = await BackgroundCacheSizer.read(cache, limits: .init(entries: 32))
+        check(capped == nil, "entry budget means incomplete, never partial total or zero")
+        let expired = await BackgroundCacheSizer.read(cache, limits: .init(seconds: 0.001, batch: 1, pause: 0.01))
+        check(expired == nil, "wall-time budget includes pacing and expires truthfully")
+        let missing = await BackgroundCacheSizer.read(root.appendingPathComponent("missing"))
+        check(missing == nil, "missing cache is unknown, not confirmed zero")
+        let fileRoot = await BackgroundCacheSizer.read(cache.appendingPathComponent("file-0"))
+        check(fileRoot == nil, "regular file cannot substitute for cache directory")
+        let aliasRoot = await BackgroundCacheSizer.read(cache.appendingPathComponent("alias"))
+        check(aliasRoot == nil, "symlink root refused")
+        let cancelTask = Task { await BackgroundCacheSizer.read(cache, limits: .init(batch: 1, pause: 0.05)) }
+        try? await Task.sleep(for: .milliseconds(10))
+        cancelTask.cancel()
+        let cancelled = await cancelTask.value
+        check(cancelled == nil, "cancellation stops paced read without evidence")
+        let replacement = root.appendingPathComponent("replacement")
+        try! fm.createDirectory(at: replacement, withIntermediateDirectories: true)
+        let rootChange = await BackgroundCacheSizer.read(cache, limits: .init(batch: 97), sleep: { _ in
+            try FileManager.default.moveItem(at: cache, to: root.appendingPathComponent("old-cache"))
+            try FileManager.default.moveItem(at: replacement, to: cache)
+        })
+        check(rootChange == nil, "root replacement during yield cannot publish previous tree total")
+        defaults.set(Int64(100), forKey: CacheHealthRefresh.baselineKey)
+        let incompleteRefresh = CacheHealthRefresh(defaults: defaults) { await BackgroundCacheSizer.read(root.appendingPathComponent("old-cache"), limits: .init(entries: 1)) }
+        let noEvidence = await incompleteRefresh.measure()
+        check(noEvidence == nil && defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 100, "bounded incomplete traversal preserves health baseline")
+        let callerCancelled = CacheHealthRefresh(defaults: defaults) { try? await Task.sleep(for: .seconds(1)); return 0 }
+        let caller = Task { await callerCancelled.measure() }
+        await Task.yield(); caller.cancel()
+        let callerResult = await caller.value
+        check(callerResult == nil && defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 100, "cancelled caller cannot lower baseline")
         print("\(count) checks, \(failures) failures")
         exit(failures == 0 ? 0 : 1)
     }

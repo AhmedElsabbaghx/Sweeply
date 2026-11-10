@@ -160,13 +160,14 @@ final class HealthWatcher: ObservableObject {
     }
 
     nonisolated private static func readCompleteCacheSize() async -> Int64? {
-        await Task.detached(priority: .utility) {
-            let context = ScanContext()
-            let size = FS.size(of: FS.home.appendingPathComponent("Library/Caches"), context: context)
-            // A partial traversal could undercount. It cannot prove that the warning was resolved.
-            guard !context.isCancelled, context.snapshot.issueCount == 0 else { return nil }
-            return size
-        }.value
+        let worker = Task.detached(priority: .utility) {
+            await BackgroundCacheSizer.read(FS.home.appendingPathComponent("Library/Caches"))
+        }
+        return await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
     }
 
     private static func uptimeDays() -> Double {
