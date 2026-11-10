@@ -178,7 +178,7 @@ struct ItemRow: View {
             if showCheckbox {
                 Toggle("", isOn: $isOn).toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
-                    .accessibilityLabel("ضيف \(item.name) لمراجعة النقل للسلة")
+                    .accessibilityLabel(isOn ? "شيل \(item.name) من مراجعة النقل للسلة" : "ضيف \(item.name) لمراجعة النقل للسلة")
             }
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().frame(width: 24, height: 24)
@@ -448,7 +448,8 @@ private struct GroupSection: View {
                     }))
                     .toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
-                    .accessibilityLabel("اختار كل عناصر \(group.title)")
+                    .accessibilityLabel(group.items.allSatisfy { selected.contains($0.id) }
+                        ? "شيل اختيار عناصر \(group.title)" : "اختار كل عناصر \(group.title)")
                 Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(group.title).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
@@ -564,7 +565,7 @@ struct TrashActionBar: View {
             }
             .keyboardShortcut(selectAllShortcut ? KeyboardShortcut("a") : nil)
             .disabled(!reviewEnabled || selectableCount == 0 || working)
-            .help(selectAllShortcut ? "اختار الكل (⌘A)" : "اختار الكل")
+            .help((allPicked ? "شيل الاختيار" : "اختار الكل") + (selectAllShortcut ? " (⌘A)" : ""))
         }
     }
 
