@@ -70,3 +70,6 @@ zsh test-runaway-processes.sh
 
 # Fresh post-cleanup cache health evidence and stale-read ordering.
 zsh test-cache-health.sh
+
+# Resident app lifetime and explicit/system quit authorization.
+zsh test-app-lifetime.sh

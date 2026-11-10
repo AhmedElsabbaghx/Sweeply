@@ -20,6 +20,7 @@ struct SweeplyApp: App {
     var body: some Scene {
         Window("Sweeply", id: "main") {
             ContentView()
+                .modifier(ReopenWindowBridge(windowID: "main"))
                 .environmentObject(model)
                 .task {
                     AutoScanner.shared.start(model: model)
@@ -29,6 +30,7 @@ struct SweeplyApp: App {
                 .frame(minWidth: 1000, minHeight: 660)
         }
         .windowToolbarStyle(.unified(showsTitle: false))
+        .commands { ResidentAppCommands() }
 
         MenuBarExtra(isInserted: $menuBarEnabled) {
             MenuBarView().environmentObject(model)
@@ -77,12 +79,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         NSApp.setActivationPolicy(.regular)
+        if !flag { AppLifetime.shared.reopen() }
+        NSApp.activate(ignoringOtherApps: true)
         return true
     }
 
-    /// With the menu bar item on, closing the window keeps Sweeply running there.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !UserDefaults.standard.bool(forKey: Prefs.menuBar) && !LoginLaunch.startedInBackground
+    /// Closing the final window never terminates the monitor, even with the menu-bar icon hidden.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if AppLifetime.shared.shouldTerminate(event: NSAppleEventManager.shared().currentAppleEvent) {
+            return .terminateNow
+        }
+        // Dock/external ordinary Quit requests also hide rather than ending the process.
+        AppLifetime.hideToBackground()
+        return .terminateCancel
     }
 }
 

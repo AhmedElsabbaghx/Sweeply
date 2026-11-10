@@ -40,8 +40,7 @@ struct MenuBarView: View {
                 Spacer()
                 Button(action: showSettings) { Image(systemName: "gearshape") }
                     .accessibilityLabel("الإعدادات").help("الإعدادات")
-                Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
-                    .accessibilityLabel("اقفل Sweeply").help("اقفل Sweeply")
+                ExitSweeplyButton(compact: true)
             }
         }
         .padding(14)
@@ -334,7 +333,12 @@ struct SettingsView: View {
             Section("استثناءات الفحص") { ScanExclusionsView() }
             Section("شريط القوائم") {
                 Toggle("اعرض Sweeply في شريط القوائم", isOn: $menuBar)
-                Text("لما يكون شغّال، قفل الشباك مش بيقفل التطبيق، ويفضل في شريط القوائم.")
+                Text("قفل الشباك أو اختصار الإنهاء بيسيبه شغال في الخلفية، حتى لو أخفيت أيقونة شريط القوائم. للإنهاء الكامل استخدم زر «إنهاء Sweeply».")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("إنهاء التطبيق") {
+                ExitSweeplyButton()
+                Text("ده زر الإنهاء الكامل. تقدر كمان تستخدم الإنهاء الإجباري من النظام. إغلاق الماك أو إعادة تشغيله بيتم بشكل طبيعي.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("حماية الملفات المهمة") {
