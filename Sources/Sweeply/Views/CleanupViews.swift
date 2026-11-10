@@ -60,7 +60,8 @@ struct SmartScanView: View {
                 SavedResultActionBar { Task { await model.scanJunk(); refreshDisk() } }
             } else if model.junkScanned {
                 TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
-                               selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
+                               selectableCount: model.recommendedJunkIDs.count,
+                               allSelectableSelected: model.allRecommendedJunkSelected, onSelectAll: model.selectAllJunk)
                     .disabled(model.isScanningJunk || model.junkScan.isRestored || model.junkScan.scopeChanged)
             }
         }
@@ -206,7 +207,8 @@ struct JunkView: View {
                 SavedResultActionBar { Task { await model.scanJunk() } }
             } else {
                 TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
-                               selectableCount: model.junkCount, onSelectAll: model.selectAllJunk)
+                               selectableCount: model.recommendedJunkIDs.count,
+                               allSelectableSelected: model.allRecommendedJunkSelected, onSelectAll: model.selectAllJunk)
                     .disabled(!evidence.hasCurrentResult)
             }
         }

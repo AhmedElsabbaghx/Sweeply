@@ -148,9 +148,18 @@ final class AppModel: ObservableObject {
     var junkTotal: Int64 { junkGroups.reduce(0) { $0 + $1.total } }
     var junkCount: Int { junkGroups.reduce(0) { $0 + $1.items.count } }
 
+    // Bulk selection covers only recommended items, including its toggle state.
+    // Manually selected installers must not make an incomplete bulk selection look full.
+    var recommendedJunkIDs: Set<UUID> {
+        Set(junkGroups.flatMap { $0.items.filter(\.recommended).map(\.id) })
+    }
+    var allRecommendedJunkSelected: Bool {
+        !recommendedJunkIDs.isEmpty && recommendedJunkIDs.isSubset(of: junkSelected)
+    }
+
     func selectAllJunk(_ on: Bool) {
         // Installers and partly measured items are only ever ticked one by one.
-        junkSelected = on ? Set(junkGroups.flatMap { $0.items.filter(\.recommended).map(\.id) }) : []
+        junkSelected = on ? recommendedJunkIDs : []
     }
 
     func scanJunk() async {

@@ -481,6 +481,8 @@ struct TrashActionBar: View {
     var onDone: (TrashResult) -> Void = { _ in }
     /// How many items "select all" picks, and the handler that selects (true) or clears (false) them.
     var selectableCount = 0
+    /// Override when bulk selection covers a subset of the displayed items.
+    var allSelectableSelected: Bool? = nil
     var onSelectAll: ((Bool) -> Void)? = nil
     /// ⌘A is skipped on screens with a text field so it keeps selecting text there.
     var selectAllShortcut = true
@@ -553,7 +555,7 @@ struct TrashActionBar: View {
 
     @ViewBuilder private var selectAllButton: some View {
         if let onSelectAll {
-            let allPicked = selectableCount > 0 && items.count >= selectableCount
+            let allPicked = allSelectableSelected ?? (selectableCount > 0 && items.count >= selectableCount)
             Button {
                 onSelectAll(!allPicked)
             } label: {
