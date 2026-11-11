@@ -106,6 +106,7 @@ final class AppModel: ObservableObject {
     @Published var junkGroups: [CleanGroup] = []
     @Published var junkSelected: Set<UUID> = []
     @Published var junkScanned = false
+    let uninstallTransfer = UninstallTransfer()
     let junkScan = ScanCoordinator<[CleanGroup]>()
     let trashScan = ScanCoordinator<Int64?>()
     let performance = PerformanceCapture()

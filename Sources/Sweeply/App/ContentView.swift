@@ -110,7 +110,7 @@ struct ContentView: View {
         case .spaceLens: SpaceLensView()
         case .duplicates: DuplicatesView()
         case .trash: TrashView()
-        case .uninstaller: UninstallerView()
+        case .uninstaller: UninstallerView(transfer: model.uninstallTransfer)
         case .login: LoginItemsView()
         }
     }

@@ -487,8 +487,17 @@ struct TrashActionBar: View {
     var onSelectAll: ((Bool) -> Void)? = nil
     /// ⌘A is skipped on screens with a text field so it keeps selecting text there.
     var selectAllShortcut = true
+    var uninstallTransfer: UninstallTransfer? = nil
+    var onAdminDeclined: ((TrashResult) -> Void)? = nil
+
+    private struct UninstallReview {
+        let items: [CleanItem]
+        let validate: (() -> String?)?
+    }
 
     @State private var showConfirm = false
+    @State private var uninstallReview: UninstallReview?
+    @State private var retryValidation: (() -> String?)?
     @State private var working = false
     @State private var result: TrashResult?
     @State private var blockMessage: String?
@@ -526,7 +535,10 @@ struct TrashActionBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .sheet(isPresented: $showConfirm) {
-            ConfirmTrashSheet(items: reviewedItems) { run() }
+            let review = uninstallReview
+            ConfirmTrashSheet(items: review.map { FileActionValidator.normalized($0.items) } ?? reviewedItems) {
+                run(review)
+            }
                 .environment(\.layoutDirection, .rightToLeft)
         }
         .alert("مينفعش نكمّل", isPresented: Binding(get: { blockMessage != nil }, set: { if !$0 { blockMessage = nil } })) {
@@ -535,9 +547,9 @@ struct TrashActionBar: View {
             Text(blockMessage ?? "")
         }
         .alert(result.map { TrashResultPresentation.title(for: $0) } ?? "نتيجة النقل", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
-            if let pending = result?.needsAdmin, !pending.isEmpty {
+            if let pending = result, !pending.needsAdmin.isEmpty {
                 Button("اطلب صلاحية المدير وانقل للسلة") { runAsAdmin(pending) }
-                Button("لأ، سيبهم", role: .cancel) {}
+                Button("لأ، سيبهم", role: .cancel) { onAdminDeclined?(pending) }
             } else {
                 Button("تمام", role: .cancel) {}
             }
@@ -564,7 +576,7 @@ struct TrashActionBar: View {
                       systemImage: allPicked ? "checklist.unchecked" : "checklist.checked")
             }
             .keyboardShortcut(selectAllShortcut ? KeyboardShortcut("a") : nil)
-            .disabled(!reviewEnabled || selectableCount == 0 || working)
+            .disabled(!reviewEnabled || selectableCount == 0 || working || uninstallTransfer?.isRunning == true)
             .help((allPicked ? "شيل الاختيار" : "اختار الكل") + (selectAllShortcut ? " (⌘A)" : ""))
         }
     }
@@ -576,12 +588,19 @@ struct TrashActionBar: View {
 
     private var trashButton: some View {
         Button {
-            if let msg = validate?() { blockMessage = msg } else { showConfirm = true }
+            if let msg = validate?() {
+                blockMessage = msg
+            } else {
+                if uninstallTransfer != nil {
+                    uninstallReview = UninstallReview(items: items, validate: validate)
+                }
+                showConfirm = true
+            }
         } label: {
             Label("راجع وانقل للسلة", systemImage: "trash")
         }
         .buttonStyle(BrandButtonStyle())
-        .disabled(!reviewEnabled || items.isEmpty || working)
+        .disabled(!reviewEnabled || items.isEmpty || working || uninstallTransfer?.isRunning == true)
     }
 
     private var resultMessage: String {
@@ -605,41 +624,55 @@ struct TrashActionBar: View {
         return text
     }
 
-    private func runAsAdmin(_ pending: [CleanItem]) {
+    private func runAsAdmin(_ pending: TrashResult) {
         guard reviewEnabled, !working else {
             blockMessage = "النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ."
             return
         }
+        guard uninstallTransfer?.begin() != false else { return }
         working = true
+        let checkRetry = retryValidation ?? validate
         Task { @MainActor in
+            defer {
+                working = false
+                uninstallTransfer?.end()
+            }
             // Let the current alert close before the system operation may show its own UI.
             try? await Task.sleep(for: .milliseconds(400))
-            guard reviewEnabled, validate?() == nil else {
-                working = false; blockMessage = "النتيجة اتغيرت؛ افحص وراجع العناصر تاني."; return
+            guard reviewEnabled, checkRetry?() == nil else {
+                blockMessage = "النتيجة اتغيرت؛ افحص وراجع العناصر تاني."
+                onAdminDeclined?(pending)
+                return
             }
-            let r = await TrashService.moveToTrashAsAdministrator(pending)
-            working = false
+            let r = await TrashService.moveToTrashAsAdministrator(pending.needsAdmin)
             result = r
-            onDone(r)
+            // The uninstaller also reconciles any app moved in the ordinary part of this batch.
+            var combined = r
+            if uninstallTransfer != nil { combined.trashed.append(contentsOf: pending.trashed) }
+            onDone(combined)
         }
     }
 
-    private func run() {
+    private func run(_ review: UninstallReview?) {
         guard reviewEnabled, !working else {
             blockMessage = "النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ."
             return
         }
-        if let message = validate?() { blockMessage = message; return }
-        let snapshot = items
+        let checkReview = review?.validate ?? validate
+        if let message = checkReview?() { blockMessage = message; return }
+        let snapshot = review?.items ?? items
         let before: (@Sendable ([CleanItem]) -> Void)? = before
+        guard uninstallTransfer?.begin() != false else { return }
         working = true
         Task {
             let r = await Task.detached { () -> TrashResult in
                 return TrashService.moveToTrash(snapshot, before: before)
             }.value
             working = false
+            retryValidation = r.needsAdmin.isEmpty ? nil : checkReview
             result = r
             onDone(r)
+            uninstallTransfer?.end()
         }
     }
 }

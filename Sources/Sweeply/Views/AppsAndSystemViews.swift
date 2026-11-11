@@ -3,7 +3,23 @@ import AppKit
 
 // MARK: - Uninstaller
 
+/// Shared across visits to this pane so a running transfer cannot be replaced
+/// by leaving the pane and opening it again.
+@MainActor
+final class UninstallTransfer: ObservableObject {
+    @Published private(set) var isRunning = false
+
+    func begin() -> Bool {
+        guard !isRunning else { return false }
+        isRunning = true
+        return true
+    }
+
+    func end() { isRunning = false }
+}
+
 struct UninstallerView: View {
+    @ObservedObject var transfer: UninstallTransfer
     @State private var apps: [AppInfo] = []
     @StateObject private var appJob = ScanCoordinator<[AppInfo]>()
     @StateObject private var leftoverJob = ScanCoordinator<[CleanItem]>()
@@ -25,13 +41,20 @@ struct UninstallerView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .uninstaller) {
-                Button { Task { await load() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(loading)
+                Button { Task { await load() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(loading || transfer.isRunning)
             }
-            ScanExclusionsView()
+            if transfer.isRunning {
+                Label("إزالة تطبيق شغّالة. استنى النتيجة قبل ما تختار تطبيق تاني.", systemImage: "clock")
+                    .font(.callout).foregroundStyle(Theme.secondaryText)
+                    .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+            ScanExclusionsView().disabled(transfer.isRunning)
             ScanStatusView(scan: appJob, scope: "قايمة التطبيقات", compact: chosen != nil && !loading)
+                .disabled(transfer.isRunning)
             // Two expanded status cards can leave no usable review row at minimum height.
             // Keep the outcome, scope warning and issue details visible without repeating the explanation.
             ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق", compact: chosen != nil && !loadingLeftovers)
+                .disabled(transfer.isRunning)
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     TextField("دوّر على تطبيق", text: $search)
@@ -40,7 +63,10 @@ struct UninstallerView: View {
                     if loading {
                         ScanningView(text: "بجمع التطبيقات…")
                     } else {
-                        List(filtered, selection: Binding(get: { chosen?.id }, set: { id in pick(apps.first { $0.id == id }) })) { app in
+                        List(filtered, selection: Binding(get: { chosen?.id }, set: { id in
+                            guard !transfer.isRunning else { return }
+                            pick(apps.first { $0.id == id })
+                        })) { app in
                             HStack(spacing: 10) {
                                 Image(nsImage: app.icon).resizable().frame(width: 28, height: 28).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -58,12 +84,18 @@ struct UninstallerView: View {
                     }
                 }
                 .frame(width: 320)
+                .disabled(transfer.isRunning)
                 Divider()
-                detail.frame(maxWidth: .infinity)
+                VStack(spacing: 0) {
+                    detail
+                    // Keep the alert mounted after the selected app leaves the list.
+                    actionBar(for: chosen, token: pickID)
+                }
+                .frame(maxWidth: .infinity)
             }
         }
         .onChange(of: leftoversLocked) { _, locked in if locked { selected = [] } }
-        .task { if apps.isEmpty { await load() } }
+        .task(id: transfer.isRunning) { if apps.isEmpty && !transfer.isRunning { await load() } }
         .onDisappear { appJob.cancel(); leftoverJob.cancel(); pickID = UUID() }
     }
 
@@ -90,27 +122,41 @@ struct UninstallerView: View {
                 if loadingLeftovers {
                     ScanningView(text: "بدوّر على بواقي التطبيق…")
                 } else {
-                    ItemChecklist(items: leftovers, selected: $selected, selectionEnabled: !leftoversLocked)
+                    ItemChecklist(items: leftovers, selected: $selected, selectionEnabled: !leftoversLocked && !transfer.isRunning)
                 }
-                TrashActionBar(items: leftovers.filter { selected.contains($0.id) },
-                               validate: { app.isRunning ? "\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني." : nil },
-                               onDone: { r in
-                    if r.trashed.contains(app.url) {
-                        apps.removeAll { $0.id == app.id }
-                        chosen = nil
-                    } else {
-                        pick(app)
-                    }
-                },
-                               selectableCount: leftovers.count,
-                               onSelectAll: { on in selected = on ? Set(leftovers.map(\.id)) : [] },
-                               selectAllShortcut: false)
-                    .disabled(leftoversLocked)
             }
         } else {
             EmptyStateView(symbol: "app.dashed", title: "اختار تطبيق",
                            message: "هنعرض التطبيق والملفات اللي قدرنا نربطها بيه للمراجعة. الملفات المشتركة أو غير المؤكدة مش بنقترح إزالتها. تطبيقات آبل مش بتظهر هنا.")
         }
+    }
+
+    private func actionBar(for app: AppInfo?, token: UUID) -> some View {
+        let finish: (TrashResult) -> Void = { result in
+            guard let app, pickID == token else { return }
+            if result.trashed.contains(where: { $0.standardizedFileURL.path == app.url.standardizedFileURL.path }) {
+                apps.removeAll { $0.id == app.id }
+                pick(nil)
+            } else {
+                pick(app)
+            }
+        }
+        return TrashActionBar(items: leftovers.filter { selected.contains($0.id) },
+                              validate: {
+                                  guard let app, pickID == token, !leftoversLocked else {
+                                      return "النتيجة اتغيّرت. افحص التطبيق تاني قبل التنفيذ."
+                                  }
+                                  return app.isRunning ? "\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني." : nil
+                              },
+                              onDone: { result in
+                                  if result.needsAdmin.isEmpty { finish(result) }
+                              },
+                              selectableCount: leftovers.count,
+                              onSelectAll: { on in selected = on ? Set(leftovers.map(\.id)) : [] },
+                              selectAllShortcut: false,
+                              uninstallTransfer: transfer,
+                              onAdminDeclined: finish)
+            .disabled(app == nil || leftoversLocked)
     }
 
     private func pick(_ app: AppInfo?) {
@@ -120,8 +166,9 @@ struct UninstallerView: View {
         let previous = leftoverTask
         leftoverTask = Task {
             await previous?.value
-            guard pickID == token, let app else { return }
+            guard pickID == token else { return }
             leftoverJob.reset()
+            guard let app else { return }
             let report = await leftoverJob.run { AppUninstaller.leftovers(for: app, context: $0) }
             guard pickID == token else { return }
             leftovers = report.outcome == .cancelled ? [] : report.value
@@ -130,6 +177,7 @@ struct UninstallerView: View {
     }
 
     private func load() async {
+        guard !transfer.isRunning else { return }
         pick(nil)
         let report = await appJob.run { AppUninstaller.listApps(context: $0) }
         apps = report.outcome == .cancelled ? [] : report.value
