@@ -19,6 +19,24 @@ struct JournalEntry: Identifiable, Codable {
     var originalUninstallProof: UninstallProof? = nil
 
     var canRestore: Bool { status == .moved && trashURL != nil && trashSnapshot != nil }
+    var isSystemServiceMove: Bool {
+        originalUninstallProof?.match == .service
+            && originalUninstallProof?.services?.first?.requiresAdministrator == true
+    }
+
+    /// Finder is only shown the exact, still matching entry. This does not move a file
+    /// or change the journal's recorded outcome.
+    func verifiedServiceTrashURL(in trashRoot: URL) -> URL? {
+        guard isSystemServiceMove, canRestore, let url = trashURL, let snapshot = trashSnapshot,
+              url.isFileURL, trashRoot.isFileURL,
+              trashRoot.standardizedFileURL.path == trashRoot.resolvingSymlinksInPath().path,
+              url.deletingLastPathComponent().standardizedFileURL.path == trashRoot.standardizedFileURL.path,
+              snapshot.isRegularFile, let current = try? FileSnapshot.read(url),
+              snapshot.matchesTrashSnapshot(current),
+              originalSnapshot?.matchesTrashSnapshot(current) == true else { return nil }
+        return url
+    }
+
     var statusTitle: String {
         switch status {
         case .planned: "العملية محتاجة مراجعة — قد تكون اتقطعت"

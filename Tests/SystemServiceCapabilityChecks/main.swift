@@ -102,5 +102,25 @@ try FileManager.default.createSymbolicLink(at: link, withDestinationURL: reviewe
 let symlink = BrowserFileIO.readIndex(link, home: trash, maxBytes: 1_048_576,
                                       context: context, searchOnlyParent: true)
 expect(symlink == .failure(.unsafePath), "search-only read refuses a substituted symlink")
+
+let reviewedSnapshot = try FileSnapshot.read(reviewed)
+let recordedAt = Date()
+var entry = JournalEntry(schemaVersion: 1, id: UUID(), batchID: UUID(), originalURL: path,
+                         originalSnapshot: reviewedSnapshot, size: reviewedSnapshot.size,
+                         createdAt: recordedAt, updatedAt: recordedAt, status: .moved,
+                         trashURL: reviewed, trashSnapshot: reviewedSnapshot, originalUninstallProof: proof)
+expect(entry.verifiedServiceTrashURL(in: trash) == reviewed, "Finder reveals the exact recorded service only")
+expect(entry.verifiedServiceTrashURL(in: root) == nil, "Finder refuses items outside the direct Trash root")
+entry.status = .restoring
+expect(entry.verifiedServiceTrashURL(in: trash) == nil, "Finder does not offer a move with an uncertain restore outcome")
+entry.status = .moved
+entry.originalUninstallProof = nil
+expect(entry.verifiedServiceTrashURL(in: trash) == nil, "ordinary journal entries do not use service recovery")
+entry.originalUninstallProof = proof
+entry.trashURL = link
+expect(entry.verifiedServiceTrashURL(in: trash) == nil, "Finder refuses a symbolic-link replacement")
+entry.trashURL = reviewed
+try Data("changed service".utf8).write(to: reviewed)
+expect(entry.verifiedServiceTrashURL(in: trash) == nil, "Finder refuses changed service contents")
 print("\(total) checks, \(failed) failures")
 exit(failed == 0 ? 0 : 1)

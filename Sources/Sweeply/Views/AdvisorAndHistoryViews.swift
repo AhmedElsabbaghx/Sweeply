@@ -269,11 +269,21 @@ struct CleanupHistoryView: View {
                                     Task { await restore(entry.id) }
                                 }
                                 .disabled(restoring)
+                                if entry.isSystemServiceMove {
+                                    Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
+                                        .buttonStyle(.borderless)
+                                        .disabled(restoring)
+                                }
                             }
                         }
                     }
                     .padding(.vertical, 10)
                     .glassRowBackground()
+                    .accessibilityActions {
+                        if entry.canRestore && entry.isSystemServiceMove && !restoring {
+                            Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
+                        }
+                    }
                 }
                 .listStyle(.inset)
                 .scrollContentBackground(.hidden)
@@ -286,6 +296,14 @@ struct CleanupHistoryView: View {
             }
             Button("تمام", role: .cancel) { adminRestoreID = nil }
         } message: { Text(message ?? "") }
+    }
+
+    private func revealService(_ entry: JournalEntry) {
+        guard let url = entry.verifiedServiceTrashURL(in: FS.home.appendingPathComponent(".Trash")) else {
+            message = "مقدرناش نحدد نفس ملف الخدمة في السلة. ممكن يكون اتنقل أو اتغير."
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     private func reload() async {

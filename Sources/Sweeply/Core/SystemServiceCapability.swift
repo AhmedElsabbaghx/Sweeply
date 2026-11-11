@@ -129,7 +129,7 @@ enum SystemServiceCapability {
             data = try BrowserFileIO.readIndex(item.url, home: item.url.deletingLastPathComponent(),
                 maxBytes: 1_048_576, context: ScanContext(exclusions: .current), searchOnlyParent: true).get()
         } catch {
-            return "تعذرت قراءة محتوى ملف الخدمة في السلة؛ الاسترجاع متوقف."
+            return "تعذرت قراءة محتوى ملف الخدمة في السلة. تقدر تعرض الملف في فايندر من سجل التنظيف وتستعيده يدويًا."
         }
         guard let dict = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
               dict["Label"] as? String == service.label,
