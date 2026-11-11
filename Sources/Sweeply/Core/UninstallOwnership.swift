@@ -249,20 +249,35 @@ struct ApplicationInventory: Sendable {
 }
 
 struct UninstallProof: Codable, Hashable, Sendable {
-    enum Match: String, Codable { case appBundle, bundleIdentifier, displayName }
+    enum Match: String, Codable { case appBundle, bundleIdentifier, displayName, service }
     let ownerURL: URL
     let ownerBundleID: String
     let ownerSnapshot: FileSnapshot
     let infoSnapshot: FileSnapshot
     let applicationRoots: [URL]
     let library: URL
-    let place: String
-    let match: Match
+    var place: String
+    var match: Match
+    var services: [UninstallService]? = nil
+    var serviceRoots: [UninstallServiceRoot]? = nil
+    var serviceCoverageComplete: Bool? = nil
 
     func refusal(for item: CleanItem) -> String? {
         guard ownerSnapshot.matches(ownerURL), infoSnapshot.matches(ownerURL.appendingPathComponent("Contents/Info.plist")),
               let owner = try? ApplicationInventory.metadata(ownerURL), owner.bundleID == ownerBundleID else {
             return "التطبيق أو بيانات هويته اتغيرت بعد المراجعة؛ افحصه تاني."
+        }
+        if owner.bundleID.lowercased().hasPrefix("com.apple.") || AppRemovalPlan.isAppleSigned(ownerURL) {
+            return "تطبيق أو مكون من Apple؛ محمي من الإزالة."
+        }
+        if match == .displayName { return "تطابق اسم الملف وحده مش دليل كافي للملكية؛ العنصر للمعلومة فقط." }
+        if services != nil, let reason = UninstallServices.fresh(self) { return reason }
+        if services != nil, match == .bundleIdentifier,
+           let reason = UninstallPersonalData.refusal(item.url) { return reason }
+        if match == .service {
+            guard let service = services?.first, service.canStop, service.plist == item.url,
+                  service.snapshot == item.snapshot else { return "الخدمة مش مطابقة لخطة الإزالة." }
+            return nil
         }
         if match == .appBundle {
             return item.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path ? nil : "مسار التطبيق مش مطابق لخطة الإزالة."

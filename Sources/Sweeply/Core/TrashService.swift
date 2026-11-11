@@ -8,6 +8,18 @@ struct TrashResult {
     var warnings: [String] = []
     /// Items macOS refused for lack of permission (e.g. apps installed as root); root-owned applications can be explicitly retried with temporary system authorization.
     var needsAdmin: [CleanItem] = []
+
+    /// An explicit retry is still the same reviewed uninstall. Preserve the
+    /// ordinary phase's successes, failures, uncertainty and service warnings.
+    func completingAdministratorRetry(with retry: TrashResult) -> TrashResult {
+        var combined = retry
+        combined.trashed = trashed + retry.trashed
+        combined.failed = failed + retry.failed
+        combined.uncertain = uncertain + retry.uncertain
+        combined.freed += freed
+        combined.warnings = warnings + retry.warnings
+        return combined
+    }
 }
 
 enum TrashService {
@@ -21,7 +33,8 @@ enum TrashService {
                             before: (@Sendable ([CleanItem]) -> Void)? = nil,
                             journal: OperationJournal = .shared,
                             trashRoot: URL = trashURL,
-                            move: ((URL) throws -> URL?)? = nil) -> TrashResult {
+                            move: ((URL) throws -> URL?)? = nil,
+                            serviceRunner: LoginItemsService.Runner = UninstallServices.runCommand) -> TrashResult {
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
@@ -30,7 +43,24 @@ enum TrashService {
         }
         let selection = FileActionValidator.normalized(items)
         let batchID = UUID()
-        for item in selection {
+        let preparation = UninstallServices.prepare(items, journal: journal, runner: serviceRunner, batchID: batchID)
+        result.warnings += preparation.warnings
+        for reviewed in selection {
+            var item = reviewed
+            // A confirmed earlier service-plist move is the only accepted reason
+            // for that entry to disappear from this batch's service inventory.
+            if item.uninstallProof?.match != .service {
+                item.uninstallProof?.services?.removeAll { service in result.trashed.contains(service.plist) }
+            }
+            let serviceBlock = items.compactMap { related -> String? in
+                guard FileActionValidator.covers(item.url, related.url),
+                      let owner = related.uninstallProof?.ownerURL.path else { return nil }
+                return preparation.blocked[owner]
+            }.first
+            if let reason = serviceBlock {
+                if let id = try? journal.plan(item, batchID: batchID) { try? journal.failed(id, message: reason) }
+                result.failed.append((item.url, reason)); continue
+            }
             if let why = operationReason(item.url) ?? FileActionValidator.identityReason(item) {
                 result.failed.append((item.url, why)); continue
             }
@@ -43,7 +73,8 @@ enum TrashService {
             var attempted = false
             do {
                 before?([item])
-                if let why = operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
+                if let why = UninstallServices.executionRefusal(item, selection: items, runner: serviceRunner)
+                    ?? operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
                     throw JournalError(text: why)
                 }
                 let destination: URL?
@@ -101,7 +132,10 @@ enum TrashService {
         let selection = FileActionValidator.normalized(items)
         let batchID = UUID()
         for item in selection {
-            let refusal = await Task.detached { operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) }.value
+            let refusal = await Task.detached {
+                UninstallServices.executionRefusal(item, selection: items, runner: UninstallServices.runCommand)
+                    ?? operationReason(item.url) ?? FileActionValidator.reason(item, selection: items)
+            }.value
             if let why = refusal { result.failed.append((item.url, why)); continue }
             let entryID: UUID
             do { entryID = try journal.plan(item, batchID: batchID) }
@@ -175,7 +209,8 @@ enum TrashService {
         }
         let batchID = UUID()
         for item in FileActionValidator.normalized(items) {
-            if let why = operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
+            if let why = UninstallServices.executionRefusal(item, selection: items, runner: UninstallServices.runCommand)
+                ?? operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
                 result.failed.append((item.url, why)); continue
             }
             let id: UUID

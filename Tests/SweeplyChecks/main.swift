@@ -198,7 +198,9 @@ final class SafetyChecks {
         for item in items {
             let decoded = try JSONDecoder().decode(CleanItem.self, from: JSONEncoder().encode(item))
             expectEqual(decoded.uninstallProof, item.uninstallProof)
-            expectNil(FileActionValidator.reason(decoded, selection: items))
+            if decoded.uninstallProof?.match == .displayName {
+                expectNotNil(FileActionValidator.reason(decoded, selection: items))
+            } else { expectNil(FileActionValidator.reason(decoded, selection: items)) }
         }
         expectEqual(items.first { $0.url.lastPathComponent == app.name }?.detail?.contains("اسم فقط"), true)
     }
@@ -433,13 +435,13 @@ final class SafetyChecks {
         expectEqual(unrelated?.recommended, false)
         expectEqual(unrelated?.detail?.contains("عميقة"), true)
         expectNil(unrelated.flatMap { $0.uninstallProof?.refusal(for: $0) })
-        expectEqual(reviewed.uninstallProof?.refusal(for: reviewed)?.contains("تطبيق تاني"), true)
+        expectEqual(reviewed.uninstallProof?.refusal(for: reviewed)?.contains("اسم الملف"), true)
         let calls = InvocationCounter()
         let result = TrashService.moveToTrash([reviewed], journal: OperationJournal(directory: root.appendingPathComponent("journal")),
                                             move: { _ in calls.increment(); throw CocoaError(.fileWriteUnknown) })
         expectEqual(calls.value, 0)
         expectEqual(result.failed.count, 1)
-        expectEqual(result.failed.first?.reason.contains("تطبيق تاني"), true)
+        expectEqual(result.failed.first?.reason.contains("اسم الملف"), true)
         expectEqual(FileManager.default.fileExists(atPath: named.path), true)
         expectEqual(AppUninstaller.listApps(roots: [apps]).map(\.url), [app.url])
     }

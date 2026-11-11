@@ -645,10 +645,8 @@ struct TrashActionBar: View {
                 return
             }
             let r = await TrashService.moveToTrashAsAdministrator(pending.needsAdmin)
-            result = r
-            // The uninstaller also reconciles any app moved in the ordinary part of this batch.
-            var combined = r
-            if uninstallTransfer != nil { combined.trashed.append(contentsOf: pending.trashed) }
+            let combined = uninstallTransfer == nil ? r : pending.completingAdministratorRetry(with: r)
+            result = combined
             onDone(combined)
         }
     }
@@ -697,6 +695,21 @@ struct ConfirmTrashSheet: View {
                 }
             }
             List {
+                let services = Array(Set(items.flatMap { $0.uninstallProof?.services ?? [] })).sorted { $0.plist.path < $1.plist.path }
+                if !services.isEmpty {
+                    Section("الخدمات قبل نقل الملفات") {
+                        ForEach(services, id: \.plist) { service in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(service.label)
+                                Text(service.canStop ? "إيقاف وإلغاء تسجيل؛ النقل متوقف لو فشل التحقق." : service.refusal ?? "الإيقاف غير متاح؛ النقل متوقف.")
+                                    .font(.caption).foregroundStyle(Theme.warningText)
+                                Text(service.plist.path).font(.caption).environment(\.layoutDirection, .leftToRight)
+                            }
+                        }
+                        Text("استرجاع الملفات من السجل مش بيعيد تشغيل الخدمات أو تسجيلها تلقائيًا. النتيجة تخص العناصر المختارة فقط.")
+                            .font(.caption)
+                    }
+                }
                 ForEach(allowed) { item in
                     HStack {
                         Text(item.url.path.replacingOccurrences(of: FS.home.path, with: "~"))

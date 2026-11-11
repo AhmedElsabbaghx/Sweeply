@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 struct JournalEntry: Identifiable, Codable {
-    enum Status: String, Codable { case planned, moved, failed, restoring, restored, untracked }
+    enum Status: String, Codable { case planned, moved, failed, restoring, restored, untracked, serviceStopped }
     let schemaVersion: Int
     let id: UUID
     let batchID: UUID
@@ -26,6 +26,7 @@ struct JournalEntry: Identifiable, Codable {
         case .restoring: "الاسترجاع محتاج مراجعة — قد يكون اتقطع"
         case .restored: "اترجع"
         case .untracked: "اتنقل؛ الاسترجاع التلقائي غير متاح"
+        case .serviceStopped: "الخدمة وقفت واتلغى تسجيلها؛ ده مش نقل ملف"
         }
     }
 }
@@ -104,6 +105,19 @@ final class OperationJournal: @unchecked Sendable {
 
     func failed(_ id: UUID, message: String) throws {
         try update(id) { entry in entry.status = .failed; entry.message = message }
+    }
+
+    func planService(_ service: UninstallService, batchID: UUID) throws -> UUID {
+        let item = CleanItem(url: service.plist, size: service.snapshot.size, snapshot: service.snapshot)
+        let id = try plan(item, batchID: batchID)
+        try update(id) { entry in
+            entry.message = "إيقاف خدمة: " + service.label + "؛ الاسترجاع للسلة بيرجّع الملف فقط، مش تسجيل الخدمة."
+        }
+        return id
+    }
+
+    func serviceStopped(_ id: UUID) throws {
+        try update(id) { $0.status = .serviceStopped }
     }
 
     func listing() throws -> JournalListing {

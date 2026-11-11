@@ -22,7 +22,7 @@ struct UninstallerView: View {
     @ObservedObject var transfer: UninstallTransfer
     @State private var apps: [AppInfo] = []
     @StateObject private var appJob = ScanCoordinator<[AppInfo]>()
-    @StateObject private var leftoverJob = ScanCoordinator<[CleanItem]>()
+    @StateObject private var leftoverJob = ScanCoordinator<AppRemovalPlan>()
     @ObservedObject private var exclusions = ScanExclusions.shared
     @State private var leftoverTask: Task<Void, Never>?
     @State private var pickID = UUID()
@@ -30,6 +30,7 @@ struct UninstallerView: View {
     @State private var search = ""
     @State private var chosen: AppInfo?
     @State private var leftovers: [CleanItem] = []
+    @State private var removalPlan = AppRemovalPlan()
     @State private var selected: Set<UUID> = []
     private var loadingLeftovers: Bool { leftoverJob.isRunning }
     private var leftoversLocked: Bool { loadingLeftovers || loading || leftoverJob.report?.outcome == .cancelled || leftoverJob.scopeChanged }
@@ -115,13 +116,14 @@ struct UninstallerView: View {
                     Spacer()
                 }
                 .padding(18)
-                Text("بيانات التطبيق وإعداداته مش مختارة تلقائيًا. راجعها واختارها بنفسك لو عايز تشيلها.")
+                Text("المكتشف مش معناه إنه محدد للإزالة. راجع الملفات والخدمات قبل الاختيار؛ مفيش اختيار تلقائي، ومفيش حذف نهائي.")
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.bottom, 12)
                 if loadingLeftovers {
                     ScanningView(text: "بدوّر على بواقي التطبيق…")
                 } else {
+                    removalNotes
                     ItemChecklist(items: leftovers, selected: $selected, selectionEnabled: !leftoversLocked && !transfer.isRunning)
                 }
             }
@@ -129,6 +131,46 @@ struct UninstallerView: View {
             EmptyStateView(symbol: "app.dashed", title: "اختار تطبيق",
                            message: "هنعرض التطبيق والملفات اللي قدرنا نربطها بيه للمراجعة. الملفات المشتركة أو غير المؤكدة مش بنقترح إزالتها. تطبيقات آبل مش بتظهر هنا.")
         }
+    }
+
+    private var removalNotes: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("مكتشف: \(leftovers.count + removalPlan.observations.count) عنصر • محدد: \(selected.count) • خدمات مرتبطة: \(removalPlan.services.count)")
+                .font(.caption).monospacedDigit()
+            if !removalPlan.servicesComplete {
+                Label("حصر الخدمات ناقص؛ النقل متوقف لحين فحص كامل.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(Theme.warningText)
+            }
+            DisclosureGroup("الملفات المحفوظة والخدمات وحدود الفحص") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(removalPlan.services, id: \.plist) { service in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(service.label).font(.headline)
+                                Text(service.evidence)
+                                Text(service.canStop ? "هيتوقف ويتلغى تسجيله قبل نقل أي ملف مرتبط. استرجاع الملف مش بيعيد تشغيل الخدمة تلقائيًا." : service.refusal ?? "الإيقاف غير متاح")
+                                    .foregroundStyle(service.canStop ? Theme.secondaryText : Theme.warningText)
+                                Text(service.program.path).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+                            }
+                        }
+                        ForEach(removalPlan.observations) { item in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.url.lastPathComponent).font(.headline)
+                                Text(item.url.path).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+                                Text(item.size.map { "الحجم المقاس: " + $0.bytes } ?? "الحجم غير مقاس")
+                                Text(item.evidence)
+                                Text("محفوظ: " + item.refusal).foregroundStyle(Theme.warningText)
+                            }
+                        }
+                        Text("التغطية محدودة بالمسارات المقروءة. بيانات الدعم والمشاريع والحاويات المشتركة محفوظة. خدمات النظام وتسجيلات الخدمات داخل الحزمة محتاجة أداة الإزالة الأصلية؛ مش بنعرضها كإزالة مكتملة.")
+                        Text("إصلاح الاتصال مش منفذ: مفيش دليل يثبت السطور اللي التطبيق عدّلها. ملف الاتصال والشهادات وإعدادات الأمان مش هتتغير.")
+                    }
+                    .font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(6)
+                }.frame(height: 160)
+            }.font(.caption)
+        }
+        .padding(.horizontal, 18).padding(.bottom, 8)
+        .layoutPriority(1)
     }
 
     private func actionBar(for app: AppInfo?, token: UUID) -> some View {
@@ -146,6 +188,11 @@ struct UninstallerView: View {
                                   guard let app, pickID == token, !leftoversLocked else {
                                       return "النتيجة اتغيّرت. افحص التطبيق تاني قبل التنفيذ."
                                   }
+                                  if !removalPlan.servicesComplete { return "حصر الخدمات مش مكتمل؛ افحص التطبيق تاني." }
+                                  let relevant = leftovers.filter { selected.contains($0.id) }.flatMap { $0.uninstallProof?.services ?? [] }
+                                  if let service = relevant.first(where: { !$0.canStop }) {
+                                      return "النقل متوقف لحماية الخدمة " + service.label + ": " + (service.refusal ?? "الإيقاف غير متاح.")
+                                  }
                                   return app.isRunning ? "\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني." : nil
                               },
                               onDone: { result in
@@ -160,7 +207,7 @@ struct UninstallerView: View {
     }
 
     private func pick(_ app: AppInfo?) {
-        chosen = app; leftovers = []; selected = []
+        chosen = app; leftovers = []; removalPlan = AppRemovalPlan(); selected = []
         let token = UUID(); pickID = token
         leftoverJob.cancel()
         let previous = leftoverTask
@@ -169,10 +216,11 @@ struct UninstallerView: View {
             guard pickID == token else { return }
             leftoverJob.reset()
             guard let app else { return }
-            let report = await leftoverJob.run { AppUninstaller.leftovers(for: app, context: $0) }
+            let report = await leftoverJob.run { AppRemovalPlan.inspect(app, context: $0) }
             guard pickID == token else { return }
-            leftovers = report.outcome == .cancelled ? [] : report.value
-            selected = report.outcome == .completed ? Set(leftovers.filter(\.recommended).map(\.id)) : []
+            removalPlan = report.outcome == .cancelled ? AppRemovalPlan() : report.value
+            leftovers = removalPlan.items
+            selected = []
         }
     }
 

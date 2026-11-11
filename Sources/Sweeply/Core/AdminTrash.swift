@@ -120,6 +120,9 @@ enum AdminTrash {
               (try? FileSnapshot.read(r.preferences)) == r.preferencesSnapshot else {
             throw JournalError(text: "المسار أو إعدادات الحماية اتغيرت أثناء طلب الصلاحية.")
         }
+        if !r.restoring, let refusal = UninstallServices.executionRefusal(r.item, selection: r.selection, runner: UninstallServices.runCommand) {
+            throw JournalError(text: refusal)
+        }
         let source = r.item.url
         let policyTarget = r.restoring ? r.destination : source
         if let why = SafetyGuard.reason(policyTarget) ?? SafetyGuard.reason(source) ?? SafetyGuard.criticalInsideReason(source)
