@@ -15,6 +15,8 @@ struct SavedResultActionBar: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.secondary.opacity(0.25)))
         .padding(.horizontal, 16).padding(.vertical, 10)
+        // Reserve room before the results list without forcing the split view's fitting height.
+        .layoutPriority(1)
     }
 
     private var explanation: some View {
@@ -23,14 +25,12 @@ struct SavedResultActionBar: View {
                 .font(.headline)
             Text("دي نتيجة محفوظة والملفات ممكن تكون اتغيّرت. بعد الفحص تقدر تراجع العناصر المتاحة وتختار؛ مفيش نقل تلقائي للسلة.")
                 .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var rescanButton: some View {
         Button(action: rescan) {
             Label("افحص من جديد عشان تختار", systemImage: "arrow.clockwise")
-                .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(.borderedProminent).controlSize(.large)
         .accessibilityHint("بيبدأ فحص جديد فقط، من غير اختيار أو نقل ملفات تلقائيًا.")
