@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable, Hashable {
-    case smart, advisor, history, monitor, junk, browserCache, large, spaceLens, duplicates, trash, uninstaller, login
+    case smart, advisor, history, monitor, junk, browserCache, premiereCache, large, spaceLens, duplicates, trash, uninstaller, login
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .monitor: "مراقب النظام"
         case .junk: "ملفات النظام الزايدة"
         case .browserCache: "كاش المتصفحات"
+        case .premiereCache: "كاش بريمير"
         case .large: "ملفات كبيرة وقديمة"
         case .spaceLens: "خريطة المساحة"
         case .duplicates: "ملفات مكررة"
@@ -30,6 +31,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .monitor: "استهلاك المعالج والذاكرة والديسك لحظة بلحظة"
         case .browserCache: "مسارات كاش معروفة لكل متصفح وملف شخصي، بمراجعتك اليدوية"
         case .junk: "كاش وسجلات وملفات مؤقتة ممكن تتشال بأمان"
+        case .premiereCache: "اعرف مساحة كاش الوسائط ومكانه"
         case .large: "الملفات اللي واخدة مساحة كبيرة أو مستخدمتهاش من زمان"
         case .spaceLens: "شوف إيه اللي واكل الديسك فولدر فولدر"
         case .duplicates: "نسخ متطابقة من نفس الملف"
@@ -47,6 +49,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .monitor: "gauge.with.dots.needle.67percent"
         case .junk: "wind"
         case .browserCache: "globe"
+        case .premiereCache: "film"
         case .large: "externaldrive.fill"
         case .spaceLens: "chart.bar.doc.horizontal"
         case .duplicates: "square.on.square"
@@ -64,6 +67,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .monitor: Color(red: 0.36, green: 0.42, blue: 0.95)
         case .junk: Color(red: 0.12, green: 0.66, blue: 0.82)
         case .browserCache: Color(red: 0.25, green: 0.60, blue: 0.90)
+        case .premiereCache: Color(red: 0.62, green: 0.52, blue: 0.92)
         case .large: Color(red: 0.95, green: 0.55, blue: 0.20)
         case .spaceLens: Color(red: 0.13, green: 0.55, blue: 0.78)
         case .duplicates: Color(red: 0.62, green: 0.40, blue: 0.92)
@@ -106,6 +110,7 @@ struct ContentView: View {
         case .monitor: MonitorView()
         case .junk: JunkView()
         case .browserCache: BrowserCacheView()
+        case .premiereCache: PremiereCacheView()
         case .large: LargeFilesView()
         case .spaceLens: SpaceLensView()
         case .duplicates: DuplicatesView()

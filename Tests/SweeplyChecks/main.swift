@@ -13,6 +13,73 @@ final class SafetyChecks {
         try FileManager.default.removeItem(at: root)
     }
 
+    func testPremiereCacheMeasuresOnlyKnownRegularFiles() throws {
+        let fm = FileManager.default
+        let cache = PremiereCacheScanner.folder(in: root)
+        let nested = cache.appendingPathComponent("nested")
+        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+        let audio = cache.appendingPathComponent("audio.CFA")
+        let peak = nested.appendingPathComponent("waveform.pek")
+        let project = cache.appendingPathComponent("editing.prproj")
+        let content = Data(repeating: 23, count: 8192)
+        for file in [audio, peak, project] { try content.write(to: file) }
+        let newest = Date(timeIntervalSince1970: 1_700_000_200)
+        try fm.setAttributes([.modificationDate: newest.addingTimeInterval(-100)], ofItemAtPath: audio.path)
+        try fm.setAttributes([.modificationDate: newest], ofItemAtPath: peak.path)
+        try fm.linkItem(at: audio, to: cache.appendingPathComponent("same-audio.cfa"))
+        try fm.createSymbolicLink(at: cache.appendingPathComponent("project.ims"), withDestinationURL: project)
+        try fm.createSymbolicLink(at: cache.appendingPathComponent("duplicate-folder"), withDestinationURL: nested)
+
+        let context = ScanContext()
+        let summary = PremiereCacheScanner.scan(home: root, context: context)
+        expectEqual(summary.location, .found)
+        expectEqual(summary.files, 3)
+        expectEqual(summary.allocatedBytes, FS.allocated(audio) + FS.allocated(peak))
+        expectEqual(summary.latestModification, newest)
+        expectEqual(context.snapshot.issueCount, 0)
+        expectEqual(try Data(contentsOf: project), content)
+
+        let filtered = ScanContext(exclusions: ExclusionPolicy(urls: [nested]))
+        expectEqual(PremiereCacheScanner.scan(home: root, context: filtered).files, 2)
+    }
+
+    func testPremiereCacheBoundariesAndCancellation() throws {
+        let fm = FileManager.default
+        let cache = PremiereCacheScanner.folder(in: root)
+        expectEqual(PremiereCacheScanner.scan(home: root, context: ScanContext()).location, .missing)
+
+        let elsewhere = root.appendingPathComponent("other")
+        try fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try Data([1]).write(to: elsewhere.appendingPathComponent("external.pek"))
+        let parent = cache.deletingLastPathComponent()
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: cache, withDestinationURL: elsewhere)
+        let unsafe = ScanContext()
+        let rejected = PremiereCacheScanner.scan(home: root, context: unsafe)
+        expectEqual(rejected.location, .unavailable)
+        expectEqual(rejected.files, 0)
+        expectEqual(unsafe.snapshot.issueCount, 1)
+        try fm.removeItem(at: cache)
+
+        try fm.createDirectory(at: cache, withIntermediateDirectories: false)
+        for name in ["first.pek", "second.cfa"] {
+            try Data([1]).write(to: cache.appendingPathComponent(name))
+        }
+        let excluded = ScanContext(exclusions: ExclusionPolicy(urls: [parent]))
+        expectEqual(PremiereCacheScanner.scan(home: root, context: excluded).location, .excluded)
+
+        let bounded = ScanContext()
+        let limited = PremiereCacheScanner.scan(home: root, context: bounded, entryLimit: 1)
+        expectEqual(limited.files, 1)
+        expectEqual(bounded.snapshot.inspected, 1)
+        expectEqual(bounded.snapshot.issueCount, 1)
+
+        let cancelled = ScanContext()
+        cancelled.cancel()
+        expectEqual(PremiereCacheScanner.scan(home: root, context: cancelled).files, 0)
+        expectEqual(cancelled.snapshot.inspected, 0)
+    }
+
     func testExclusionsRespectBoundariesAliasesAndAncestorActions() throws {
         let directory = root.appendingPathComponent("excluded")
         let adjacent = root.appendingPathComponent("excluded-neighbor")
@@ -1617,6 +1684,8 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
 
 let checks = SafetyChecks()
 var cases: [(String, () throws -> Void)] = [
+    ("Adobe media cache counts only known regular files", checks.testPremiereCacheMeasuresOnlyKnownRegularFiles),
+    ("Adobe media cache handles missing, excluded and bounded scans", checks.testPremiereCacheBoundariesAndCancellation),
     ("Apple app bundles and bundle contents", checks.testAppleBundlesProtectedInHomeAndInsideBundle),
     ("Apple data allowlist", checks.testAppleDataOnlyAllowsSpecificCacheAndMailDescendants),
     ("Development and backup roots", checks.testEssentialDevelopmentAndBackupRootsProtected),

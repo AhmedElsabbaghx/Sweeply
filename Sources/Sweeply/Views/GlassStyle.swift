@@ -256,7 +256,7 @@ struct GlassSidebar: View {
 
     private let sections: [(String, [Pane])] = [
         ("نظرة عامة", [.smart, .advisor, .monitor, .history]),
-        ("تنظيف", [.junk, .browserCache, .large, .duplicates]),
+        ("تنظيف", [.junk, .browserCache, .premiereCache, .large, .duplicates]),
         ("المساحة والتطبيقات", [.spaceLens, .trash, .uninstaller, .login])
     ]
     private var current: Pane { selection ?? .smart }

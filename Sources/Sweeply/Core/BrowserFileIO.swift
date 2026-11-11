@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-/// Browser metadata I/O only. All paths are opened relative to an anchored home descriptor,
+/// Read-only metadata I/O. All paths are opened relative to an anchored home descriptor,
 /// refusing symlinks at every lower component. No helper follows a user-controlled index link.
 enum BrowserFileIO {
     enum Failure: Error, Equatable {
@@ -17,7 +17,8 @@ enum BrowserFileIO {
     struct Entry {
         let url: URL
         let name: String
-        let mode: UInt16
+        let metadata: stat
+        var mode: mode_t { metadata.st_mode }
         var isDirectory: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFDIR) }
         var isSymbolicLink: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFLNK) }
     }
@@ -174,7 +175,7 @@ enum BrowserFileIO {
                 if context.exclusions.excludes(child) { continue }
                 var value = stat()
                 guard fstatat(fd, name, &value, AT_SYMLINK_NOFOLLOW) == 0 else { throw failure(errno) }
-                visit(Entry(url: child, name: name, mode: value.st_mode))
+                visit(Entry(url: child, name: name, metadata: value))
             }
             var after = stat()
             guard fstat(fd, &after) == 0 else { throw failure(errno) }
