@@ -148,7 +148,7 @@ struct UninstallerView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(service.label).font(.headline)
                                 Text(service.evidence)
-                                Text(service.canStop ? "هيتوقف ويتلغى تسجيله قبل نقل أي ملف مرتبط. استرجاع الملف مش بيعيد تشغيل الخدمة تلقائيًا." : service.refusal ?? "الإيقاف غير متاح")
+                                Text(service.canStop ? (service.requiresAdministrator ? "محتاج تفويض مؤقت من نافذة النظام. هنوقفه ونتحقق قبل النقل؛ استرجاع ملفه محتاج التطبيق الأصلي الأول." : "هيتوقف ويتلغى تسجيله قبل نقل أي ملف مرتبط. استرجاع الملف مش بيعيد تشغيل الخدمة تلقائيًا.") : service.refusal ?? "الإيقاف غير متاح")
                                     .foregroundStyle(service.canStop ? Theme.secondaryText : Theme.warningText)
                                 Text(service.program.path).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
                             }
@@ -162,7 +162,7 @@ struct UninstallerView: View {
                                 Text("محفوظ: " + item.refusal).foregroundStyle(Theme.warningText)
                             }
                         }
-                        Text("التغطية محدودة بالمسارات المقروءة. بيانات الدعم والمشاريع والحاويات المشتركة محفوظة. خدمات النظام وتسجيلات الخدمات داخل الحزمة محتاجة أداة الإزالة الأصلية؛ مش بنعرضها كإزالة مكتملة.")
+                        Text("التغطية محدودة بالمسارات المقروءة. بيانات الدعم والمشاريع والحاويات المشتركة محفوظة. الاستثناء لخدمات نظام الطرف الثالث المثبتة فقط. خدمات كل المستخدمين والتسجيلات المدمجة غير المدعومة محفوظة؛ مش بنعرضها كإزالة مكتملة.")
                         Text("إصلاح الاتصال مش منفذ: مفيش دليل يثبت السطور اللي التطبيق عدّلها. ملف الاتصال والشهادات وإعدادات الأمان مش هتتغير.")
                     }
                     .font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(6)

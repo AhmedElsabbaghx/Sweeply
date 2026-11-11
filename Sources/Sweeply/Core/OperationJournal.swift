@@ -16,6 +16,7 @@ struct JournalEntry: Identifiable, Codable {
     var trashSnapshot: FileSnapshot?
     var restoredURL: URL?
     var message: String?
+    var originalUninstallProof: UninstallProof? = nil
 
     var canRestore: Bool { status == .moved && trashURL != nil && trashSnapshot != nil }
     var statusTitle: String {
@@ -76,8 +77,9 @@ final class OperationJournal: @unchecked Sendable {
     func plan(_ item: CleanItem, batchID: UUID) throws -> UUID {
         try locked {
             let now = Date()
-            let entry = JournalEntry(schemaVersion: 1, id: UUID(), batchID: batchID, originalURL: item.url, originalSnapshot: item.snapshot,
+            var entry = JournalEntry(schemaVersion: 1, id: UUID(), batchID: batchID, originalURL: item.url, originalSnapshot: item.snapshot,
                                      size: item.size, createdAt: now, updatedAt: now, status: .planned)
+            if SystemServiceCapability.service(item) != nil { entry.originalUninstallProof = item.uninstallProof }
             try save(entry)
             return entry.id
         }
@@ -161,7 +163,14 @@ final class OperationJournal: @unchecked Sendable {
                   snapshot.matchesTrashItem(trash) else {
                 throw JournalError(text: "عنصر السلة اختفى أو اتغير، أو السلة اتفضت. مقدرناش نسترجعه تلقائيًا.")
             }
-            if let reason = SafetyGuard.reason(entry.originalURL) { throw JournalError(text: reason) }
+            func restorationPolicy(_ destination: URL) -> String? {
+                if let proof = entry.originalUninstallProof, proof.match == .service {
+                    let sourceItem = CleanItem(url: trash, size: entry.size, snapshot: snapshot, uninstallProof: proof)
+                    return SystemServiceCapability.restoreReason(item: sourceItem, destination: destination)
+                }
+                return SafetyGuard.reason(destination)
+            }
+            if let reason = restorationPolicy(entry.originalURL) { throw JournalError(text: reason) }
             let parent = entry.originalURL.deletingLastPathComponent().standardizedFileURL
             guard parent == parent.resolvingSymlinksInPath(),
                   let parentSnapshot = try? FileSnapshot.read(parent),
@@ -187,9 +196,9 @@ final class OperationJournal: @unchecked Sendable {
                 if ExclusionPolicy.current.blocksAction(trash) {
                     throw JournalError(text: "عنصر السلة مستثنى؛ الاسترجاع متوقف لحماية الاستثناء.")
                 }
-                if let reason = SafetyGuard.reason(entry.originalURL) { throw JournalError(text: reason) }
+                if let reason = restorationPolicy(entry.originalURL) { throw JournalError(text: reason) }
                 // The conflict name can have its own exclusion, independently of the original name.
-                if let reason = SafetyGuard.reason(destination) { throw JournalError(text: reason) }
+                if let reason = restorationPolicy(destination) { throw JournalError(text: reason) }
                 guard parent == parent.resolvingSymlinksInPath(),
                       let currentParent = try? FileSnapshot.read(parent), currentParent.isDirectory,
                       currentParent.identityKey == parentSnapshot.identityKey, currentParent.mode == parentSnapshot.mode else {
@@ -228,8 +237,9 @@ final class OperationJournal: @unchecked Sendable {
     /// Explicit History retry only after an ordinary restore was denied for permissions.
     /// The normal restore checkpoint, exclusions, conflict choice and final journal update remain shared.
     func restoreAsAdministrator(_ id: UUID, authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil) throws -> RestoreResult {
-        try restoreResult(id, move: { source, destination in
-            let item = CleanItem(url: source, size: 0)
+        let proof = try locked { try read(id).originalUninstallProof }
+        return try restoreResult(id, move: { source, destination in
+            let item = CleanItem(url: source, size: 0, uninstallProof: proof)
             let request = try AdminTrash.request(item: item, selection: [item], destination: destination)
             try AdminTrash.validate(request)
             let reply = (authorize ?? AdminTrash.authenticate)(request)

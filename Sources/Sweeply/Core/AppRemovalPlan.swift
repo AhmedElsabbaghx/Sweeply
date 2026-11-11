@@ -95,7 +95,7 @@ struct AppRemovalPlan: Sendable {
             proof?.serviceRoots = roots
             proof?.serviceCoverageComplete = scan.complete
             plan.items.append(CleanItem(url: service.plist, size: service.snapshot.size,
-                detail: "خدمة مستخدم — هنتأكد من وقفها وإلغاء تسجيلها قبل النقل: " + service.label,
+                detail: (service.requiresAdministrator ? "خدمة نظام لطرف ثالث — محتاجة نافذة صلاحية المدير: " : "خدمة مستخدم — إيقاف وإلغاء تسجيل قبل النقل: ") + service.label,
                 recommended: false, snapshot: service.snapshot, uninstallProof: proof))
         }
         // Shared-library candidates are informative only. No /Library exception
@@ -164,7 +164,8 @@ struct UninstallService: Codable, Hashable, Sendable {
     let scope: UninstallServiceRoot.Scope
     let evidence: String
     let refusal: String?
-    var canStop: Bool { refusal == nil && scope == .user }
+    var canStop: Bool { refusal == nil && (scope == .user || scope == .system) }
+    var requiresAdministrator: Bool { canStop && scope == .system }
     var domain: String { scope == .system ? "system" : "gui/\(geteuid())" }
 }
 
@@ -232,10 +233,16 @@ enum UninstallServices {
                 else if !ApplicationInventory.validIdentifier(label) || label.lowercased().hasPrefix("com.apple.") { refusal = "هوية الخدمة غير صالحة أو محمية." }
                 else if executable?.isRegularFile != true || executable?.isSymbolicLink == true
                             || program?.path != program?.resolvingSymlinksInPath().path { refusal = "هوية الملف التنفيذي مش مؤكدة." }
-                else if root.scope != .user {
+                else if root.scope == .system {
+                    refusal = SystemServiceCapability.scanReason(url, label: label)
+                    if dict["RootDirectory"] != nil { refusal = "الخدمة بتغيّر جذر التنفيذ؛ الملكية التنفيذية مش مؤكدة." }
+                    if let user = dict["UserName"] as? String, user != "root" {
+                        refusal = "خدمة نظام بحساب مختلف؛ خارج الاستثناء المحدود."
+                    }
+                } else if root.scope != .user {
                     refusal = root.scope == .embedded
                         ? "تسجيل داخل الحزمة؛ لازم إلغاء تسجيله من التطبيق الأصلي. مش بنعدّل قاعدة بيانات خدمات النظام."
-                        : "خدمة مشتركة أو خدمة نظام؛ الإيقاف والإزالة بصلاحية المدير غير متاحين في المرحلة دي."
+                        : "خدمة كل المستخدمين؛ لازم نثبت حالة كل الجلسات قبل إزالة ملفها، فمحفوظة."
                 } else if let reason = SafetyGuard.reason(url) { refusal = reason }
                 let service = UninstallService(plist: url, snapshot: snapshot, label: label,
                     program: program ?? owner.url, programSnapshot: executable, scope: root.scope,
@@ -320,7 +327,7 @@ enum UninstallServices {
         }
         let active: UninstallServiceProcess?
         if let rawPID = registeredPath(current.output, key: "pid") {
-            guard let pid = Int32(rawPID), let identity = process(pid), identity.uid == geteuid(),
+            guard let pid = Int32(rawPID), let identity = process(pid), identity.uid == (service.requiresAdministrator ? 0 : geteuid()),
                   identity.path == service.program.path else {
                 return "هوية عملية الخدمة مش مؤكدة؛ الإيقاف متنفذش."
             }
@@ -355,9 +362,11 @@ extension UninstallServices {
     /// blocks that owner's selected files; other owners retain independent results.
     static func prepare(_ items: [CleanItem], journal: OperationJournal,
                         runner: LoginItemsService.Runner, batchID: UUID = UUID(),
-                        runningBundles: () -> [URL] = { NSWorkspace.shared.runningApplications.compactMap(\.bundleURL) })
-        -> (blocked: [String: String], warnings: [String]) {
+                        runningBundles: () -> [URL] = { NSWorkspace.shared.runningApplications.compactMap(\.bundleURL) },
+                        systemAuthorizationComplete: Bool = false)
+        -> (blocked: [String: String], warnings: [String], administration: Set<String>) {
         var blocked: [String: String] = [:], warnings: [String] = []
+        var administration = Set<String>()
         var owners: [String: UninstallProof] = [:]
         for item in items {
             guard let proof = item.uninstallProof, proof.services != nil else { continue }
@@ -371,7 +380,7 @@ extension UninstallServices {
             }
             let related = items.filter { $0.uninstallProof?.ownerURL.path == key }
             if let refusal = related.compactMap({ item in
-                SafetyGuard.reason(item.url) ?? SafetyGuard.criticalInsideReason(item.url)
+                SafetyGuard.actionReason(item) ?? SafetyGuard.criticalInsideReason(item.url)
                     ?? FileActionValidator.reason(item, selection: items)
             }).first {
                 blocked[key] = refusal; continue
@@ -380,6 +389,12 @@ extension UninstallServices {
             // An unselectable service cannot be silently ignored while deleting its app.
             if let unsafe = services.first(where: { !$0.canStop }) {
                 blocked[key] = "الخدمة " + unsafe.label + " محفوظة: " + (unsafe.refusal ?? "الإيقاف غير متاح.")
+                continue
+            }
+            // Never send a privileged bootout from the ordinary worker.
+            if services.contains(where: { $0.requiresAdministrator && (!systemAuthorizationComplete || !absent($0, runner: runner)) }) {
+                administration.insert(key)
+                blocked[key] = "الخدمات المحددة محتاجة صلاحية مؤقتة من نافذة النظام قبل أي نقل."
                 continue
             }
             for service in services {
@@ -405,7 +420,7 @@ extension UninstallServices {
                 warnings.append("الخدمة " + service.label + " مش مسجلة دلوقتي. استرجاع ملفها مش بيعيد تشغيلها أو تسجيلها تلقائيًا.")
             }
         }
-        return (blocked, warnings)
+        return (blocked, warnings, administration)
     }
 
     /// Strict parsing only for positive ownership checks. Unknown output is refusal,

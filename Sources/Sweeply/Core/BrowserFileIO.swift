@@ -94,10 +94,18 @@ enum BrowserFileIO {
         return fd
     }
 
-    private static func index(_ url: URL, home: URL, context: ScanContext) throws -> Int32 {
+    private static func index(_ url: URL, home: URL, context: ScanContext, searchOnlyParent: Bool) throws -> Int32 {
         guard !(try parts(url, home: home)).isEmpty else { throw Failure.invalidType }
         guard !context.exclusions.excludes(url) else { throw Failure.excluded }
-        let parent = try directory(url.deletingLastPathComponent(), home: home, context: context)
+        let parentURL = url.deletingLastPathComponent()
+        let parent: Int32
+        if searchOnlyParent {
+            guard parentURL.standardizedFileURL.path == home.standardizedFileURL.path,
+                  !context.exclusions.excludes(parentURL) else { throw Failure.unsafePath }
+            parent = try AdminTrash.openDirectory(parentURL)
+        } else {
+            parent = try directory(parentURL, home: home, context: context)
+        }
         defer { close(parent) }
         // NONBLOCK prevents a substituted FIFO from blocking before fstat can reject it.
         let fd = openat(parent, url.lastPathComponent, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
@@ -106,10 +114,10 @@ enum BrowserFileIO {
     }
 
     static func readIndex(_ url: URL, home: URL, maxBytes: Int, context: ScanContext,
-                          hooks: Hooks = .init()) -> Result<Data, Failure> {
+                          hooks: Hooks = .init(), searchOnlyParent: Bool = false) -> Result<Data, Failure> {
         do {
             let cap = min(8 * 1024 * 1024, max(0, maxBytes))
-            let fd = try index(url, home: home, context: context)
+            let fd = try index(url, home: home, context: context, searchOnlyParent: searchOnlyParent)
             defer { close(fd) }
             var before = stat()
             guard fstat(fd, &before) == 0 else { throw failure(errno) }
@@ -136,7 +144,7 @@ enum BrowserFileIO {
             guard fstat(fd, &after) == 0 else { throw failure(errno) }
             guard Identity(before) == Identity(after), after.st_size == data.count else { throw Failure.changed }
             // Reopen the complete parent chain as well: an old descriptor alone cannot detect path replacement.
-            let current = try index(url, home: home, context: context)
+            let current = try index(url, home: home, context: context, searchOnlyParent: searchOnlyParent)
             defer { close(current) }
             var named = stat()
             guard fstat(current, &named) == 0 else { throw failure(errno) }

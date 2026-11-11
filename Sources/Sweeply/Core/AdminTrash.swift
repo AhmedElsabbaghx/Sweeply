@@ -17,11 +17,13 @@ enum AdminTrash {
         let preferencesSnapshot: FileSnapshot?
         let parent: FileSnapshot
         let trash: FileSnapshot
+        var serviceToStop: UninstallService? = nil
     }
     struct Reply: Codable {
         let destination: URL?
         let error: String?
         var definitelyRefused = false
+        var serviceStopped: Bool? = nil
     }
     struct UncertainTransfer: LocalizedError {
         var errorDescription: String? { "Temporary privilege release failed after a possible move; inspect both paths." }
@@ -100,12 +102,25 @@ enum AdminTrash {
             stage = "user-identity"
             guard seteuid(request.uid) == 0 else { throw POSIXError(.EPERM) }
             stage = "validation"
-            do { try validate(request) }
-            catch { _ = seteuid(0); throw error }
-            // Open/inspect only as the original user. Elevate for rename itself, not reads.
-            stage = "transfer"
-            let destination = try transfer(request, privilegedUID: request.uid)
-            reply = Reply(destination: destination, error: nil)
+            if request.serviceToStop != nil {
+                let service = try SystemServiceCapability.validateStop(request)
+                stage = "service-stop"
+                guard seteuid(0) == 0 else { throw POSIXError(.EPERM) }
+                let failure = UninstallServices.stop(service, runner: UninstallServices.runCommand)
+                guard seteuid(request.uid) == 0 else { throw UncertainTransfer() }
+                if let failure {
+                    reply = Reply(destination: nil, error: failure, definitelyRefused: false, serviceStopped: false)
+                } else {
+                    reply = Reply(destination: nil, error: nil, serviceStopped: true)
+                }
+            } else {
+                do { try validate(request) }
+                catch { _ = seteuid(0); throw error }
+                // Open/inspect only as the original user. Elevate for rename itself, not reads.
+                stage = "transfer"
+                let destination = try transfer(request, privilegedUID: request.uid)
+                reply = Reply(destination: destination, error: nil)
+            }
         } catch { reply = Reply(destination: nil, error: stage + ": " + error.localizedDescription, definitelyRefused: !(error is UncertainTransfer)) }
         if let data = try? JSONEncoder().encode(reply) { FileHandle.standardOutput.write(data) }
         return true
@@ -125,9 +140,20 @@ enum AdminTrash {
         }
         let source = r.item.url
         let policyTarget = r.restoring ? r.destination : source
-        if let why = SafetyGuard.reason(policyTarget) ?? SafetyGuard.reason(source) ?? SafetyGuard.criticalInsideReason(source)
+        let restoringService = r.restoring && r.item.uninstallProof?.match == .service
+        let scopedReason = restoringService
+            ? SystemServiceCapability.restoreReason(item: r.item, destination: r.destination)
+            : SafetyGuard.actionReason(r.item)
+        let targetReason = restoringService ? scopedReason : SafetyGuard.reason(policyTarget)
+        let fileReason = restoringService ? FileActionValidator.identityReason(r.item)
+            : FileActionValidator.reason(r.item, selection: r.selection)
+        // Only the proved service file may replace the URL-only /Library refusal.
+        let sourceReason = (!r.restoring && SystemServiceCapability.service(r.item) != nil)
+            ? scopedReason : SafetyGuard.reason(source)
+        if let why = scopedReason ?? (SystemServiceCapability.service(r.item) != nil && !r.restoring ? nil : targetReason)
+            ?? sourceReason ?? SafetyGuard.criticalInsideReason(source)
             ?? SafetyGuard.runningApplicationReason(policyTarget, runningBundles: NSWorkspace.shared.runningApplications.compactMap(\.bundleURL))
-            ?? FileActionValidator.reason(r.item, selection: r.selection) { throw JournalError(text: why) }
+            ?? fileReason { throw JournalError(text: why) }
         guard !r.exclusions.blocksAction(source), !r.exclusions.blocksAction(r.destination),
               r.trash.isDirectory, r.trash.matchesIdentity(trash),
               r.parent.matchesIdentity(policyTarget.deletingLastPathComponent()),
@@ -138,8 +164,13 @@ enum AdminTrash {
         // eligible; data/duplicates/browser caches keep their normal permissions-only behavior.
         let app = r.restoring ? r.destination : source
         var info = stat()
-        guard app.pathExtension.lowercased() == "app", r.item.snapshot?.isDirectory == true,
-              lstat(source.path, &info) == 0, info.st_uid == 0,
+        let scopedService = restoringService
+            ? SystemServiceCapability.restoreReason(item: r.item, destination: r.destination) == nil
+            : SystemServiceCapability.service(r.item) != nil && SafetyGuard.actionReason(r.item) == nil
+        guard (app.pathExtension.lowercased() == "app" && r.item.snapshot?.isDirectory == true) || scopedService else {
+            throw JournalError(text: "طلب المدير خارج التطبيق أو ملف الخدمة المثبت.")
+        }
+        guard lstat(source.path, &info) == 0, info.st_uid == 0,
               info.st_flags & UInt32(SF_IMMUTABLE | SF_APPEND | UF_IMMUTABLE | UF_APPEND | SF_RESTRICTED) == 0 else {
             throw JournalError(text: "صلاحية المدير متاحة فقط لتطبيق مملوك للمدير وغير محمي بالنظام.")
         }

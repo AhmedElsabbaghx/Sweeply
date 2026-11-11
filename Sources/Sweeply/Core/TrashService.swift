@@ -34,7 +34,8 @@ enum TrashService {
                             journal: OperationJournal = .shared,
                             trashRoot: URL = trashURL,
                             move: ((URL) throws -> URL?)? = nil,
-                            serviceRunner: LoginItemsService.Runner = UninstallServices.runCommand) -> TrashResult {
+                            serviceRunner: LoginItemsService.Runner = UninstallServices.runCommand,
+                            systemAuthorizationComplete: Bool = false) -> TrashResult {
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
@@ -43,7 +44,8 @@ enum TrashService {
         }
         let selection = FileActionValidator.normalized(items)
         let batchID = UUID()
-        let preparation = UninstallServices.prepare(items, journal: journal, runner: serviceRunner, batchID: batchID)
+        let preparation = UninstallServices.prepare(items, journal: journal, runner: serviceRunner, batchID: batchID,
+                                                       systemAuthorizationComplete: systemAuthorizationComplete)
         result.warnings += preparation.warnings
         for reviewed in selection {
             var item = reviewed
@@ -58,10 +60,18 @@ enum TrashService {
                 return preparation.blocked[owner]
             }.first
             if let reason = serviceBlock {
-                if let id = try? journal.plan(item, batchID: batchID) { try? journal.failed(id, message: reason) }
-                result.failed.append((item.url, reason)); continue
+                let requiresSystemAuthorization = items.contains { related in
+                    FileActionValidator.covers(item.url, related.url)
+                        && related.uninstallProof.map { preparation.administration.contains($0.ownerURL.path) } == true
+                }
+                if requiresSystemAuthorization { result.needsAdmin.append(item) }
+                else {
+                    if let id = try? journal.plan(item, batchID: batchID) { try? journal.failed(id, message: reason) }
+                    result.failed.append((item.url, reason))
+                }
+                continue
             }
-            if let why = operationReason(item.url) ?? FileActionValidator.identityReason(item) {
+            if let why = operationReason(item) ?? FileActionValidator.identityReason(item) {
                 result.failed.append((item.url, why)); continue
             }
             let entryID: UUID
@@ -74,7 +84,7 @@ enum TrashService {
             do {
                 before?([item])
                 if let why = UninstallServices.executionRefusal(item, selection: items, runner: serviceRunner)
-                    ?? operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
+                    ?? operationReason(item) ?? FileActionValidator.reason(item, selection: items) {
                     throw JournalError(text: why)
                 }
                 let destination: URL?
@@ -99,6 +109,13 @@ enum TrashService {
             }
         }
         return result
+    }
+
+    private static func operationReason(_ item: CleanItem) -> String? {
+        if SystemServiceCapability.service(item) != nil {
+            return SafetyGuard.actionReason(item) ?? SafetyGuard.criticalInsideReason(item.url)
+        }
+        return operationReason(item.url)
     }
 
     private static func operationReason(_ url: URL) -> String? {
@@ -134,7 +151,7 @@ enum TrashService {
         for item in selection {
             let refusal = await Task.detached {
                 UninstallServices.executionRefusal(item, selection: items, runner: UninstallServices.runCommand)
-                    ?? operationReason(item.url) ?? FileActionValidator.reason(item, selection: items)
+                    ?? operationReason(item) ?? FileActionValidator.reason(item, selection: items)
             }.value
             if let why = refusal { result.failed.append((item.url, why)); continue }
             let entryID: UUID
@@ -200,7 +217,11 @@ enum TrashService {
     /// All normal checks run again, and the one-shot child repeats them after authentication.
     @MainActor
     static func moveToTrashAsAdministrator(_ items: [CleanItem], journal: OperationJournal = .shared,
-                                          authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil) async -> TrashResult {
+                                          authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil,
+                                          handlingSystemServices: Bool = false) async -> TrashResult {
+        if !handlingSystemServices, items.contains(where: { $0.uninstallProof?.services?.contains(where: \.requiresAdministrator) == true }) {
+            return await SystemServiceRemoval.move(items, journal: journal, authorize: authorize ?? AdminTrash.authenticate)
+        }
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
@@ -210,7 +231,7 @@ enum TrashService {
         let batchID = UUID()
         for item in FileActionValidator.normalized(items) {
             if let why = UninstallServices.executionRefusal(item, selection: items, runner: UninstallServices.runCommand)
-                ?? operationReason(item.url) ?? FileActionValidator.reason(item, selection: items) {
+                ?? operationReason(item) ?? FileActionValidator.reason(item, selection: items) {
                 result.failed.append((item.url, why)); continue
             }
             let id: UUID

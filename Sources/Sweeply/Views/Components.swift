@@ -617,7 +617,7 @@ struct TrashActionBar: View {
         if !r.needsAdmin.isEmpty {
             text += "\n\n\(r.needsAdmin.count) عنصر مفيش صلاحية كافية لنقله:\n"
             text += r.needsAdmin.prefix(6).map { "• \($0.name)" }.joined(separator: "\n")
-            text += "\n\nللتطبيقات المملوكة للمدير، تقدر تطلب صلاحية مؤقتة للنقل بس. النظام هو اللي بيعرض نافذة التأكيد وكلمة السر؛ التطبيق مش بيشوفها، ومفيش خدمة دائمة. المسارات المحمية تفضل مرفوضة."
+            text += "\n\nللتطبيقات المملوكة للمدير وملفات خدمات الطرف الثالث المثبتة، تقدر تطلب صلاحية مؤقتة للإيقاف والنقل المحددين فقط. النظام هو اللي بيعرض نافذة التأكيد وكلمة السر؛ التطبيق مش بيشوفها، ومفيش خدمة دائمة. المسارات المحمية تفضل مرفوضة."
         }
         if !r.warnings.isEmpty { text += "\n\n" + r.warnings.joined(separator: "\n") }
         text += "\n\nتقدر تراجع وجهة كل عنصر والاسترجاع المتاح من سجل التنظيف."
@@ -680,8 +680,11 @@ struct ConfirmTrashSheet: View {
     let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
 
-    private var allowed: [CleanItem] { items.filter { SafetyGuard.canTrash($0.url) } }
-    private var blocked: [CleanItem] { items.filter { !SafetyGuard.canTrash($0.url) } }
+    private func eligibleForReview(_ item: CleanItem) -> Bool {
+        SafetyGuard.canTrash(item.url) || SystemServiceCapability.service(item) != nil
+    }
+    private var allowed: [CleanItem] { items.filter(eligibleForReview) }
+    private var blocked: [CleanItem] { items.filter { !eligibleForReview($0) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -701,13 +704,17 @@ struct ConfirmTrashSheet: View {
                         ForEach(services, id: \.plist) { service in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(service.label)
-                                Text(service.canStop ? "إيقاف وإلغاء تسجيل؛ النقل متوقف لو فشل التحقق." : service.refusal ?? "الإيقاف غير متاح؛ النقل متوقف.")
+                                Text(service.canStop ? (service.requiresAdministrator ? "إيقاف بصلاحية المدير من نافذة النظام، وبعده نقل العناصر المختارة فقط." : "إيقاف وإلغاء تسجيل؛ النقل متوقف لو فشل التحقق.") : service.refusal ?? "الإيقاف غير متاح؛ النقل متوقف.")
                                     .font(.caption).foregroundStyle(Theme.warningText)
                                 Text(service.plist.path).font(.caption).environment(\.layoutDirection, .leftToRight)
                             }
                         }
                         Text("استرجاع الملفات من السجل مش بيعيد تشغيل الخدمات أو تسجيلها تلقائيًا. النتيجة تخص العناصر المختارة فقط.")
                             .font(.caption)
+                        if items.contains(where: { SystemServiceCapability.service($0) != nil }) {
+                            Text("استرجاع ملف خدمة المدير محتاج التطبيق الأصلي، وممكن يتوقف لو النظام منع قراءة الملف في السلة.")
+                                .font(.caption).foregroundStyle(Theme.warningText)
+                        }
                     }
                 }
                 ForEach(allowed) { item in

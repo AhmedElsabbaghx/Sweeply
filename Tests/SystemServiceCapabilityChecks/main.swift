@@ -1,0 +1,106 @@
+import Foundation
+import Darwin
+
+var total = 0, failed = 0
+func expect(_ ok: @autoclosure () -> Bool, _ name: String) {
+    total += 1
+    if ok() { print("PASS " + name) } else { failed += 1; print("FAIL " + name) }
+}
+let label = "test.sweeply.scoped." + UUID().uuidString.lowercased()
+let path = SystemServiceCapability.root.appendingPathComponent(label + ".plist")
+var safe = stat()
+safe.st_mode = UInt16(S_IFREG) | 0o644
+safe.st_uid = 0; safe.st_nlink = 1; safe.st_flags = 0
+expect(SystemServiceCapability.pathReason(path,label:label,metadata:safe) == nil, "pure capability allows one exact root-owned daemon file shape")
+expect(SafetyGuard.reason(path) != nil, "URL-only system protection remains closed")
+let unproved = CleanItem(url:path,size:0,captureIdentity:false)
+expect(SafetyGuard.actionReason(unproved) != nil, "raw path never grants scoped service permission")
+expect(SystemServiceCapability.pathReason(URL(fileURLWithPath:"/Library/Preferences/" + label + ".plist"),label:label,metadata:safe) != nil, "preferences stay outside capability")
+expect(SystemServiceCapability.pathReason(URL(fileURLWithPath:"/Library/LaunchAgents/" + label + ".plist"),label:label,metadata:safe) != nil, "shared-user service files require separate session proof")
+expect(SystemServiceCapability.pathReason(URL(fileURLWithPath:"/System/Library/LaunchDaemons/" + label + ".plist"),label:label,metadata:safe) != nil, "SIP service directory stays protected")
+expect(SystemServiceCapability.pathReason(SystemServiceCapability.root.appendingPathComponent("nested/" + label + ".plist"),label:label,metadata:safe) != nil, "nested descendants refused")
+expect(SystemServiceCapability.pathReason(SystemServiceCapability.root,label:label,metadata:safe) != nil, "entire daemon folder refused")
+expect(SystemServiceCapability.pathReason(path,label:"com.apple.fixture",metadata:safe) != nil, "Apple label protected")
+expect(SystemServiceCapability.pathReason(SystemServiceCapability.root.appendingPathComponent("com.apple.fixture.plist"),label:label,metadata:safe) != nil, "Apple filename protected independently")
+var unsafe = safe
+unsafe.st_uid = getuid()
+expect(SystemServiceCapability.pathReason(path,label:label,metadata:unsafe) != nil, "user-owned service file does not grant root operations")
+unsafe = safe; unsafe.st_mode |= 0o020
+expect(SystemServiceCapability.pathReason(path,label:label,metadata:unsafe) != nil, "group-writable service file refused")
+unsafe = safe; unsafe.st_mode |= 0o002
+expect(SystemServiceCapability.pathReason(path,label:label,metadata:unsafe) != nil, "world-writable service file refused")
+unsafe = safe; unsafe.st_nlink = 2
+expect(SystemServiceCapability.pathReason(path,label:label,metadata:unsafe) != nil, "hard-linked service file refused")
+unsafe = safe; unsafe.st_mode = UInt16(S_IFLNK) | 0o777
+expect(SystemServiceCapability.pathReason(path,label:label,metadata:unsafe) != nil, "symlink service file refused")
+for flag in [SF_RESTRICTED,SF_IMMUTABLE,SF_APPEND,UF_IMMUTABLE,UF_APPEND] {
+    unsafe = safe; unsafe.st_flags = UInt32(flag)
+    expect(SystemServiceCapability.pathReason(path,label:label,metadata:unsafe) != nil, "SIP/immutable/append flag refuses")
+}
+expect(SystemServiceCapability.pathReason(path,label:"bad/service",metadata:safe) != nil, "service label cannot inject another target")
+let cancelled = AdminTrash.Reply(destination:nil,error:"cancelled",definitelyRefused:true)
+let roundtrip = try JSONDecoder().decode(AdminTrash.Reply.self,from:JSONEncoder().encode(cancelled))
+expect(roundtrip.definitelyRefused && roundtrip.serviceStopped != true, "cancelled authorization cannot confirm a service stop")
+let olderReply = Data(#"{"destination":null,"error":null,"definitelyRefused":false}"#.utf8)
+let oldDecoded = try JSONDecoder().decode(AdminTrash.Reply.self,from:olderReply)
+expect(oldDecoded.serviceStopped == nil, "old replies cannot invent service-stop confirmation")
+let root = URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent(".build/system-cap-fixture-" + UUID().uuidString)
+try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+defer { try? FileManager.default.removeItem(at:root) }
+func make(_ name:String,_ id:String,declared:Bool = false) throws -> InstalledApplication {
+    let app = root.appendingPathComponent(name + ".app")
+    try FileManager.default.createDirectory(at:app.appendingPathComponent("Contents/MacOS"),withIntermediateDirectories:true)
+    var info:[String:Any] = ["CFBundleIdentifier":id]
+    if declared { info["SMPrivilegedExecutables"] = [label:"identifier test.sweeply.helper"] }
+    try PropertyListSerialization.data(fromPropertyList:info,format:.xml,options:0).write(to:app.appendingPathComponent("Contents/Info.plist"))
+    try Data("fixture".utf8).write(to:app.appendingPathComponent("Contents/MacOS/helper"))
+    return try ApplicationInventory.metadata(app)!
+}
+let owner = try make("Owner","test.sweeply.owner")
+let program = owner.url.appendingPathComponent("Contents/MacOS/helper")
+let service = UninstallService(plist:path,snapshot:owner.infoSnapshot,label:label,program:program,
+    programSnapshot:try FileSnapshot.read(program),scope:.system,evidence:"fixture",refusal:nil)
+let proof = UninstallProof(ownerURL:owner.url,ownerBundleID:owner.bundleID,ownerSnapshot:owner.snapshot,
+    infoSnapshot:owner.infoSnapshot,applicationRoots:[root],library:root,place:"LaunchDaemons",match:.service,
+    services:[service],serviceRoots:[.init(url:SystemServiceCapability.root,scope:.system)],serviceCoverageComplete:true)
+expect(SystemServiceCapability.exclusiveOwnerReason(proof,service:service) == nil, "sole known owner passes declaration conflict check")
+_ = try make("Other","test.sweeply.other",declared:true)
+expect(SystemServiceCapability.exclusiveOwnerReason(proof,service:service) != nil, "another app declaring same helper blocks root service capability")
+let forged = CleanItem(url:path,size:0,snapshot:service.snapshot,uninstallProof:proof)
+expect(SafetyGuard.actionReason(forged) != nil, "forged review cannot replace an actual root-file identity check")
+var authorizationCalls = 0
+let journal = OperationJournal(directory:root.appendingPathComponent("history"))
+let refused = await TrashService.moveToTrashAsAdministrator([forged],journal:journal,authorize:{ _ in
+    authorizationCalls += 1
+    return .init(destination:nil,error:"should not be called")
+})
+expect(authorizationCalls == 0 && refused.trashed.isEmpty && !refused.failed.isEmpty,
+       "invalid root capability refuses before any authorization")
+let wrongRestore = CleanItem(url:root.appendingPathComponent("unrelated"),size:0,captureIdentity:false,uninstallProof:proof)
+expect(SystemServiceCapability.restoreReason(item:wrongRestore,destination:path) != nil, "restore rejects missing/changed original owner and Trash data")
+
+let trash = root.appendingPathComponent(".Trash")
+try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
+let reviewed = trash.appendingPathComponent(label + ".plist")
+let payload = try PropertyListSerialization.data(fromPropertyList: [
+    "Label": label, "ProgramArguments": [program.path]
+], format: .xml, options: 0)
+try payload.write(to: reviewed)
+let context = ScanContext(exclusions: .init(urls: []))
+let read = BrowserFileIO.readIndex(reviewed, home: trash, maxBytes: 1_048_576,
+                                   context: context, searchOnlyParent: true)
+expect((try? read.get()) == payload, "search-only read verifies the exact reviewed plist")
+let nested = BrowserFileIO.readIndex(reviewed, home: root, maxBytes: 1_048_576,
+                                     context: context, searchOnlyParent: true)
+expect(nested == .failure(.unsafePath), "search-only read cannot escape its direct parent")
+let excluded = BrowserFileIO.readIndex(reviewed, home: trash, maxBytes: 1_048_576,
+                                       context: ScanContext(exclusions: .init(urls: [reviewed])),
+                                       searchOnlyParent: true)
+expect(excluded == .failure(.excluded), "search-only read honors the exact path exclusion")
+let link = trash.appendingPathComponent("link.plist")
+try FileManager.default.createSymbolicLink(at: link, withDestinationURL: reviewed)
+let symlink = BrowserFileIO.readIndex(link, home: trash, maxBytes: 1_048_576,
+                                      context: context, searchOnlyParent: true)
+expect(symlink == .failure(.unsafePath), "search-only read refuses a substituted symlink")
+print("\(total) checks, \(failed) failures")
+exit(failed == 0 ? 0 : 1)

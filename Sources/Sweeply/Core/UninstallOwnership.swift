@@ -277,6 +277,7 @@ struct UninstallProof: Codable, Hashable, Sendable {
         if match == .service {
             guard let service = services?.first, service.canStop, service.plist == item.url,
                   service.snapshot == item.snapshot else { return "الخدمة مش مطابقة لخطة الإزالة." }
+            if service.requiresAdministrator { return SystemServiceCapability.exclusiveOwnerReason(self, service: service) }
             return nil
         }
         if match == .appBundle {
