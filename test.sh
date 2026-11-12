@@ -85,3 +85,6 @@ zsh test-uninstall-services.sh
 
 # Narrow root-owned third-party daemon capability; no real root actions.
 zsh test-system-service-capability.sh
+
+# Read-only comparison of synthetic hosts snapshots.
+zsh test-hosts-comparison.sh

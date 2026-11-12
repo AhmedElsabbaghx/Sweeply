@@ -28,6 +28,7 @@ struct UninstallerView: View {
     @State private var pickID = UUID()
     private var loading: Bool { appJob.isRunning }
     @State private var search = ""
+    @State private var showHostsComparison = false
     @State private var chosen: AppInfo?
     @State private var leftovers: [CleanItem] = []
     @State private var removalPlan = AppRemovalPlan()
@@ -94,6 +95,9 @@ struct UninstallerView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
+        }
+        .sheet(isPresented: $showHostsComparison) {
+            if let chosen { HostsComparisonView(appName: chosen.name) }
         }
         .onChange(of: leftoversLocked) { _, locked in if locked { selected = [] } }
         .task(id: transfer.isRunning) { if apps.isEmpty && !transfer.isRunning { await load() } }
@@ -163,11 +167,15 @@ struct UninstallerView: View {
                             }
                         }
                         Text("التغطية محدودة بالمسارات المقروءة. بيانات الدعم والمشاريع والحاويات المشتركة محفوظة. الاستثناء لخدمات نظام الطرف الثالث المثبتة فقط. خدمات كل المستخدمين والتسجيلات المدمجة غير المدعومة محفوظة؛ مش بنعرضها كإزالة مكتملة.")
-                        Label("إعدادات الاتصال: مفيش تغييرات مثبتة نقدر ننسبها للتطبيق ده. مفيش إصلاح متاح للنتيجة دي.", systemImage: "network")
                     }
                     .font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(6)
                 }.frame(height: 160)
             }.font(.caption)
+            Button { showHostsComparison = true } label: {
+                Label("راجع تغييرات الاتصال", systemImage: "network")
+            }
+            .font(.caption)
+            .disabled(transfer.isRunning)
         }
         .padding(.horizontal, 18).padding(.bottom, 8)
         .layoutPriority(1)
