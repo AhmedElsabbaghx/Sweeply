@@ -57,6 +57,18 @@ func scan() -> AppRemovalPlan {
 }
 let plan = scan()
 expect(plan.servicesComplete, "complete bounded synthetic coverage")
+expect(plan.ownershipCoverage == .complete, "complete application ownership inventory")
+let damaged = try folder("Applications/Vendor/Tools/Damaged.app")
+let limitedPlan = scan()
+expect(limitedPlan.ownershipCoverage == .limited && limitedPlan.items.contains { $0.url.path == cache.path },
+       "deep gap is advisory and verified data stays selectable")
+let shallow = apps.appendingPathComponent("Vendor/Damaged.app")
+try fm.moveItem(at: damaged, to: shallow)
+let withheldPlan = scan()
+expect(withheldPlan.ownershipCoverage == .leftoversWithheld
+       && !withheldPlan.items.contains { $0.url.path == cache.path } && withheldPlan.items.contains { $0.url.path == app.url.path },
+       "blocking ownership gap withholds data without withholding the verified app")
+try fm.removeItem(at: shallow)
 expect(plan.services.count == 1 && plan.services[0].canStop, "inside-bundle executable proves service ownership")
 expect(plan.items.contains { $0.url.path == cache.path }, "dedicated exact-ID cache can be reviewed")
 expect(plan.items.contains { $0.url == serviceURL }, "owned user service plist can be reviewed")

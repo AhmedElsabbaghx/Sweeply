@@ -85,16 +85,23 @@ enum AppUninstaller {
 
     static func leftovers(for app: AppInfo, context: ScanContext = ScanContext(),
                           library: URL = FS.library, applicationRoots: [URL] = ApplicationInventory.defaultRoots) -> [CleanItem] {
-        guard !context.isCancelled, !context.exclusions.blocksAction(app.url), SafetyGuard.canTrash(app.url) else { return [] }
+        reviewLeftovers(for: app, context: context, library: library, applicationRoots: applicationRoots).items
+    }
+
+    enum OwnershipCoverage: Sendable { case complete, limited, leftoversWithheld }
+
+    static func reviewLeftovers(for app: AppInfo, context: ScanContext, library: URL,
+                                applicationRoots: [URL]) -> (items: [CleanItem], coverage: OwnershipCoverage?) {
+        guard !context.isCancelled, !context.exclusions.blocksAction(app.url), SafetyGuard.canTrash(app.url) else { return ([], nil) }
         let owner: InstalledApplication
         do {
             guard let current = try ApplicationInventory.metadata(app.url), current.bundleID == app.bundleID,
                   app.snapshot.map({ $0 == current.snapshot }) ?? true,
                   app.infoSnapshot.map({ $0 == current.infoSnapshot }) ?? true else {
-                context.record(app.url, error: CocoaError(.fileReadCorruptFile)); return []
+                context.record(app.url, error: CocoaError(.fileReadCorruptFile)); return ([], nil)
             }
             owner = current
-        } catch { context.record(app.url, error: error); return [] }
+        } catch { context.record(app.url, error: error); return ([], nil) }
         func proof(_ place: String, _ match: UninstallProof.Match) -> UninstallProof {
             .init(ownerURL: owner.url, ownerBundleID: owner.bundleID, ownerSnapshot: owner.snapshot,
                   infoSnapshot: owner.infoSnapshot, applicationRoots: applicationRoots, library: library, place: place, match: match)
@@ -105,7 +112,7 @@ enum AppUninstaller {
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
         guard inventory.ownershipKnown, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == owner.url.standardizedFileURL.path && $0.bundleID == owner.bundleID }) else {
             items[0].detail = "التطبيق نفسه — حصر مالكي البيانات غير مكتمل، فالبواقي مش متاحة للإزالة في الفحص ده. " + inventory.coverageSummary
-            return items
+            return (items, .leftoversWithheld)
         }
         for place in leftoverPlaces {
             guard !context.isCancelled else { break }
@@ -128,6 +135,6 @@ enum AppUninstaller {
                     uninstallProof: proof(place.dir, kind)))
             }
         }
-        return items
+        return (items, inventory.complete ? .complete : .limited)
     }
 }

@@ -36,6 +36,36 @@ struct UninstallerView: View {
     private var loadingLeftovers: Bool { leftoverJob.isRunning }
     private var leftoversLocked: Bool { loadingLeftovers || loading || leftoverJob.report?.outcome == .cancelled || leftoverJob.scopeChanged }
 
+    private var selectedItems: [CleanItem] {
+        leftovers.filter { selected.contains($0.id) }
+    }
+
+    private var serviceRemovalBlock: String? {
+        guard removalPlan.servicesComplete else {
+            return "حصر الخدمات ناقص؛ النقل متوقف. راجع تفاصيل الفحص وافحص التطبيق تاني."
+        }
+        if let service = selectedItems.lazy.flatMap({ $0.uninstallProof?.services ?? [] }).first(where: { !$0.canStop }) {
+            return "النقل متوقف لحماية الخدمة " + service.label + ": " + (service.refusal ?? "الإيقاف غير متاح.")
+        }
+        return nil
+    }
+
+    @ViewBuilder private var coverageNote: some View {
+        if let coverage = removalPlan.ownershipCoverage, !leftoversLocked {
+            if let block = serviceRemovalBlock {
+                Label(block, systemImage: "lock").foregroundStyle(Theme.warningText)
+            }
+            if coverage == .leftoversWithheld {
+                Label("حصر مالكي البيانات ناقص؛ البواقي محمية ومش متاحة للنقل. راجع تفاصيل الفحص.", systemImage: "shield")
+                    .foregroundStyle(Theme.warningText)
+            } else if serviceRemovalBlock == nil,
+                      coverage == .limited || appJob.report?.outcome == .partial || leftoverJob.report?.outcome == .partial {
+                Label("الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ سويبلي هيعيد التحقق منها قبل النقل.", systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var filtered: [AppInfo] {
         search.isEmpty ? apps : apps.filter { $0.name.localizedCaseInsensitiveContains(search) }
     }
@@ -141,10 +171,7 @@ struct UninstallerView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("مكتشف: \(leftovers.count + removalPlan.observations.count) عنصر • محدد: \(selected.count) • خدمات مرتبطة: \(removalPlan.services.count)")
                 .font(.caption).monospacedDigit()
-            if !removalPlan.servicesComplete {
-                Label("حصر الخدمات ناقص؛ النقل متوقف لحين فحص كامل.", systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Theme.warningText)
-            }
+            coverageNote.font(.caption)
             DisclosureGroup("الملفات المحفوظة والخدمات وحدود الفحص") {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -191,16 +218,12 @@ struct UninstallerView: View {
                 pick(app)
             }
         }
-        return TrashActionBar(items: leftovers.filter { selected.contains($0.id) },
+        return TrashActionBar(items: selectedItems,
                               validate: {
                                   guard let app, pickID == token, !leftoversLocked else {
                                       return "النتيجة اتغيّرت. افحص التطبيق تاني قبل التنفيذ."
                                   }
-                                  if !removalPlan.servicesComplete { return "حصر الخدمات مش مكتمل؛ افحص التطبيق تاني." }
-                                  let relevant = leftovers.filter { selected.contains($0.id) }.flatMap { $0.uninstallProof?.services ?? [] }
-                                  if let service = relevant.first(where: { !$0.canStop }) {
-                                      return "النقل متوقف لحماية الخدمة " + service.label + ": " + (service.refusal ?? "الإيقاف غير متاح.")
-                                  }
+                                  if let block = serviceRemovalBlock { return block }
                                   return app.isRunning ? "\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني." : nil
                               },
                               onDone: { result in

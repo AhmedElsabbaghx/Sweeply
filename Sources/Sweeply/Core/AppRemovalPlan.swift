@@ -17,13 +17,16 @@ struct AppRemovalPlan: Sendable {
     var observations: [UninstallObservation] = []
     var services: [UninstallService] = []
     var servicesComplete = false
+    var ownershipCoverage: AppUninstaller.OwnershipCoverage?
 
     static func inspect(_ app: AppInfo, context: ScanContext = ScanContext(),
                         library: URL = FS.library,
                         applicationRoots: [URL] = ApplicationInventory.defaultRoots,
                         serviceRoots: [UninstallServiceRoot]? = nil) -> Self {
         var plan = Self()
-        let legacy = AppUninstaller.leftovers(for: app, context: context, library: library, applicationRoots: applicationRoots)
+        let review = AppUninstaller.reviewLeftovers(for: app, context: context, library: library, applicationRoots: applicationRoots)
+        let legacy = review.items
+        plan.ownershipCoverage = review.coverage
         guard let owner = try? ApplicationInventory.metadata(app.url),
               app.snapshot.map({ $0 == owner.snapshot }) ?? true,
               app.infoSnapshot.map({ $0 == owner.infoSnapshot }) ?? true,
