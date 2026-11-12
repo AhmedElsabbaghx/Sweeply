@@ -26,7 +26,9 @@ enum FixtureBarrier {
 }
 func entries(_ journal: OperationJournal) throws -> [[String: Any]] {
     try journal.listing().entries.map { ["id": $0.id.uuidString, "status": $0.status.rawValue,
-                                        "canRestore": $0.canRestore, "source": $0.originalURL.path] }
+                                        "canRestore": $0.canRestore, "source": $0.originalURL.path,
+                                        "restoreSource": $0.restoreSourceURL?.path ?? "",
+                                        "restoreDestination": $0.restoreDestinationURL?.path ?? ""] }
 }
 func state() throws -> [String: String] {
     try JSONDecoder().decode([String: String].self, from: Data(contentsOf: stateURL))

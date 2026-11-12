@@ -97,6 +97,43 @@ expect(try journal.listing().entries.first?.status == .planned && journal.listin
 let protectedSource=base.appendingPathComponent("permission");try bytes.write(to:protectedSource)
 let result=TrashService.moveToTrash([CleanItem(url:protectedSource,size:13)],journal:journal,move:{ _ in throw CocoaError(.fileWriteNoPermission) })
 expect(result.needsAdmin.count == 1 && result.trashed.isEmpty && result.uncertain.isEmpty,"Unchanged permission refusal remains eligible for explicit retry")
+// Restore replies are also uncertain if the mover acted before returning an error.
+for mode in ["throw-after-move", "no-op-success", "changed-source", "definite-refusal", "verified-success"] {
+    let dir = root.appendingPathComponent("restore-" + mode)
+    let trash = dir.appendingPathComponent(".Trash")
+    try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+    let source = dir.appendingPathComponent("source")
+    let stashed = trash.appendingPathComponent("source")
+    try bytes.write(to: source)
+    let history = OperationJournal(directory: dir.appendingPathComponent("history"))
+    let id = try history.plan(CleanItem(url: source, size: Int64(bytes.count)), batchID: UUID())
+    try FileManager.default.moveItem(at: source, to: stashed)
+    try history.moved(id, destination: stashed)
+    var reportedSuccess = false
+    do {
+        _ = try history.restoreResult(id, trashRoot: trash, move: { from, to in
+            if mode == "definite-refusal" { throw CocoaError(.fileWriteNoPermission) }
+            if mode == "changed-source" {
+                try Data("changed fixture".utf8).write(to: from)
+                throw CocoaError(.fileWriteUnknown)
+            }
+            if mode != "no-op-success" { try FileManager.default.moveItem(at: from, to: to) }
+            if mode == "throw-after-move" { throw CocoaError(.fileWriteUnknown) }
+        })
+        reportedSuccess = true
+    } catch {}
+    let saved = try OperationJournal(directory: history.directory).listing().entries.first!
+    expect(reportedSuccess == (mode == "verified-success"), mode + " restore reports only verified success")
+    expect(saved.status == (mode == "verified-success" ? .restored : mode == "definite-refusal" ? .moved : .restoring),
+           mode + " restore persists truthful retry state")
+    expect(saved.restoreSourceURL?.path == stashed.path && saved.restoreDestinationURL?.path == source.path,
+           mode + " restore records both paths before transfer")
+    if saved.status == .restoring {
+        var retried = false
+        do { _ = try history.restoreResult(id, trashRoot: trash, move: { _, _ in retried = true }) } catch {}
+        expect(!retried && !saved.canRestore, mode + " uncertain restore cannot be retried")
+    }
+}
 try FileManager.default.removeItem(at: root)
 print("\(checks) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

@@ -18,6 +18,9 @@ struct JournalEntry: Identifiable, Codable {
     var message: String?
     var originalUninstallProof: UninstallProof? = nil
     var serviceContentDigest: String? = nil
+    var serviceRecoveryURL: URL? = nil
+    var restoreSourceURL: URL? = nil
+    var restoreDestinationURL: URL? = nil
 
     var canRestore: Bool { status == .moved && trashURL != nil && trashSnapshot != nil }
     var isSystemServiceMove: Bool {
@@ -173,8 +176,16 @@ final class OperationJournal: @unchecked Sendable {
             guard try Self.exists(folder) else { return false }
             _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
             let prepared = folder.appendingPathComponent(trash.lastPathComponent)
+            guard entry.serviceRecoveryURL.map({ $0.isFileURL && $0.path == prepared.path }) ?? true else {
+                throw JournalError(text: "مسار الاسترجاع المسجل غير مطابق لمجلد الخدمة.")
+            }
             guard try Self.exists(prepared) else { return false }
-            guard snapshot.matchesTrashItem(prepared) else {
+            guard try !Self.exists(trash) else {
+                throw JournalError(text: "فيه عنصر في مسار السلة كمان؛ راجع المسارين قبل الاسترجاع.")
+            }
+            guard snapshot.matchesTrashItem(prepared),
+                  let digest = entry.serviceContentDigest,
+                  try SystemServiceCapability.contentDigest(CleanItem(url: prepared, size: entry.size, snapshot: snapshot)) == digest else {
                 throw JournalError(text: "مجلد الاسترجاع فيه ملف مختلف عن الملف المسجّل. راجعه في فايندر.")
             }
             return true
@@ -183,7 +194,7 @@ final class OperationJournal: @unchecked Sendable {
 
     func prepareServiceRecovery(_ id: UUID) throws -> (file: URL, folder: URL) {
         try locked {
-            let entry = try read(id)
+            var entry = try read(id)
             guard entry.serviceContentDigest != nil,
                   let file = entry.verifiedServiceTrashURL(in: FS.home.appendingPathComponent(".Trash")) else {
                 throw JournalError(text: "ملف الخدمة غير متاح للتجهيز من السجل.")
@@ -204,6 +215,9 @@ final class OperationJournal: @unchecked Sendable {
             guard try !Self.exists(folder.appendingPathComponent(file.lastPathComponent)) else {
                 throw JournalError(text: "فيه ملف بالاسم ده في مجلد الاسترجاع. راجعه قبل أي نقل.")
             }
+            entry.serviceRecoveryURL = folder.appendingPathComponent(file.lastPathComponent)
+            entry.updatedAt = Date()
+            try save(entry)
             return (file, folder)
         }
     }
@@ -302,6 +316,8 @@ final class OperationJournal: @unchecked Sendable {
             }
             try validateRestorePaths()
             entry.status = .restoring; entry.updatedAt = Date()
+            entry.restoreSourceURL = source
+            entry.restoreDestinationURL = destination
             entry.message = fromServiceRecovery ? "مكان ملف الخدمة قبل طلب الصلاحية " + source.path : nil
             try save(entry)
             do {
@@ -309,10 +325,15 @@ final class OperationJournal: @unchecked Sendable {
                 try validateRestorePaths()
                 if let move { try move(source, destination) }
                 else { try FS.fm.moveItem(at: source, to: destination) }
+                guard snapshot.matchesTrashItem(destination), try !Self.exists(source) else {
+                    throw UncertainAdminRestore()
+                }
             } catch is UncertainAdminRestore {
                 // Keep the durable restoring checkpoint: never offer a blind retry.
                 throw UncertainAdminRestore()
             } catch {
+                // A mover can fail after it acted. Only an unchanged source proves refusal.
+                guard snapshot.matchesTrashItem(source) else { throw UncertainAdminRestore() }
                 entry.status = .moved
                 entry.message = error.localizedDescription + (fromServiceRecovery ? "\nمسار الاسترجاع " + source.path : "")
                 entry.updatedAt = Date()

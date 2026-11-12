@@ -100,6 +100,8 @@ def after_moved_record(root):
 def restore_before(root):
     entries = kill_at("restore-before-move", root)
     assert entries[0]["status"] == "restoring" and not entries[0]["canRestore"]
+    assert entries[0]["restoreSource"] == str(root / "fixture-trash/first.txt")
+    assert entries[0]["restoreDestination"] == str(root / "data/first.txt")
     assert (root / "fixture-trash/first.txt").read_text() == "owned first content"
     assert not (root / "data/first.txt").exists()
     assert not run("restore-existing", root)["restored"]
@@ -107,6 +109,8 @@ def restore_before(root):
 def restore_after(root):
     entries = kill_at("restore-after-move", root)
     assert entries[0]["status"] == "restoring" and not entries[0]["canRestore"]
+    assert entries[0]["restoreSource"] == str(root / "fixture-trash/first.txt")
+    assert entries[0]["restoreDestination"] == str(root / "data/first.txt")
     assert (root / "data/first.txt").read_text() == "owned first content"
     assert not (root / "fixture-trash/first.txt").exists()
     assert not run("restore-existing", root)["restored"]

@@ -14,7 +14,11 @@ fi
 swift build -c release "$@"
 BIN=$(swift build -c release --show-bin-path "$@")/Sweeply
 
+# Worktree validation can keep an archive without a duplicate application entry.
 APP=build/Sweeply.app
+if [[ "${SWEEPLY_BUILD_ARCHIVE:-0}" == "1" ]]; then
+  APP=build/Sweeply.bundle
+fi
 rm -rf $APP
 mkdir -p $APP/Contents/{MacOS,Resources}
 cp "$BIN" $APP/Contents/MacOS/Sweeply

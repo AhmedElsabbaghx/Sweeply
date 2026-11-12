@@ -206,6 +206,9 @@ struct CleanupHistoryView: View {
     @State private var recoveryFolder: URL?
     @State private var prepareRecoveryID: UUID?
     @State private var selectedEntryID: UUID?
+    @State private var serviceRecoveryMessage: String?
+    @State private var serviceRecoveryReady = false
+    @State private var recoveryCheckID = UUID()
     @State private var processRecords: [ProcessActionRecord] = []
     @State private var listing = JournalListing(entries: [], unreadableCount: 0)
     @State private var loading = false
@@ -219,23 +222,25 @@ struct CleanupHistoryView: View {
                 Button { Task { await reload() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }
                     .disabled(loading || restoring)
             }
-            Text("السجل بيعرض عمليات التطبيق من وقت تفعيل الميزة. الاسترجاع للعناصر المؤكدة اللي لسه في السلة؛ لو الاسم موجود هنحافظ على النسختين باسم مختلف.")
+            Text("السجل بيعرض نتيجة كل عنصر ومسار استرجاعه المتاح. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.")
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
             if let entry = listing.entries.first(where: { $0.id == selectedEntryID }),
                entry.canRestore, entry.isSystemServiceMove, entry.serviceContentDigest != nil {
-                HStack {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(entry.originalURL.lastPathComponent)
                         .font(.caption).lineLimit(1).truncationMode(.middle)
                         .environment(\.layoutDirection, .leftToRight)
-                    Spacer()
-                    Button("جهّز الاسترجاع بفايندر") { prepareServiceRecovery(entry.id) }
-                    Button("استرجع ملف الخدمة") {
-                        Task { await restore(entry.id, asAdministrator: true, serviceEntry: true) }
+                    if let serviceRecoveryMessage {
+                        Text(serviceRecoveryMessage).font(.callout)
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        HStack { serviceRecoveryActions(entry) }
+                        VStack(alignment: .leading) { serviceRecoveryActions(entry) }
                     }
                 }
-                .disabled(restoring)
+                .disabled(restoring || loading)
                 .padding(.horizontal, 20).padding(.bottom, 10)
             }
             if !processRecords.isEmpty {
@@ -272,7 +277,8 @@ struct CleanupHistoryView: View {
                                 .environment(\.layoutDirection, .leftToRight).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                                 .help(entry.originalURL.path)
                             if let text = entry.message { Text(text).font(.caption).foregroundStyle(.secondary) }
-                            if let restored = entry.restoredURL {
+                            recoveryPaths(entry)
+                            if entry.status == .restored, let restored = entry.restoredURL {
                                 Button("اعرض العنصر المسترجع") { NSWorkspace.shared.activateFileViewerSelecting([restored]) }
                                     .buttonStyle(.borderless)
                             }
@@ -309,6 +315,7 @@ struct CleanupHistoryView: View {
             }
         }
         .task { await reload() }
+        .task(id: selectedEntryID) { await refreshServiceRecovery() }
         .alert("نتيجة العملية", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; recoveryFolder = nil } })) {
             if let id = adminRestoreID {
                 Button("استرجع بصلاحية المدير") { Task { await restore(id, asAdministrator: true) } }
@@ -328,14 +335,92 @@ struct CleanupHistoryView: View {
         } message: { Text(message ?? "") }
     }
 
+    @ViewBuilder private func recoveryPaths(_ entry: JournalEntry) -> some View {
+        if entry.status == .restoring {
+            Text("النتيجة محتاجة مراجعة؛ مفيش إعادة محاولة تلقائية.").font(.caption).foregroundStyle(Theme.warningText)
+            if let source = entry.restoreSourceURL {
+                Text("المصدر قبل المحاولة").font(.caption)
+                Text(source.path).font(.caption).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+            }
+            if let destination = entry.restoreDestinationURL {
+                Text("الوجهة المقصودة قبل المحاولة").font(.caption)
+                Text(destination.path).font(.caption).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+            }
+        } else if entry.canRestore, let prepared = entry.serviceRecoveryURL {
+            Text("مسار الاسترجاع المجهّز؛ اضغط تحديث للتحقق من مكان الملف").font(.caption)
+            Text(prepared.path).font(.caption).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+    }
+    }
+
     private func prepareServiceRecovery(_ id: UUID) {
+        guard !restoring else { return }
         prepareRecoveryID = nil
-        do {
-            let recovery = try OperationJournal.shared.prepareServiceRecovery(id)
-            recoveryFolder = recovery.folder
-            NSWorkspace.shared.activateFileViewerSelecting([recovery.file])
-            message = "فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «استرجع ملف الخدمة» في سجل التنظيف."
-        } catch { message = error.localizedDescription }
+        restoring = true
+        Task {
+            defer { restoring = false }
+            do {
+                let recovery = try await Task.detached {
+                    try OperationJournal.shared.prepareServiceRecovery(id)
+                }.value
+                recoveryFolder = recovery.folder
+                NSWorkspace.shared.activateFileViewerSelecting([recovery.file])
+                message = "فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «تحقق من نقل الملف» في سجل التنظيف، وبعدين «استرجع الملف المتحقق منه»."
+            } catch { message = error.localizedDescription }
+            await reload()
+        }
+    }
+
+    @ViewBuilder private func serviceRecoveryActions(_ entry: JournalEntry) -> some View {
+        if !serviceRecoveryReady {
+            Button("جهّز الاسترجاع بفايندر") { prepareServiceRecovery(entry.id) }
+        }
+        if entry.serviceRecoveryURL != nil {
+            Button("افتح مجلد الاسترجاع") {
+                Task {
+                    guard !restoring else { return }
+                    restoring = true
+                    defer { restoring = false }
+                    do {
+                        let folder = try await Task.detached {
+                            let folder = SystemServiceCapability.recoveryFolder(home: FS.home, id: entry.id)
+                            _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
+                            return folder
+                        }.value
+                        NSWorkspace.shared.open(folder)
+                    } catch { message = error.localizedDescription }
+                }
+            }
+            Button("تحقق من نقل الملف") { Task { await reload() } }
+        }
+        Button(serviceRecoveryReady ? "استرجع الملف المتحقق منه" : "جرّب الاسترجاع المباشر") {
+            Task { await restore(entry.id, asAdministrator: true, serviceEntry: true) }
+        }
+    }
+
+    private func refreshServiceRecovery() async {
+        let checkID = UUID()
+        recoveryCheckID = checkID
+        serviceRecoveryReady = false
+        serviceRecoveryMessage = nil
+        guard let id = selectedEntryID,
+              let entry = listing.entries.first(where: { $0.id == id }),
+              entry.canRestore, entry.isSystemServiceMove, entry.serviceContentDigest != nil else { return }
+        let result = await Task.detached {
+            Result { try OperationJournal.shared.hasPreparedServiceRecovery(id) }
+        }.value
+        guard !Task.isCancelled, recoveryCheckID == checkID, selectedEntryID == id,
+              listing.entries.contains(where: { $0.id == id && $0.canRestore }) else { return }
+        switch result {
+        case .success(true):
+            serviceRecoveryReady = true
+            serviceRecoveryMessage = "نقل الملف لمجلد الاسترجاع اتأكد بهويته ومحتواه. استرجاعه محتاج تفويض المدير، والخدمة هتفضل متوقفة."
+        case .success(false):
+            serviceRecoveryMessage = entry.serviceRecoveryURL == nil
+                ? "ابدأ بالاسترجاع المباشر. لو الماك منع قراءة السلة، جهّز النقل بفايندر ثم اضغط تحقق من نقل الملف."
+                : "مجلد الاسترجاع مجهّز، لكن الملف الأصلي لسه مش متحقق منه جواه. انقل نفس الملف بفايندر ثم اضغط تحقق من نقل الملف."
+        case .failure(let error):
+            serviceRecoveryMessage = error.localizedDescription
+        }
     }
 
     private func revealService(_ entry: JournalEntry) {
@@ -356,6 +441,7 @@ struct CleanupHistoryView: View {
             }
             loadError = nil
         } catch { loadError = "مقدرناش نقرا السجل: " + error.localizedDescription }
+        await refreshServiceRecovery()
         loading = false
     }
     private func restore(_ id: UUID, asAdministrator: Bool = false, serviceEntry: Bool = false) async {
@@ -367,7 +453,9 @@ struct CleanupHistoryView: View {
             let result: RestoreResult
             if asAdministrator {
                 try? await Task.sleep(for: .milliseconds(400))
-                let prepared = serviceEntry ? try OperationJournal.shared.hasPreparedServiceRecovery(id) : false
+                let prepared = serviceEntry ? try await Task.detached {
+                    try OperationJournal.shared.hasPreparedServiceRecovery(id)
+                }.value : false
                 result = try OperationJournal.shared.restoreAsAdministrator(id, fromServiceRecovery: prepared)
             }
             else { result = try await Task.detached { try OperationJournal.shared.restoreResult(id) }.value }

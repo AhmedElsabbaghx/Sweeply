@@ -123,6 +123,53 @@ entry.trashURL = reviewed
 try Data("changed service".utf8).write(to: reviewed)
 expect(entry.verifiedServiceTrashURL(in: trash) == nil, "Finder refuses changed service contents")
 
+do {
+    let previousHome = AdminTrash.workerHome
+    AdminTrash.workerHome = root
+    defer { AdminTrash.workerHome = previousHome }
+    let prepareFile = trash.appendingPathComponent("prepare.plist")
+    try payload.write(to: prepareFile)
+    let snapshot = try FileSnapshot.read(prepareFile)
+    let id = UUID()
+    let preparationJournal = OperationJournal(directory: root.appendingPathComponent("preparation-history"))
+    let preparationEntry = JournalEntry(schemaVersion: 1, id: id, batchID: UUID(), originalURL: path,
+        originalSnapshot: snapshot, size: snapshot.size, createdAt: recordedAt, updatedAt: recordedAt,
+        status: .moved, trashURL: prepareFile, trashSnapshot: snapshot, originalUninstallProof: proof,
+        serviceContentDigest: try SystemServiceCapability.contentDigest(CleanItem(url: prepareFile, size: snapshot.size, snapshot: snapshot)))
+    try FileManager.default.createDirectory(at: preparationJournal.directory, withIntermediateDirectories: true)
+    let record = preparationJournal.directory.appendingPathComponent(id.uuidString + ".json")
+    try JSONEncoder().encode(preparationEntry).write(to: record)
+    let prepared = try preparationJournal.prepareServiceRecovery(id)
+    let reopened = OperationJournal(directory: preparationJournal.directory)
+    let saved = try reopened.listing().entries.first!
+    expect(saved.serviceRecoveryURL?.path == prepared.folder.appendingPathComponent(prepareFile.lastPathComponent).path,
+           "Finder destination checkpoint survives journal reopen before any move")
+    expect((try? reopened.hasPreparedServiceRecovery(id)) == false && snapshot.matchesTrashItem(prepareFile),
+           "empty prepared folder does not claim the service moved")
+    try FileManager.default.moveItem(at: prepareFile, to: saved.serviceRecoveryURL!)
+    expect((try? OperationJournal(directory: preparationJournal.directory).hasPreparedServiceRecovery(id)) == true,
+           "reopened journal recognizes only the moved original with matching digest")
+    let id2 = UUID()
+    var refusedEntry = preparationEntry
+    // Re-encode a distinct entry through its initializer to retain its immutable identity.
+    let stillInTrash = trash.appendingPathComponent("prepare-refusal.plist")
+    try payload.write(to: stillInTrash)
+    let snapshot2 = try FileSnapshot.read(stillInTrash)
+    refusedEntry = JournalEntry(schemaVersion: 1, id: id2, batchID: UUID(), originalURL: path,
+        originalSnapshot: snapshot2, size: snapshot2.size, createdAt: recordedAt, updatedAt: recordedAt,
+        status: .moved, trashURL: stillInTrash, trashSnapshot: snapshot2, originalUninstallProof: proof,
+        serviceContentDigest: preparationEntry.serviceContentDigest)
+    let secondRecord = preparationJournal.directory.appendingPathComponent(id2.uuidString + ".json")
+    try JSONEncoder().encode(refusedEntry).write(to: secondRecord)
+    let failing = OperationJournal(directory: preparationJournal.directory, writeRecord: { _, _ in throw CocoaError(.fileWriteUnknown) })
+    var refused = false
+    do { _ = try failing.prepareServiceRecovery(id2) } catch { refused = true }
+    expect(refused && snapshot2.matchesTrashItem(stillInTrash),
+           "failed preparation checkpoint cannot present a completed preparation or move the file")
+    let afterFailure = try OperationJournal(directory: preparationJournal.directory).listing().entries.first(where: { $0.id == id2 })
+    expect(afterFailure?.serviceRecoveryURL == nil,
+           "failed preparation preserves the original durable record")
+}
 let privateID = UUID()
 let privateFolder = SystemServiceCapability.recoveryFolder(home: root, id: privateID)
 try FileManager.default.createDirectory(at: privateFolder, withIntermediateDirectories: true,
@@ -157,8 +204,22 @@ do {
     let previousHome = AdminTrash.workerHome
     AdminTrash.workerHome = root
     defer { AdminTrash.workerHome = previousHome }
+    expect((try? journal.hasPreparedServiceRecovery(privateID)) == nil,
+           "prepared restore refuses simultaneous recorded Trash and recovery paths")
+    try FileManager.default.removeItem(at: reviewed)
     expect((try? journal.hasPreparedServiceRecovery(privateID)) == true,
            "one restore action selects the exact prepared file")
+    var alteredRecord = routeEntry
+    alteredRecord.serviceRecoveryURL = root.appendingPathComponent("wrong-slot")
+    try JSONEncoder().encode(alteredRecord).write(to: journal.directory.appendingPathComponent(privateID.uuidString + ".json"))
+    expect((try? journal.hasPreparedServiceRecovery(privateID)) == nil,
+           "persisted recovery path cannot redirect the prepared slot")
+    alteredRecord.serviceRecoveryURL = recovering
+    alteredRecord.serviceContentDigest = String(repeating: "0", count: 64)
+    try JSONEncoder().encode(alteredRecord).write(to: journal.directory.appendingPathComponent(privateID.uuidString + ".json"))
+    expect((try? journal.hasPreparedServiceRecovery(privateID)) == nil,
+           "prepared identity alone cannot bypass recorded content digest")
+    try JSONEncoder().encode(routeEntry).write(to: journal.directory.appendingPathComponent(privateID.uuidString + ".json"))
     try Data("different".utf8).write(to: recovering)
     expect((try? journal.hasPreparedServiceRecovery(privateID)) == nil,
            "one restore action refuses a different file in the prepared slot")
