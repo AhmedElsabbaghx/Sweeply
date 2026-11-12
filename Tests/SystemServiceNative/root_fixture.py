@@ -102,7 +102,10 @@ try:
                     candidate=pathlib.Path(unquote(parsed.path))
                     if candidate.parent!=pathlib.Path(cfg['home'])/'.Trash' or not candidate.name.endswith(service.name):
                         continue
-                    for location in (candidate, fixture/candidate.name):
+                    entry_id = entry.get('id', '')
+                    assert re.fullmatch(r'[A-F0-9-]{36}', entry_id)
+                    recovery = fixture/'ServiceRecovery'/entry_id/candidate.name
+                    for location in (candidate, fixture/candidate.name, recovery):
                         if location.exists():candidates.append(location)
             candidates=list(dict.fromkeys(candidates))
             assert len(candidates)==1, 'Cannot identify the exact synthetic Trash item or Finder-staged copy'

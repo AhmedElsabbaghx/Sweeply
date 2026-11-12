@@ -18,6 +18,8 @@ enum AdminTrash {
         let parent: FileSnapshot
         let trash: FileSnapshot
         var serviceToStop: UninstallService? = nil
+        var serviceRecoveryFolder: FileSnapshot? = nil
+        var serviceContentDigest: String? = nil
     }
     struct Reply: Codable {
         let destination: URL?
@@ -141,15 +143,30 @@ enum AdminTrash {
         let source = r.item.url
         let policyTarget = r.restoring ? r.destination : source
         let restoringService = r.restoring && r.item.uninstallProof?.match == .service
+        let sourceParent = source.deletingLastPathComponent()
+        if let expected = r.serviceRecoveryFolder {
+            guard restoringService, r.serviceContentDigest != nil else {
+                throw JournalError(text: "طلب استرجاع مجلد الخدمة مش مطابق للسجل.")
+            }
+            let current = try SystemServiceCapability.recoveryFolderSnapshot(sourceParent, home: r.home, uid: r.uid)
+            guard current.identityKey == expected.identityKey, current.mode == expected.mode else {
+                throw JournalError(text: "مجلد الاسترجاع اتغيّر أثناء طلب الصلاحية.")
+            }
+        }
         let scopedReason = restoringService
-            ? SystemServiceCapability.restoreReason(item: r.item, destination: r.destination)
+            ? SystemServiceCapability.restoreReason(item: r.item, destination: r.destination, contentDigest: r.serviceContentDigest)
             : SafetyGuard.actionReason(r.item)
         let targetReason = restoringService ? scopedReason : SafetyGuard.reason(policyTarget)
         let fileReason = restoringService ? FileActionValidator.identityReason(r.item)
             : FileActionValidator.reason(r.item, selection: r.selection)
         // Only the proved service file may replace the URL-only /Library refusal.
-        let sourceReason = (!r.restoring && SystemServiceCapability.service(r.item) != nil)
-            ? scopedReason : SafetyGuard.reason(source)
+        let sourceReason: String?
+        if restoringService && r.serviceRecoveryFolder != nil {
+            sourceReason = SafetyGuard.criticalReason(source)
+        } else {
+            sourceReason = (!r.restoring && SystemServiceCapability.service(r.item) != nil)
+                ? scopedReason : SafetyGuard.reason(source)
+        }
         if let why = scopedReason ?? (SystemServiceCapability.service(r.item) != nil && !r.restoring ? nil : targetReason)
             ?? sourceReason ?? SafetyGuard.criticalInsideReason(source)
             ?? SafetyGuard.runningApplicationReason(policyTarget, runningBundles: NSWorkspace.shared.runningApplications.compactMap(\.bundleURL))
@@ -157,7 +174,8 @@ enum AdminTrash {
         guard !r.exclusions.blocksAction(source), !r.exclusions.blocksAction(r.destination),
               r.trash.isDirectory, r.trash.matchesIdentity(trash),
               r.parent.matchesIdentity(policyTarget.deletingLastPathComponent()),
-              r.restoring ? source.deletingLastPathComponent().path == trash.path : r.destination.deletingLastPathComponent().path == trash.path else {
+              r.restoring ? (r.serviceRecoveryFolder != nil || sourceParent.path == trash.path)
+                : r.destination.deletingLastPathComponent().path == trash.path else {
             throw JournalError(text: "السلة أو الفولدر الأصلي اتغير أو أصبح مستثنى.")
         }
         // Do not authorize an arbitrary root move. Only reviewed root-owned applications are
@@ -165,7 +183,7 @@ enum AdminTrash {
         let app = r.restoring ? r.destination : source
         var info = stat()
         let scopedService = restoringService
-            ? SystemServiceCapability.restoreReason(item: r.item, destination: r.destination) == nil
+            ? SystemServiceCapability.restoreReason(item: r.item, destination: r.destination, contentDigest: r.serviceContentDigest) == nil
             : SystemServiceCapability.service(r.item) != nil && SafetyGuard.actionReason(r.item) == nil
         guard (app.pathExtension.lowercased() == "app" && r.item.snapshot?.isDirectory == true) || scopedService else {
             throw JournalError(text: "طلب المدير خارج التطبيق أو ملف الخدمة المثبت.")
@@ -186,10 +204,12 @@ enum AdminTrash {
         defer { close(sourceFD) }
         let targetFD = try openDirectory(targetParent)
         defer { close(targetFD) }
-        let trashFD = r.restoring ? sourceFD : targetFD
+        let userFolderFD = r.restoring ? sourceFD : targetFD
+        let userFolder = r.serviceRecoveryFolder ?? r.trash
         var trashStat = stat(), a = stat(), b = stat(), sourceStat = stat()
-        guard fstat(trashFD, &trashStat) == 0, trashStat.st_uid == r.uid,
-              trashStat.st_mode & 0o077 == 0, trashStat.st_ino == r.trash.inode, trashStat.st_dev == r.trash.device,
+        guard fstat(userFolderFD, &trashStat) == 0, trashStat.st_uid == r.uid,
+              trashStat.st_mode & S_IFMT == S_IFDIR, trashStat.st_mode == userFolder.mode,
+              trashStat.st_mode & 0o077 == 0, trashStat.st_ino == userFolder.inode, trashStat.st_dev == userFolder.device,
               fstat(sourceFD, &a) == 0, fstat(targetFD, &b) == 0, a.st_dev == b.st_dev,
               r.parent.inode == (r.restoring ? b.st_ino : a.st_ino),
               r.parent.device == (r.restoring ? b.st_dev : a.st_dev),
@@ -207,7 +227,10 @@ enum AdminTrash {
             guard (try? FileSnapshot.read(r.preferences)) == r.preferencesSnapshot,
                   r.item.snapshot?.matches(r.item.url) == true,
                   r.parent.matchesIdentity((r.restoring ? targetParent : sourceParent)),
-                  r.trash.matchesIdentity(trash) else { throw JournalError(text: "المسار اتغير قبل التنفيذ.") }
+                  r.trash.matchesIdentity(trash),
+                  r.serviceRecoveryFolder?.matchesIdentity(sourceParent) ?? true else {
+                throw JournalError(text: "المسار اتغير قبل التنفيذ.")
+            }
             if let uid = privilegedUID {
                 guard geteuid() == uid, seteuid(0) == 0 else { throw POSIXError(.EPERM) }
             }

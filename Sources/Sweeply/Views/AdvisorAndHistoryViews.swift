@@ -203,6 +203,8 @@ private struct AdvisorSectionTitle: View {
 
 struct CleanupHistoryView: View {
     @State private var adminRestoreID: UUID?
+    @State private var recoveryFolder: URL?
+    @State private var selectedEntryID: UUID?
     @State private var processRecords: [ProcessActionRecord] = []
     @State private var listing = JournalListing(entries: [], unreadableCount: 0)
     @State private var loading = false
@@ -220,6 +222,21 @@ struct CleanupHistoryView: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
+            if let entry = listing.entries.first(where: { $0.id == selectedEntryID }),
+               entry.canRestore, entry.isSystemServiceMove, entry.serviceContentDigest != nil {
+                HStack {
+                    Text(entry.originalURL.lastPathComponent)
+                        .font(.caption).lineLimit(1).truncationMode(.middle)
+                        .environment(\.layoutDirection, .leftToRight)
+                    Spacer()
+                    Button("جهّز الاسترجاع بفايندر") { prepareServiceRecovery(entry.id) }
+                    Button("استرجع من المجلد") {
+                        Task { await restore(entry.id, asAdministrator: true, fromServiceRecovery: true) }
+                    }
+                }
+                .disabled(restoring)
+                .padding(.horizontal, 20).padding(.bottom, 10)
+            }
             if !processRecords.isEmpty {
                 ScrollView {
                     RunawayHistoryList(records: processRecords)
@@ -242,7 +259,7 @@ struct CleanupHistoryView: View {
                 EmptyStateView(symbol: "clock.arrow.circlepath", title: listing.unreadableCount > 0 ? "مفيش سجلات قابلة للعرض حاليًا" : "لسه مفيش عمليات مسجلة",
                                message: "الفحص لوحده مش بينقل ملفات. لما تنفذ نقل للسلة بعد المراجعة هتظهر نتيجة كل عنصر هنا.")
             } else {
-                List(listing.entries) { entry in
+                List(listing.entries, selection: $selectedEntryID) { entry in
                     HStack(alignment: .top, spacing: 14) {
                         Image(systemName: entry.status == .restored ? "arrow.uturn.backward.circle.fill" : "clock.arrow.circlepath")
                             .foregroundStyle(Theme.accent).font(.title2)
@@ -279,6 +296,7 @@ struct CleanupHistoryView: View {
                     }
                     .padding(.vertical, 10)
                     .glassRowBackground()
+                    .tag(entry.id)
                     .accessibilityActions {
                         if entry.canRestore && entry.isSystemServiceMove && !restoring {
                             Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
@@ -290,12 +308,24 @@ struct CleanupHistoryView: View {
             }
         }
         .task { await reload() }
-        .alert("نتيجة العملية", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+        .alert("نتيجة العملية", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; recoveryFolder = nil } })) {
             if let id = adminRestoreID {
                 Button("استرجع بصلاحية المدير") { Task { await restore(id, asAdministrator: true) } }
             }
+            if let folder = recoveryFolder {
+                Button("افتح مجلد الاسترجاع") { NSWorkspace.shared.open(folder) }
+            }
             Button("تمام", role: .cancel) { adminRestoreID = nil }
         } message: { Text(message ?? "") }
+    }
+
+    private func prepareServiceRecovery(_ id: UUID) {
+        do {
+            let recovery = try OperationJournal.shared.prepareServiceRecovery(id)
+            recoveryFolder = recovery.folder
+            NSWorkspace.shared.activateFileViewerSelecting([recovery.file])
+            message = "فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «استرجع من المجلد» في سجل التنظيف."
+        } catch { message = error.localizedDescription }
     }
 
     private func revealService(_ entry: JournalEntry) {
@@ -311,11 +341,14 @@ struct CleanupHistoryView: View {
         processRecords = await Task.detached { ProcessActionLog.shared.list() }.value
         do {
             listing = try await Task.detached { try OperationJournal.shared.listing() }.value
+            if selectedEntryID == nil {
+                selectedEntryID = listing.entries.first { $0.canRestore && $0.isSystemServiceMove && $0.serviceContentDigest != nil }?.id
+            }
             loadError = nil
         } catch { loadError = "مقدرناش نقرا السجل: " + error.localizedDescription }
         loading = false
     }
-    private func restore(_ id: UUID, asAdministrator: Bool = false) async {
+    private func restore(_ id: UUID, asAdministrator: Bool = false, fromServiceRecovery: Bool = false) async {
         guard !restoring else { return }
         restoring = true
         adminRestoreID = nil
@@ -323,7 +356,7 @@ struct CleanupHistoryView: View {
             let result: RestoreResult
             if asAdministrator {
                 try? await Task.sleep(for: .milliseconds(400))
-                result = try OperationJournal.shared.restoreAsAdministrator(id)
+                result = try OperationJournal.shared.restoreAsAdministrator(id, fromServiceRecovery: fromServiceRecovery)
             }
             else { result = try await Task.detached { try OperationJournal.shared.restoreResult(id) }.value }
             message = result.message

@@ -17,6 +17,7 @@ struct JournalEntry: Identifiable, Codable {
     var restoredURL: URL?
     var message: String?
     var originalUninstallProof: UninstallProof? = nil
+    var serviceContentDigest: String? = nil
 
     var canRestore: Bool { status == .moved && trashURL != nil && trashSnapshot != nil }
     var isSystemServiceMove: Bool {
@@ -97,7 +98,10 @@ final class OperationJournal: @unchecked Sendable {
             let now = Date()
             var entry = JournalEntry(schemaVersion: 1, id: UUID(), batchID: batchID, originalURL: item.url, originalSnapshot: item.snapshot,
                                      size: item.size, createdAt: now, updatedAt: now, status: .planned)
-            if SystemServiceCapability.service(item) != nil { entry.originalUninstallProof = item.uninstallProof }
+            if SystemServiceCapability.service(item) != nil {
+                entry.originalUninstallProof = item.uninstallProof
+                entry.serviceContentDigest = try SystemServiceCapability.contentDigest(item)
+            }
             try save(entry)
             return entry.id
         }
@@ -160,6 +164,33 @@ final class OperationJournal: @unchecked Sendable {
         }
     }
 
+    func prepareServiceRecovery(_ id: UUID) throws -> (file: URL, folder: URL) {
+        try locked {
+            let entry = try read(id)
+            guard entry.serviceContentDigest != nil,
+                  let file = entry.verifiedServiceTrashURL(in: FS.home.appendingPathComponent(".Trash")) else {
+                throw JournalError(text: "ملف الخدمة غير متاح للتجهيز من السجل.")
+            }
+            let folder = SystemServiceCapability.recoveryFolder(home: FS.home, id: id)
+            var ancestor = folder
+            while ancestor.path != FS.home.path {
+                if try Self.exists(ancestor) {
+                    guard ancestor.path == ancestor.resolvingSymlinksInPath().path,
+                          (try? FileSnapshot.read(ancestor))?.isDirectory == true else {
+                        throw JournalError(text: "مسار مجلد الاسترجاع اتغيّر.")
+                    }
+                }
+                ancestor.deleteLastPathComponent()
+            }
+            try FS.fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
+            guard try !Self.exists(folder.appendingPathComponent(file.lastPathComponent)) else {
+                throw JournalError(text: "فيه ملف بالاسم ده في مجلد الاسترجاع. راجعه قبل أي نقل.")
+            }
+            return (file, folder)
+        }
+    }
+
     /// Restore only verified items from the expected Trash root. Conflicts keep both copies.
     /// The injectable root is used exclusively by fixture tests; the app always uses ~/.Trash.
     func restore(_ id: UUID, trashRoot: URL = FS.home.appendingPathComponent(".Trash")) throws -> URL {
@@ -170,6 +201,11 @@ final class OperationJournal: @unchecked Sendable {
     /// Callers presenting a result to the person must display the warning as well as the destination.
     func restoreResult(_ id: UUID, trashRoot: URL = FS.home.appendingPathComponent(".Trash"),
                        move: ((URL, URL) throws -> Void)? = nil) throws -> RestoreResult {
+        try restoreResult(id, trashRoot: trashRoot, fromServiceRecovery: false, move: move)
+    }
+
+    private func restoreResult(_ id: UUID, trashRoot: URL, fromServiceRecovery: Bool,
+                               move: ((URL, URL) throws -> Void)?) throws -> RestoreResult {
         try locked {
             var entry = try read(id)
             guard entry.originalURL.isFileURL else { throw JournalError(text: "مسار الاسترجاع غير مدعوم.") }
@@ -177,14 +213,34 @@ final class OperationJournal: @unchecked Sendable {
                 throw JournalError(text: "السجل ده مفيهوش عنصر مؤكَّد قابل للاسترجاع.")
             }
             guard trash.isFileURL, trashRoot.isFileURL, trash.standardizedFileURL.resolvingSymlinksInPath() != trashRoot.standardizedFileURL.resolvingSymlinksInPath(),
-                  FileActionValidator.covers(trashRoot, trash), !snapshot.isSymbolicLink,
-                  snapshot.matchesTrashItem(trash) else {
-                throw JournalError(text: "عنصر السلة اختفى أو اتغير، أو السلة اتفضت. مقدرناش نسترجعه تلقائيًا.")
+                  FileActionValidator.covers(trashRoot, trash), !snapshot.isSymbolicLink else {
+                throw JournalError(text: "مسار عنصر السلة غير صالح للاسترجاع.")
+            }
+            let source: URL
+            let recoveryFolder: URL?
+            if fromServiceRecovery {
+                guard move != nil, entry.isSystemServiceMove, entry.serviceContentDigest != nil,
+                      trash.deletingLastPathComponent().standardizedFileURL.path == trashRoot.standardizedFileURL.path,
+                      try !Self.exists(trash) else {
+                    throw JournalError(text: "انقل نفس ملف الخدمة من السلة لمجلد الاسترجاع الأول.")
+                }
+                let folder = SystemServiceCapability.recoveryFolder(home: FS.home, id: id)
+                _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
+                recoveryFolder = folder
+                source = folder.appendingPathComponent(trash.lastPathComponent)
+            } else {
+                source = trash
+                recoveryFolder = nil
+            }
+            guard snapshot.matchesTrashItem(source) else {
+                throw JournalError(text: fromServiceRecovery
+                    ? "مجلد الاسترجاع مفيهوش نفس الملف المسجل. انقل الملف نفسه من فايندر."
+                    : "عنصر السلة اختفى أو اتغير، أو السلة اتفضت. مقدرناش نسترجعه تلقائيًا.")
             }
             func restorationPolicy(_ destination: URL) -> String? {
                 if let proof = entry.originalUninstallProof, proof.match == .service {
-                    let sourceItem = CleanItem(url: trash, size: entry.size, snapshot: snapshot, uninstallProof: proof)
-                    return SystemServiceCapability.restoreReason(item: sourceItem, destination: destination)
+                    let sourceItem = CleanItem(url: source, size: entry.size, snapshot: snapshot, uninstallProof: proof)
+                    return SystemServiceCapability.restoreReason(item: sourceItem, destination: destination, contentDigest: entry.serviceContentDigest)
                 }
                 return SafetyGuard.reason(destination)
             }
@@ -208,10 +264,14 @@ final class OperationJournal: @unchecked Sendable {
             let expectedTrashRoot = trashRoot.standardizedFileURL.resolvingSymlinksInPath()
             func validateRestorePaths() throws {
                 guard trashRoot.standardizedFileURL.resolvingSymlinksInPath() == expectedTrashRoot,
-                      FileActionValidator.covers(trashRoot, trash), snapshot.matchesTrashItem(trash) else {
+                      FileActionValidator.covers(trashRoot, trash), snapshot.matchesTrashItem(source) else {
                     throw JournalError(text: "عنصر السلة أو مساره اتغير أثناء المراجعة.")
                 }
-                if ExclusionPolicy.current.blocksAction(trash) {
+                if let recoveryFolder {
+                    _ = try SystemServiceCapability.recoveryFolderSnapshot(recoveryFolder, home: FS.home, uid: getuid())
+                    guard try !Self.exists(trash) else { throw JournalError(text: "ظهر ملف في مكان السلة المسجل. راجع المسارين.") }
+                }
+                if ExclusionPolicy.current.blocksAction(trash) || ExclusionPolicy.current.blocksAction(source) {
                     throw JournalError(text: "عنصر السلة مستثنى؛ الاسترجاع متوقف لحماية الاستثناء.")
                 }
                 if let reason = restorationPolicy(entry.originalURL) { throw JournalError(text: reason) }
@@ -224,22 +284,25 @@ final class OperationJournal: @unchecked Sendable {
                 }
             }
             try validateRestorePaths()
-            entry.status = .restoring; entry.updatedAt = Date(); entry.message = nil
+            entry.status = .restoring; entry.updatedAt = Date()
+            entry.message = fromServiceRecovery ? "مكان ملف الخدمة قبل طلب الصلاحية " + source.path : nil
             try save(entry)
             do {
                 // Recheck immediately before the OS operation. moveItem never overwrites a conflict.
                 try validateRestorePaths()
-                if let move { try move(trash, destination) }
-                else { try FS.fm.moveItem(at: trash, to: destination) }
+                if let move { try move(source, destination) }
+                else { try FS.fm.moveItem(at: source, to: destination) }
             } catch is UncertainAdminRestore {
                 // Keep the durable restoring checkpoint: never offer a blind retry.
                 throw UncertainAdminRestore()
             } catch {
-                entry.status = .moved; entry.message = error.localizedDescription; entry.updatedAt = Date()
+                entry.status = .moved
+                entry.message = error.localizedDescription + (fromServiceRecovery ? "\nمسار الاسترجاع " + source.path : "")
+                entry.updatedAt = Date()
                 try? save(entry)
                 throw error
             }
-            entry.status = .restored; entry.restoredURL = destination; entry.updatedAt = Date()
+            entry.status = .restored; entry.restoredURL = destination; entry.updatedAt = Date(); entry.message = nil
             do { try save(entry) }
             catch {
                 // Do not move it back or report an OS restore failure. The durable restoring
@@ -254,11 +317,16 @@ final class OperationJournal: @unchecked Sendable {
 
     /// Explicit History retry only after an ordinary restore was denied for permissions.
     /// The normal restore checkpoint, exclusions, conflict choice and final journal update remain shared.
-    func restoreAsAdministrator(_ id: UUID, authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil) throws -> RestoreResult {
-        let proof = try locked { try read(id).originalUninstallProof }
-        return try restoreResult(id, move: { source, destination in
-            let item = CleanItem(url: source, size: 0, uninstallProof: proof)
-            let request = try AdminTrash.request(item: item, selection: [item], destination: destination)
+    func restoreAsAdministrator(_ id: UUID, fromServiceRecovery: Bool = false,
+                                authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil) throws -> RestoreResult {
+        let entry = try locked { try read(id) }
+        return try restoreResult(id, trashRoot: FS.home.appendingPathComponent(".Trash"), fromServiceRecovery: fromServiceRecovery, move: { source, destination in
+            let item = CleanItem(url: source, size: 0, uninstallProof: entry.originalUninstallProof)
+            var request = try AdminTrash.request(item: item, selection: [item], destination: destination)
+            request.serviceContentDigest = entry.serviceContentDigest
+            if fromServiceRecovery {
+                request.serviceRecoveryFolder = try SystemServiceCapability.recoveryFolderSnapshot(source.deletingLastPathComponent(), home: FS.home, uid: getuid())
+            }
             try AdminTrash.validate(request)
             let reply = (authorize ?? AdminTrash.authenticate)(request)
             if AdminTrash.confirms(reply, destination: destination, snapshot: item.snapshot) {
@@ -266,8 +334,11 @@ final class OperationJournal: @unchecked Sendable {
                 catch let error as POSIXError where error.code == .ENOENT { return }
                 catch { throw UncertainAdminRestore() }
             }
-            guard reply.definitelyRefused || item.snapshot?.matches(source) == true else { throw UncertainAdminRestore() }
-            throw JournalError(text: reply.error ?? "الاسترجاع متنفذش؛ العنصر لسه في السلة.")
+            guard item.snapshot?.matchesTrashItem(source) == true else { throw UncertainAdminRestore() }
+            let fallback = fromServiceRecovery
+                ? "الاسترجاع متنفذش؛ الملف لسه في مجلد الاسترجاع."
+                : "الاسترجاع متنفذش؛ العنصر لسه في السلة."
+            throw JournalError(text: reply.error ?? fallback)
         })
     }
 

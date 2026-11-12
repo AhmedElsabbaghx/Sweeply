@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Darwin
 
 /// This capability does not relax URL-only SafetyGuard rules. It accepts one
@@ -95,7 +96,49 @@ enum SystemServiceCapability {
     /// Restoring a root service requires its original app restored first, with
     /// the original app/program identities intact. Never overwrite/create a second
     /// launchd file for the same label under a conflict name.
-    static func restoreReason(item: CleanItem, destination: URL) -> String? {
+    static func recoveryFolder(home: URL, id: UUID) -> URL {
+        home.appendingPathComponent("Library/Application Support/Sweeply/ServiceRecovery", isDirectory: true)
+            .appendingPathComponent(id.uuidString, isDirectory: true)
+    }
+
+    /// Check the dedicated, user-owned directory and its parent without repairing either one.
+    static func recoveryFolderSnapshot(_ folder: URL, home: URL, uid: uid_t) throws -> FileSnapshot {
+        guard let id = UUID(uuidString: folder.lastPathComponent),
+              folder.path == recoveryFolder(home: home, id: id).path else {
+            throw JournalError(text: "مسار مجلد استرجاع الخدمة غير صالح.")
+        }
+        let policy = ExclusionPolicy.current
+        for directory in [folder.deletingLastPathComponent(), folder] {
+            var metadata = stat()
+            guard directory.path == directory.standardizedFileURL.resolvingSymlinksInPath().path,
+                  !policy.blocksAction(directory), uid != 0,
+                  lstat(directory.path, &metadata) == 0,
+                  metadata.st_mode & S_IFMT == S_IFDIR, metadata.st_uid == uid,
+                  metadata.st_mode & 0o077 == 0 else {
+                throw JournalError(text: "مجلد استرجاع الخدمة اتغيّر أو صلاحياته مش مناسبة.")
+            }
+            if directory.path == folder.path { return FileSnapshot(value: metadata) }
+        }
+        throw JournalError(text: "مجلد استرجاع الخدمة غير متاح.")
+    }
+
+    private static func serviceData(_ item: CleanItem) throws -> Data {
+        guard let snapshot = item.snapshot, snapshot.isRegularFile, snapshot.matchesTrashItem(item.url) else {
+            throw JournalError(text: "هوية ملف الخدمة اتغيّرت.")
+        }
+        let data = try BrowserFileIO.readIndex(item.url, home: item.url.deletingLastPathComponent(),
+            maxBytes: 1_048_576, context: ScanContext(exclusions: .current), searchOnlyParent: true).get()
+        guard snapshot.matchesTrashItem(item.url) else { throw JournalError(text: "ملف الخدمة اتغيّر أثناء القراءة.") }
+        return data
+    }
+
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func contentDigest(_ item: CleanItem) throws -> String { try digest(serviceData(item)) }
+
+    static func restoreReason(item: CleanItem, destination: URL, contentDigest: String? = nil) -> String? {
         guard let proof = item.uninstallProof, proof.match == .service,
               let service = proof.services?.first, proof.services?.count == 1,
               service.scope == .system, service.canStop,
@@ -125,17 +168,16 @@ enum SystemServiceCapability {
         if let reason = pathReason(service.plist, label: service.label, metadata: metadata) { return reason }
         let data: Data
         do {
-            // The user may access a known Trash entry without directory listing permission.
-            data = try BrowserFileIO.readIndex(item.url, home: item.url.deletingLastPathComponent(),
-                maxBytes: 1_048_576, context: ScanContext(exclusions: .current), searchOnlyParent: true).get()
+            data = try serviceData(item)
         } catch {
             return "تعذرت قراءة محتوى ملف الخدمة في السلة. تقدر تعرض الملف في فايندر من سجل التنظيف وتستعيده يدويًا."
         }
         guard let dict = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
               dict["Label"] as? String == service.label,
               (dict["Program"] as? String ?? (dict["ProgramArguments"] as? [String])?.first) == service.program.path,
+              contentDigest.map({ $0 == digest(data) }) ?? true,
               item.snapshot?.matchesTrashItem(item.url) == true else {
-            return "بيانات خدمة السلة مش مطابقة للملف الأصلي."
+            return "محتوى ملف الخدمة مش مطابق للملف الأصلي."
         }
         if (try? FileSnapshot.read(destination)) != nil { return "اسم الخدمة موجود؛ الاسترجاع متوقف من غير استبدال أو تسجيل مكرر." }
         return nil

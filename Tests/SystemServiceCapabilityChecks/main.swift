@@ -122,5 +122,28 @@ expect(entry.verifiedServiceTrashURL(in: trash) == nil, "Finder refuses a symbol
 entry.trashURL = reviewed
 try Data("changed service".utf8).write(to: reviewed)
 expect(entry.verifiedServiceTrashURL(in: trash) == nil, "Finder refuses changed service contents")
+
+let privateID = UUID()
+let privateFolder = SystemServiceCapability.recoveryFolder(home: root, id: privateID)
+try FileManager.default.createDirectory(at: privateFolder, withIntermediateDirectories: true,
+                                        attributes: [.posixPermissions: 0o700])
+let privateSnapshot = try SystemServiceCapability.recoveryFolderSnapshot(privateFolder, home: root, uid: getuid())
+expect(privateSnapshot.matchesIdentity(privateFolder), "recovery accepts a dedicated private per-record folder")
+expect((try? SystemServiceCapability.recoveryFolderSnapshot(root, home: root, uid: getuid())) == nil,
+       "administrator restore refuses an arbitrary parent")
+let linkedFolder = SystemServiceCapability.recoveryFolder(home: root, id: UUID())
+try FileManager.default.createSymbolicLink(at: linkedFolder, withDestinationURL: privateFolder)
+expect((try? SystemServiceCapability.recoveryFolderSnapshot(linkedFolder, home: root, uid: getuid())) == nil,
+       "administrator restore refuses a linked recovery directory")
+let recovering = privateFolder.appendingPathComponent(label + ".plist")
+try payload.write(to: recovering)
+let recorded = CleanItem(url: recovering, size: Int64(payload.count))
+let digest = try SystemServiceCapability.contentDigest(recorded)
+expect(digest.count == 64, "service recovery records a SHA-256 content digest")
+try Data(repeating: 0x31, count: payload.count).write(to: recovering)
+let replacement = CleanItem(url: recovering, size: Int64(payload.count))
+expect((try? SystemServiceCapability.contentDigest(replacement)) != digest,
+       "same-length replacement has a different recorded digest")
+expect((try? SystemServiceCapability.contentDigest(recorded)) == nil, "changed snapshot refuses digest capture")
 print("\(total) checks, \(failed) failures")
 exit(failed == 0 ? 0 : 1)

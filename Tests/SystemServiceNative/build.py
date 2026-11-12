@@ -32,6 +32,8 @@ p=src/'Core/AppRemovalPlan.swift';s=p.read_text()
 s=s.replace('library: URL = FS.library,','library: URL = '+swift_url(fixture/'Library')+',',1)
 s=s.replace('URL(fileURLWithPath: "/Library/LaunchAgents")',swift_url(fixture/'AllUsersAgents'))
 p.write_text(s)
+p=src/'Core/SystemServiceCapability.swift';s=p.read_text();needle='"Library/Application Support/Sweeply/ServiceRecovery"';assert needle in s
+p.write_text(s.replace(needle,json.dumps(str((fixture/'ServiceRecovery').relative_to(pathlib.Path(cfg['home'])))),1))
 p=src/'Core/OperationJournal.swift';s=p.read_text();needle='FS.library.appendingPathComponent("Application Support/Sweeply/History")';assert needle in s
 p.write_text(s.replace(needle,swift_url(fixture/'History'),1))
 p=src/'Core/RunawayProcesses.swift';s=p.read_text();needle='FS.library.appendingPathComponent("Application Support/Sweeply/ProcessHistory")';assert needle in s
