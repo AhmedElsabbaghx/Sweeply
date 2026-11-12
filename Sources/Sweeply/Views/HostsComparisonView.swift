@@ -26,7 +26,7 @@ struct HostsComparisonView: View {
                     Text("مفيش سطور اتضافت أو اتشالت بين النسختين.")
                 } else {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 12) {
                             changes("سطور اتضافت في النسخة الأحدث", report.added)
                             changes("سطور اتشالت في النسخة الأحدث", report.removed)
                         }
@@ -46,6 +46,7 @@ struct HostsComparisonView: View {
         }
         .padding(24)
         .frame(width: 540)
+        .environment(\.layoutDirection, .rightToLeft)
     }
 
     private func snapshotButton(_ title: String, selection: Binding<URL?>) -> some View {
@@ -72,17 +73,20 @@ struct HostsComparisonView: View {
     @ViewBuilder
     private func changes(_ title: String, _ changes: HostsComparison.Changes) -> some View {
         if changes.count > 0 {
-            Text("\(title) (\(changes.count))").font(.headline)
-            ForEach(changes.preview.indices, id: \.self) { index in
-                Text(verbatim: changes.preview[index])
-                    .font(.system(.caption, design: .monospaced))
-                    .lineLimit(2)
-                    .textSelection(.enabled)
-                    .environment(\.layoutDirection, .leftToRight)
-            }
-            if changes.count > changes.preview.count {
-                Text("معروض أول \(changes.preview.count) سطر من المجموعة.")
-                    .font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(title) (\(changes.count))").font(.headline)
+                ForEach(changes.preview.indices, id: \.self) { index in
+                    Text(verbatim: changes.preview[index])
+                        .font(.system(.caption, design: .monospaced))
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                if changes.count > changes.preview.count {
+                    Text("معروض أول \(changes.preview.count) سطر من المجموعة.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
