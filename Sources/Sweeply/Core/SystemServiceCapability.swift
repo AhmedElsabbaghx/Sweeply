@@ -138,6 +138,8 @@ enum SystemServiceCapability {
 
     static func contentDigest(_ item: CleanItem) throws -> String { try digest(serviceData(item)) }
 
+    static let unreadableRecoveryFile = "تعذرت قراءة محتوى ملف الخدمة. تقدر تجهّز استرجاعه بفايندر من سجل التنظيف."
+
     static func restoreReason(item: CleanItem, destination: URL, contentDigest: String? = nil) -> String? {
         guard let proof = item.uninstallProof, proof.match == .service,
               let service = proof.services?.first, proof.services?.count == 1,
@@ -170,7 +172,7 @@ enum SystemServiceCapability {
         do {
             data = try serviceData(item)
         } catch {
-            return "تعذرت قراءة محتوى ملف الخدمة في السلة. تقدر تعرض الملف في فايندر من سجل التنظيف وتستعيده يدويًا."
+            return unreadableRecoveryFile
         }
         guard let dict = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
               dict["Label"] as? String == service.label,

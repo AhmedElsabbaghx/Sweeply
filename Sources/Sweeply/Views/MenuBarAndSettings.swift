@@ -16,24 +16,39 @@ struct MenuBarView: View {
     @StateObject private var monitor = SystemMonitor()
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var detail: PanelDetail?
+    @State private var battery = BatteryInfo.status()
+    @State private var batteryHealth: BatteryHealth?
+    @AccessibilityFocusState private var detailFocused: Bool
+    @FocusState private var closeFocused: Bool
+    private let batteryTicks = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(spacing: 12) {
             header
-            PanelIssues(watcher: model.watcher, openPane: open)
+            PanelIssues(watcher: model.watcher) { showDetail(.status) }
             RunawayPanelRow(monitor: model.watcher.runaway) { open(.monitor) }
             HStack(spacing: 10) {
-                RingTile(title: "المعالج", value: monitor.cpu, detail: "الحمل دلوقتي", tint: Pane.monitor.tint)
-                RingTile(title: "الذاكرة", value: ratio(monitor.memoryUsed, monitor.memoryTotal),
-                         detail: monitor.memoryUsed.bytes, tint: Pane.duplicates.tint)
-                RingTile(title: "الديسك", value: ratio(monitor.diskTotal - monitor.diskFree, monitor.diskTotal),
-                         detail: "\(monitor.diskFree.bytes) فاضي", tint: Pane.large.tint)
+                detailButton(.cpu) {
+                    RingTile(title: "المعالج", value: monitor.cpu, detail: "الحمل دلوقتي", tint: Pane.monitor.tint)
+                }
+                detailButton(.memory) {
+                    RingTile(title: "الذاكرة", value: ratio(monitor.memoryUsed, monitor.memoryTotal),
+                             detail: monitor.memoryUsed.bytes, tint: Pane.duplicates.tint)
+                }
+                detailButton(.disk) {
+                    RingTile(title: "الديسك", value: ratio(monitor.diskTotal - monitor.diskFree, monitor.diskTotal),
+                             detail: "\(monitor.diskFree.bytes) فاضي", tint: Pane.large.tint)
+                }
             }
             HStack(spacing: 10) {
-                PanelUptime(watcher: model.watcher)
-                PanelBattery()
+                detailButton(.uptime) { PanelUptime(watcher: model.watcher) }
+                if let battery {
+                    detailButton(.battery) { PanelBattery(status: battery, health: batteryHealth) }
+                }
             }
-            FanTile(fans: model.fans)
+            FanTile(fans: model.fans) { showDetail(.fans) }
             scanTile
             HStack(spacing: 8) {
                 Button("افتح Sweeply") { open(.smart) }.buttonStyle(BrandButtonStyle())
@@ -47,13 +62,25 @@ struct MenuBarView: View {
         .frame(width: 340)
         .buttonStyle(GlassButtonStyle())
         .background(GlassBackdrop())
+        .disabled(detail != nil)
+        .allowsHitTesting(detail == nil)
+        .accessibilityHidden(detail != nil)
+        .overlay {
+            if let detail { detailOverlay(detail) }
+        }
         .environment(\.layoutDirection, .rightToLeft)
+        .onReceive(batteryTicks) { _ in battery = BatteryInfo.status() }
+        .task {
+            guard battery != nil else { return }
+            batteryHealth = await Task.detached(priority: .utility) { BatteryInfo.health() }.value
+        }
         .onAppear {
             monitor.start()
             model.fans.startReading()
             model.watcher.check()
         }
         .onDisappear {
+            detail = nil
             monitor.stop()
             model.fans.stopReading()
         }
@@ -64,13 +91,17 @@ struct MenuBarView: View {
             LogoMark(size: 28).accessibilityHidden(true)
             Text("Sweeply").font(.system(.headline, design: .rounded))
             Spacer()
-            PanelStatus(watcher: model.watcher)
+            detailButton(.status) { PanelStatus(watcher: model.watcher) }
         }
     }
 
     private var scanTile: some View {
         HStack(spacing: 8) {
-            Image(systemName: "wind").foregroundStyle(Pane.junk.tint).accessibilityHidden(true)
+            detailButton(.scan) {
+                Image(systemName: "wind").foregroundStyle(Pane.junk.tint)
+                    .padding(.vertical, 4)
+            }
+            .accessibilityLabel("تفاصيل آخر فحص")
             if model.isScanningJunk {
                 Text("بفحص…").foregroundStyle(.secondary)
                 ProgressView().controlSize(.small)
@@ -78,7 +109,7 @@ struct MenuBarView: View {
                 Button(model.junkScan.isCancelling ? "بوقف…" : "إلغاء") { model.junkScan.cancel() }
                     .disabled(model.junkScan.isCancelling)
             } else {
-                Group {
+                detailButton(.scan) {
                     if model.junkScanned {
                         Text(model.junkScan.isRestored ? "محفوظ: \(model.junkTotal.bytes)" : model.junkScan.report?.outcome == .partial ? "جزئي: \(model.junkTotal.bytes)" : "النتيجة: \(model.junkTotal.bytes)")
                     } else {
@@ -93,6 +124,143 @@ struct MenuBarView: View {
         }
         .padding(10)
         .glass(radius: 14)
+    }
+
+    private func detailButton<Content: View>(_ item: PanelDetail, @ViewBuilder content: () -> Content) -> some View {
+        Button { showDetail(item) } label: { content().contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .help("اعرض تفاصيل \(item.title)")
+    }
+
+    private func showDetail(_ item: PanelDetail?) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { detail = item }
+    }
+
+    private func detailOverlay(_ item: PanelDetail) -> some View {
+        ZStack {
+            Rectangle().fill(.black.opacity(0.42))
+                .contentShape(Rectangle())
+                .onTapGesture { showDetail(nil) }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label(item.title, systemImage: item.icon)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($detailFocused)
+                    Spacer()
+                    Button { showDetail(nil) } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("اقفل التفاصيل")
+                        .focused($closeFocused)
+                        .keyboardShortcut(.cancelAction)
+                }
+                if item == .status && model.watcher.issues.count > 3 {
+                    ScrollView { detailRows(item) }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .frame(maxHeight: 220)
+                } else {
+                    detailRows(item).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(14)
+            .frame(width: 300)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.glassEdge).allowsHitTesting(false))
+            .shadow(color: .black.opacity(0.26), radius: 14, y: 5)
+            .accessibilityAddTraits(.isModal)
+            .onAppear { closeFocused = true; detailFocused = true }
+        }
+        .onExitCommand { showDetail(nil) }
+        .transition(.opacity)
+    }
+
+    private func detailRows(_ item: PanelDetail) -> some View {
+        VStack(alignment: .leading, spacing: 8) { detailContent(item) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func detailContent(_ item: PanelDetail) -> some View {
+        switch item {
+        case .status:
+            if model.watcher.issues.isEmpty {
+                Text("متابعة الحالة مفيهاش تنبيهات دلوقتي.").font(.callout)
+            }
+            ForEach(model.watcher.issues) { issue in
+                Text(issue.title).font(.callout.weight(.semibold))
+                Text(issue.detail).font(.caption).foregroundStyle(.secondary)
+            }
+        case .cpu:
+            detailRow("الاستخدام الحالي", percent(monitor.cpu))
+            detailRow("الأنوية المنطقية", ProcessInfo.processInfo.activeProcessorCount.formatted())
+            if let error = monitor.processError {
+                Text(error).font(.caption).foregroundStyle(.secondary)
+            } else if !monitor.processes.isEmpty {
+                Text("الأكثر استهلاكًا للمعالج").font(.caption.weight(.semibold))
+                ForEach(monitor.processes.prefix(3)) { process in
+                    detailRow(process.name, percent(process.cpu / 100))
+                }
+            }
+        case .memory:
+            detailRow("المستخدمة", monitor.memoryUsed.bytes)
+            detailRow("الإجمالي", monitor.memoryTotal.bytes)
+            detailRow("المستخدم من الإجمالي", percent(ratio(monitor.memoryUsed, monitor.memoryTotal)))
+        case .disk:
+            if monitor.diskTotal > 0 {
+                detailRow("المستخدمة", max(0, monitor.diskTotal - monitor.diskFree).bytes)
+                detailRow("المتاحة", monitor.diskFree.bytes)
+                detailRow("الإجمالي", monitor.diskTotal.bytes)
+            } else {
+                Text("قراءة مساحة الديسك مش متاحة دلوقتي.").font(.callout)
+            }
+        case .uptime:
+            detailRow("مدة التشغيل", HealthRules.uptimeText(days: model.watcher.uptimeDays))
+            if let issue = model.watcher.issues.first(where: { $0.kind == .restart }) {
+                Text(issue.detail).font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("متابعة الحالة مش مقترحة إعادة تشغيل دلوقتي.").font(.caption).foregroundStyle(.secondary)
+            }
+        case .battery:
+            if let battery {
+                detailRow("الشحن", percent(Double(battery.percent) / 100))
+                detailRow("الطاقة", battery.charging ? "بتشحن" : battery.onPower ? "على الشاحن" : "على البطارية")
+                detailRow("السعة القصوى", batteryHealth?.maximumCapacity.map { percent(Double($0) / 100) } ?? "مش متاحة")
+                detailRow("دورات الشحن", batteryHealth?.cycles?.formatted() ?? "مش متاحة")
+            } else {
+                Text("قراءة البطارية مش متاحة دلوقتي.").font(.callout)
+            }
+        case .fans:
+            detailRow("التحكم", model.fans.percent == FanController.auto ? "تلقائي" : percent(Double(model.fans.percent) / 100))
+            if model.fans.fans.isEmpty { Text("مفيش قراءات مراوح متاحة.").font(.callout) }
+            ForEach(Array(model.fans.fans.enumerated()), id: \.element.id) { index, fan in
+                detailRow("المروحة \(index + 1)", "\(Int(fan.rpm).formatted()) لفة في الدقيقة")
+            }
+            if let failure = model.fans.failure { Text(failure).font(.caption).foregroundStyle(Theme.warningText) }
+        case .scan:
+            if model.isScanningJunk {
+                Text("الفحص شغال دلوقتي.").font(.callout)
+            } else if let report = model.junkScan.report, model.junkScanned {
+                detailRow("الحجم المكتشف", model.junkTotal.bytes)
+                detailRow("عدد العناصر", model.junkCount.formatted())
+                detailRow("وقت الفحص", report.finishedAt.formatted(date: .abbreviated, time: .shortened))
+                detailRow("حالة النتيجة", model.junkScan.isRestored ? "محفوظة" : report.outcome == .partial ? "جزئية" : "مكتملة")
+            } else {
+                Text("لسه مفيش نتيجة فحص.").font(.callout)
+            }
+        }
+    }
+
+    private func detailRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value).monospacedDigit().multilineTextAlignment(.trailing)
+        }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func percent(_ share: Double) -> String {
+        share.formatted(.percent.precision(.fractionLength(0)))
     }
 
     /// The panel closes as focus moves, so the app comes forward first or the window stays behind everything.
@@ -121,6 +289,36 @@ struct MenuBarView: View {
         NSApp.setActivationPolicy(.regular)
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+private enum PanelDetail {
+    case status, cpu, memory, disk, uptime, battery, fans, scan
+
+    var title: String {
+        switch self {
+        case .status: "حالة الجهاز"
+        case .cpu: "المعالج"
+        case .memory: "الذاكرة"
+        case .disk: "الديسك"
+        case .uptime: "مدة التشغيل"
+        case .battery: "البطارية"
+        case .fans: "المراوح"
+        case .scan: "آخر فحص"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .status: "checkmark.circle"
+        case .cpu: "cpu"
+        case .memory: "memorychip"
+        case .disk: "internaldrive"
+        case .uptime: "clock"
+        case .battery: "battery.75"
+        case .fans: "fan"
+        case .scan: "wind"
+        }
     }
 }
 
@@ -155,30 +353,21 @@ private struct PanelUptime: View {
 }
 
 private struct PanelBattery: View {
-    @State private var status = BatteryInfo.status()
-    @State private var health: BatteryHealth?
-    private let ticks = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+    let status: BatteryStatus
+    let health: BatteryHealth?
 
     var body: some View {
-        Group {
-            if let status {
-                VStack(alignment: .leading, spacing: 3) {
-                    Label(status.charging ? "بتشحن" : status.onPower ? "على الشاحن" : "البطارية",
-                          systemImage: status.charging ? "battery.100.bolt" : "battery.75")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("\(status.percent)%").font(.callout.weight(.semibold)).monospacedDigit()
-                    Text(healthLine).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-                .padding(10)
-                .glass(radius: 14)
-                .accessibilityElement(children: .combine)
-            }
+        VStack(alignment: .leading, spacing: 3) {
+            Label(status.charging ? "بتشحن" : status.onPower ? "على الشاحن" : "البطارية",
+                  systemImage: status.charging ? "battery.100.bolt" : "battery.75")
+                .font(.caption).foregroundStyle(.secondary)
+            Text("\(status.percent)%").font(.callout.weight(.semibold)).monospacedDigit()
+            Text(healthLine).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .onReceive(ticks) { _ in status = BatteryInfo.status() }
-        .task {
-            health = await Task.detached(priority: .utility) { BatteryInfo.health() }.value
-        }
+        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+        .padding(10)
+        .glass(radius: 14)
+        .accessibilityElement(children: .combine)
     }
 
     private var healthLine: String {
@@ -190,7 +379,7 @@ private struct PanelBattery: View {
 
 private struct PanelIssues: View {
     @ObservedObject var watcher: HealthWatcher
-    let openPane: (Pane) -> Void
+    let showDetails: () -> Void
     var body: some View {
         ForEach(watcher.issues.filter { $0.kind != .restart }.prefix(3)) { issue in
             HStack(spacing: 10) {
@@ -199,7 +388,7 @@ private struct PanelIssues: View {
                     Text(issue.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
-                Button("شوف") { openPane(issue.kind == .disk || issue.kind == .cache ? .junk : .monitor) }
+                Button("شوف", action: showDetails)
             }
             .padding(10)
             .glass(radius: 14, tint: Theme.warningText)
@@ -233,29 +422,36 @@ private struct RingTile: View {
         .padding(.vertical, 10).padding(.horizontal, 4)
         .glass(radius: 14)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title): \(detail)")
+        .accessibilityLabel(title)
+        .accessibilityValue("\(Int((share * 100).rounded()))%، \(detail)")
     }
 }
 
 private struct FanTile: View {
     @ObservedObject var fans: FanController
+    let showDetails: () -> Void
     @State private var manual = 50.0
     @State private var showsManual = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 8) {
-                Image(systemName: "fan").foregroundStyle(Pane.monitor.tint).accessibilityHidden(true)
-                Text("المراوح").font(.callout.weight(.semibold))
-                Spacer()
-                if fans.fans.isEmpty {
-                    Text("الجهاز ده من غير مراوح").font(.caption).foregroundStyle(.secondary)
-                } else {
-                    ForEach(fans.fans) { fan in
-                        Text(fan.rpm > 0 ? "\(Int(fan.rpm)) لفة" : "واقفة").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Button(action: showDetails) {
+                HStack(spacing: 8) {
+                    Image(systemName: "fan").foregroundStyle(Pane.monitor.tint).accessibilityHidden(true)
+                    Text("المراوح").font(.callout.weight(.semibold))
+                    Spacer()
+                    if fans.fans.isEmpty {
+                        Text("الجهاز ده من غير مراوح").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(fans.fans) { fan in
+                            Text(fan.rpm > 0 ? "\(Int(fan.rpm)) لفة" : "واقفة").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        }
                     }
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help("اعرض تفاصيل المراوح")
             if !fans.fans.isEmpty {
                 if fans.helperReady { controls } else { enable }
             }

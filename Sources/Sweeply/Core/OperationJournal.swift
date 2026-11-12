@@ -164,6 +164,23 @@ final class OperationJournal: @unchecked Sendable {
         }
     }
 
+    func hasPreparedServiceRecovery(_ id: UUID) throws -> Bool {
+        try locked {
+            let entry = try read(id)
+            guard entry.canRestore, entry.isSystemServiceMove, entry.serviceContentDigest != nil,
+                  let trash = entry.trashURL, let snapshot = entry.trashSnapshot else { return false }
+            let folder = SystemServiceCapability.recoveryFolder(home: FS.home, id: id)
+            guard try Self.exists(folder) else { return false }
+            _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
+            let prepared = folder.appendingPathComponent(trash.lastPathComponent)
+            guard try Self.exists(prepared) else { return false }
+            guard snapshot.matchesTrashItem(prepared) else {
+                throw JournalError(text: "مجلد الاسترجاع فيه ملف مختلف عن الملف المسجّل. راجعه في فايندر.")
+            }
+            return true
+        }
+    }
+
     func prepareServiceRecovery(_ id: UUID) throws -> (file: URL, folder: URL) {
         try locked {
             let entry = try read(id)

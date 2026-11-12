@@ -204,6 +204,7 @@ private struct AdvisorSectionTitle: View {
 struct CleanupHistoryView: View {
     @State private var adminRestoreID: UUID?
     @State private var recoveryFolder: URL?
+    @State private var prepareRecoveryID: UUID?
     @State private var selectedEntryID: UUID?
     @State private var processRecords: [ProcessActionRecord] = []
     @State private var listing = JournalListing(entries: [], unreadableCount: 0)
@@ -230,8 +231,8 @@ struct CleanupHistoryView: View {
                         .environment(\.layoutDirection, .leftToRight)
                     Spacer()
                     Button("جهّز الاسترجاع بفايندر") { prepareServiceRecovery(entry.id) }
-                    Button("استرجع من المجلد") {
-                        Task { await restore(entry.id, asAdministrator: true, fromServiceRecovery: true) }
+                    Button("استرجع ملف الخدمة") {
+                        Task { await restore(entry.id, asAdministrator: true, serviceEntry: true) }
                     }
                 }
                 .disabled(restoring)
@@ -283,7 +284,7 @@ struct CleanupHistoryView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                             if entry.canRestore {
                                 Button(restoring ? "جاري الاسترجاع…" : "استرجع بدون استبدال") {
-                                    Task { await restore(entry.id) }
+                                    Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
                                 }
                                 .disabled(restoring)
                                 if entry.isSystemServiceMove {
@@ -312,19 +313,28 @@ struct CleanupHistoryView: View {
             if let id = adminRestoreID {
                 Button("استرجع بصلاحية المدير") { Task { await restore(id, asAdministrator: true) } }
             }
+            if let id = prepareRecoveryID {
+                Button("جهّز الاسترجاع بفايندر") {
+                    Task { @MainActor in
+                        await Task.yield()
+                        prepareServiceRecovery(id)
+                    }
+                }
+            }
             if let folder = recoveryFolder {
                 Button("افتح مجلد الاسترجاع") { NSWorkspace.shared.open(folder) }
             }
-            Button("تمام", role: .cancel) { adminRestoreID = nil }
+            Button("تمام", role: .cancel) { adminRestoreID = nil; prepareRecoveryID = nil }
         } message: { Text(message ?? "") }
     }
 
     private func prepareServiceRecovery(_ id: UUID) {
+        prepareRecoveryID = nil
         do {
             let recovery = try OperationJournal.shared.prepareServiceRecovery(id)
             recoveryFolder = recovery.folder
             NSWorkspace.shared.activateFileViewerSelecting([recovery.file])
-            message = "فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «استرجع من المجلد» في سجل التنظيف."
+            message = "فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «استرجع ملف الخدمة» في سجل التنظيف."
         } catch { message = error.localizedDescription }
     }
 
@@ -348,20 +358,26 @@ struct CleanupHistoryView: View {
         } catch { loadError = "مقدرناش نقرا السجل: " + error.localizedDescription }
         loading = false
     }
-    private func restore(_ id: UUID, asAdministrator: Bool = false, fromServiceRecovery: Bool = false) async {
+    private func restore(_ id: UUID, asAdministrator: Bool = false, serviceEntry: Bool = false) async {
         guard !restoring else { return }
         restoring = true
         adminRestoreID = nil
+        prepareRecoveryID = nil
         do {
             let result: RestoreResult
             if asAdministrator {
                 try? await Task.sleep(for: .milliseconds(400))
-                result = try OperationJournal.shared.restoreAsAdministrator(id, fromServiceRecovery: fromServiceRecovery)
+                let prepared = serviceEntry ? try OperationJournal.shared.hasPreparedServiceRecovery(id) : false
+                result = try OperationJournal.shared.restoreAsAdministrator(id, fromServiceRecovery: prepared)
             }
             else { result = try await Task.detached { try OperationJournal.shared.restoreResult(id) }.value }
             message = result.message
         } catch {
             message = error.localizedDescription
+            if serviceEntry && error.localizedDescription == SystemServiceCapability.unreadableRecoveryFile,
+               listing.entries.contains(where: { $0.id == id && $0.serviceContentDigest != nil }) {
+                prepareRecoveryID = id
+            }
             if !asAdministrator && TrashService.isPermissionError(error as NSError) {
                 adminRestoreID = id
                 message = error.localizedDescription + "\n\nممكن تطلب من النظام صلاحية مؤقتة للاسترجاع فقط، من غير استبدال أي ملف موجود."

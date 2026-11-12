@@ -145,5 +145,26 @@ let replacement = CleanItem(url: recovering, size: Int64(payload.count))
 expect((try? SystemServiceCapability.contentDigest(replacement)) != digest,
        "same-length replacement has a different recorded digest")
 expect((try? SystemServiceCapability.contentDigest(recorded)) == nil, "changed snapshot refuses digest capture")
+try payload.write(to: recovering)
+let readySnapshot = try FileSnapshot.read(recovering)
+let routeEntry = JournalEntry(schemaVersion: 1, id: privateID, batchID: UUID(), originalURL: path,
+    originalSnapshot: readySnapshot, size: readySnapshot.size, createdAt: recordedAt, updatedAt: recordedAt,
+    status: .moved, trashURL: reviewed, trashSnapshot: readySnapshot, originalUninstallProof: proof,
+    serviceContentDigest: digest)
+try FileManager.default.createDirectory(at: journal.directory, withIntermediateDirectories: true)
+try JSONEncoder().encode(routeEntry).write(to: journal.directory.appendingPathComponent(privateID.uuidString + ".json"))
+do {
+    let previousHome = AdminTrash.workerHome
+    AdminTrash.workerHome = root
+    defer { AdminTrash.workerHome = previousHome }
+    expect((try? journal.hasPreparedServiceRecovery(privateID)) == true,
+           "one restore action selects the exact prepared file")
+    try Data("different".utf8).write(to: recovering)
+    expect((try? journal.hasPreparedServiceRecovery(privateID)) == nil,
+           "one restore action refuses a different file in the prepared slot")
+    try FileManager.default.moveItem(at: recovering, to: privateFolder.appendingPathComponent("other-name"))
+    expect((try? journal.hasPreparedServiceRecovery(privateID)) == false,
+           "an empty prepared slot leaves the direct restore route available")
+}
 print("\(total) checks, \(failed) failures")
 exit(failed == 0 ? 0 : 1)
