@@ -12,7 +12,7 @@ struct ProcessControlView: View {
                 HStack { title; Spacer(); tools }
                 VStack(alignment: .leading) { title; tools }
             }
-            Text("نسبة 100٪ تعادل نواة منطقية واحدة؛ النسبة ممكن تعدّيها مع استخدام أكتر من نواة. ارتفاع الاستهلاك لوحده مش دليل إن العملية غير مهمة.")
+            Text("القراءات بتتحدّث بعد ما توقف التمرير. نسبة 100٪ تعادل نواة منطقية واحدة؛ النسبة ممكن تعدّيها مع استخدام أكتر من نواة. ارتفاع الاستهلاك لوحده مش دليل إن العملية غير مهمة.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let error = monitor.processError {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Theme.warningText)
@@ -30,7 +30,8 @@ struct ProcessControlView: View {
                     Text(advice?.description ?? "هوية العملية مش مقروءة حاليًا؛ الإغلاق غير متاح لحد تحديث سليم.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading).glass(radius: 12)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 12).fill(Theme.glassFill))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.glassEdge))
                 .accessibilityElement(children: .contain)
             }
             if let date = monitor.processUpdatedAt {

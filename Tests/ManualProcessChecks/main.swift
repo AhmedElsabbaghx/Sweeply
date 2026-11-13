@@ -148,6 +148,24 @@ import Darwin
         _ = await until { failedMonitor.processError != nil }
         check(failedMonitor.processRows.isEmpty && failedMonitor.processError != nil, "read failure is explicit and exposes no actionable stale rows")
         failedMonitor.stop()
+        let scrollingReader = SlowReader()
+        let scrollingMonitor = SystemMonitor(processReader: { scrollingReader.read($0) })
+        scrollingMonitor.start()
+        _ = await until { scrollingReader.calls == 1 }
+        scrollingMonitor.setScrolling(true)
+        scrollingReader.gate.signal()
+        try? await Task.sleep(for: .milliseconds(60))
+        check(scrollingMonitor.processes.isEmpty, "in-flight read does not publish during scrolling")
+        let sample = scrollingMonitor.cpu
+        scrollingMonitor.refresh()
+        scrollingMonitor.refreshProcessList()
+        check(scrollingReader.calls == 1 && scrollingMonitor.cpu == sample, "scrolling suppresses fresh reads and ring updates")
+        scrollingMonitor.setScrolling(false)
+        _ = await until { scrollingMonitor.processes.first?.id == 98765 }
+        check(scrollingMonitor.processes.first?.id == 98765, "idle refreshes latest readings after scrolling")
+        scrollingMonitor.stop()
+        scrollingMonitor.setScrolling(false)
+        check(scrollingReader.calls == 2, "exited monitor does not resume reads")
         print("\(count) checks, \(failures) failures")
         exit(failures == 0 ? 0 : 1)
     }

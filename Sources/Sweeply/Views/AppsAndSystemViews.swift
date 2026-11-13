@@ -461,7 +461,7 @@ struct LoginItemsView: View {
 
 struct MonitorView: View {
     @EnvironmentObject var model: AppModel
-    @StateObject private var monitor = SystemMonitor()
+    @State private var monitor = SystemMonitor()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -470,7 +470,23 @@ struct MonitorView: View {
                 VStack(spacing: 22) {
                     PerformanceCaptureView(capture: model.performance)
                     RunawayProcessView(monitor: model.watcher.runaway)
-                    HStack(spacing: 18) {
+                    MonitorUsageRings(monitor: monitor)
+                    ProcessControlView(monitor: monitor)
+                }
+                .padding(24)
+            }
+            .modifier(MonitorScrollUpdates(monitor: monitor))
+        }
+        .onAppear { monitor.start() }
+        .onDisappear { monitor.stop() }
+    }
+}
+
+/// Only the live cards observe readings; the surrounding scroll layout stays stable.
+private struct MonitorUsageRings: View {
+    @ObservedObject var monitor: SystemMonitor
+    var body: some View {
+        HStack(spacing: 18) {
                         UsageRing(value: monitor.cpu, title: "المعالج (CPU)",
                                   detail: "\(ProcessInfo.processInfo.activeProcessorCount) أنوية", tint: Pane.monitor.tint)
                         UsageRing(value: monitor.memoryTotal > 0 ? Double(monitor.memoryUsed) / Double(monitor.memoryTotal) : 0,
@@ -480,13 +496,15 @@ struct MonitorView: View {
                                   title: "الديسك",
                                   detail: "\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", tint: Pane.large.tint)
                     }
-                    ProcessControlView(monitor: monitor)
-                }
-                .padding(24)
-            }
-        }
-        .onAppear { monitor.start() }
-        .onDisappear { monitor.stop() }
+    }
+}
+
+private struct MonitorScrollUpdates: ViewModifier {
+    let monitor: SystemMonitor
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.onScrollPhaseChange { _, phase in monitor.setScrolling(phase != .idle) }
+        } else { content }
     }
 }
 

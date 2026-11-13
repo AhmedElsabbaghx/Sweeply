@@ -54,6 +54,32 @@ struct JournalEntry: Identifiable, Codable {
     }
 }
 
+/// A read-only observation, separate from the durable historical outcome.
+/// Missing means absent at this recorded location, never proof of permanent deletion.
+enum JournalTrashPresence: Equatable {
+    case matching, missing, changed, unreadable
+
+    var blocksDirectRestore: Bool { self == .missing || self == .changed }
+    var message: String {
+        switch self {
+        case .matching: "موجود في مكانه المسجل بالسلة؛ هنراجع هويته تاني قبل الاسترجاع."
+        case .missing: "مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف خارج سويبلي. واقعة النقل محفوظة في السجل."
+        case .changed: "العنصر في مسار السلة اتغيّر؛ استرجاعه مقفول لحماية ملفاتك."
+        case .unreadable: "مش قادرين نتحقق من وجود العنصر في السلة بسبب الوصول؛ ده مش دليل إنه اتحذف."
+        }
+    }
+
+    static func read(_ entry: JournalEntry, snapshot: (URL) throws -> FileSnapshot = FileSnapshot.read) -> Self? {
+        guard entry.canRestore, let url = entry.trashURL, let expected = entry.trashSnapshot else { return nil }
+        do {
+            let current = try snapshot(url)
+            return !current.isSymbolicLink && expected.matchesTrashSnapshot(current) ? .matching : .changed
+        } catch let error as POSIXError where error.code == .ENOENT || error.code == .ENOTDIR {
+            return .missing
+        } catch { return .unreadable }
+    }
+}
+
 struct JournalListing {
     let entries: [JournalEntry]
     let unreadableCount: Int

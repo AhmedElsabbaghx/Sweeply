@@ -4,6 +4,7 @@ import AppKit
 // MARK: - Quick scan dashboard
 
 struct SmartScanView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject var model: AppModel
     @ObservedObject private var exclusions = ScanExclusions.shared
     @State private var disk = DiskInfo.current()
@@ -59,13 +60,15 @@ struct SmartScanView: View {
             if model.junkScan.isRestored && !model.isScanningJunk {
                 SavedResultActionBar { Task { await model.scanJunk(); refreshDisk() } }
             } else if model.junkScanned {
-                TrashActionBar(items: model.selectedJunk, onDone: { _ in Task { await model.scanJunk() } },
+                TrashActionBar(items: model.selectedJunk, onDone: { _ in refreshDisk(); Task { await model.scanJunk(); refreshDisk() } },
                                selectableCount: model.recommendedJunkIDs.count,
                                allSelectableSelected: model.allRecommendedJunkSelected, onSelectAll: model.selectAllJunk)
                     .disabled(model.isScanningJunk || model.junkScan.isRestored || model.junkScan.scopeChanged)
             }
         }
         .onAppear(perform: refreshDisk)
+        .onReceive(NotificationCenter.default.publisher(for: TrashService.didMoveItemsNotification)) { _ in refreshDisk() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { refreshDisk() } }
     }
 
     private var hero: some View {
@@ -105,7 +108,7 @@ struct SmartScanView: View {
                 .buttonStyle(BrandButtonStyle()).disabled(model.isScanningJunk)
                 Button("راجع الملفات") { model.pane = .junk }.buttonStyle(GlassButtonStyle())
             }
-            Text("فحص فقط • راجع الاختيار قبل أي نقل للسلة")
+            Text("النقل للسلة مش بيفرّغ مساحة القرص؛ المساحة بتفضل مستخدمة لحد حذف العنصر من السلة.")
                 .font(.caption).foregroundStyle(Theme.secondaryText)
             HStack(spacing: 6) {
                 Text("قراءة مساحة القرص:").font(.caption2)
@@ -393,6 +396,7 @@ struct DuplicatesView: View {
 // MARK: - Trash
 
 struct TrashView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject var model: AppModel
     @State private var confirmEmpty = false
     @State private var errorText: String?
@@ -438,6 +442,9 @@ struct TrashView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task { await model.refreshTrash() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && !model.trashScan.isRunning { Task { await model.refreshTrash() } }
+        }
         .onDisappear { model.trashScan.cancel() }
         .alert("تفضّي السلة نهائيًا؟", isPresented: $confirmEmpty) {
             Button("فضّيها نهائيًا", role: .destructive) {

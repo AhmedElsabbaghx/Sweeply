@@ -202,6 +202,8 @@ private struct AdvisorSectionTitle: View {
 }
 
 struct CleanupHistoryView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var trashPresence: [UUID: JournalTrashPresence] = [:]
     @State private var adminRestoreID: UUID?
     @State private var recoveryFolder: URL?
     @State private var prepareRecoveryID: UUID?
@@ -222,7 +224,7 @@ struct CleanupHistoryView: View {
                 Button { Task { await reload() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }
                     .disabled(loading || restoring)
             }
-            Text("السجل بيعرض نتيجة كل عنصر ومسار استرجاعه المتاح. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.")
+            Text("ده تاريخ عمليات سويبلي، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.")
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
@@ -273,6 +275,9 @@ struct CleanupHistoryView: View {
                             Text(entry.originalURL.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
                                 .help(entry.originalURL.lastPathComponent)
                             Text(entry.statusTitle).font(.callout)
+                            if let presence = trashPresence[entry.id] {
+                                Text(presence.message).font(.caption).foregroundStyle(.secondary)
+                            }
                             Text(entry.originalURL.path).font(.caption).foregroundStyle(.secondary)
                                 .environment(\.layoutDirection, .leftToRight).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                                 .help(entry.originalURL.path)
@@ -292,7 +297,7 @@ struct CleanupHistoryView: View {
                                 Button(restoring ? "جاري الاسترجاع…" : "استرجع بدون استبدال") {
                                     Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
                                 }
-                                .disabled(restoring)
+                                .disabled(restoring || (trashPresence[entry.id]?.blocksDirectRestore == true && !entry.isSystemServiceMove))
                                 if entry.isSystemServiceMove {
                                     Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
                                         .buttonStyle(.borderless)
@@ -315,6 +320,9 @@ struct CleanupHistoryView: View {
             }
         }
         .task { await reload() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && !loading && !restoring { Task { await reload() } }
+        }
         .task(id: selectedEntryID) { await refreshServiceRecovery() }
         .alert("نتيجة العملية", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; recoveryFolder = nil } })) {
             if let id = adminRestoreID {
@@ -435,7 +443,15 @@ struct CleanupHistoryView: View {
         loading = true
         processRecords = await Task.detached { ProcessActionLog.shared.list() }.value
         do {
-            listing = try await Task.detached { try OperationJournal.shared.listing() }.value
+            let loaded = try await Task.detached {
+                let listing = try OperationJournal.shared.listing()
+                let presence = Dictionary(uniqueKeysWithValues: listing.entries.compactMap { entry in
+                    JournalTrashPresence.read(entry).map { (entry.id, $0) }
+                })
+                return (listing, presence)
+            }.value
+            listing = loaded.0
+            trashPresence = loaded.1
             if selectedEntryID == nil {
                 selectedEntryID = listing.entries.first { $0.canRestore && $0.isSystemServiceMove && $0.serviceContentDigest != nil }?.id
             }

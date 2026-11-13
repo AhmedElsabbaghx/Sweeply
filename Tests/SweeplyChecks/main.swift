@@ -1158,6 +1158,32 @@ final class SafetyChecks {
         expectNotNil(FileActionValidator.reason(parent, selection: [parent, child]))
     }
 
+    func testHistoryPresenceKeepsHistoricalOutcome() throws {
+        let original = try fixtureFile("data/file.txt")
+        let journal = OperationJournal(directory: root.appendingPathComponent("journal"))
+        let id = try journal.plan(CleanItem(url: original, size: 12), batchID: UUID())
+        let destination = root.appendingPathComponent("fixture-trash-file")
+        try FS.fm.moveItem(at: original, to: destination)
+        try journal.moved(id, destination: destination)
+        let entry = try journal.listing().entries.first!
+        expectEqual(JournalTrashPresence.read(entry), .matching)
+        expectEqual(JournalTrashPresence.read(entry, snapshot: { _ in throw POSIXError(.EACCES) }), .unreadable)
+        expectEqual(JournalTrashPresence.read(entry, snapshot: { _ in throw POSIXError(.EPERM) }), .unreadable)
+        expectEqual(JournalTrashPresence.read(entry, snapshot: { _ in throw POSIXError(.EIO) }), .unreadable)
+        let elsewhere = root.appendingPathComponent("externally-moved")
+        try FS.fm.moveItem(at: destination, to: elsewhere)
+        expectEqual(JournalTrashPresence.read(entry), .missing)
+        expectEqual(try journal.listing().entries.first?.status, .moved)
+        try Data("replacement".utf8).write(to: destination)
+        expectEqual(JournalTrashPresence.read(entry), .changed)
+        try FS.fm.removeItem(at: destination)
+        try FS.fm.createSymbolicLink(at: destination, withDestinationURL: elsewhere)
+        expectEqual(JournalTrashPresence.read(entry), .changed)
+        expectEqual(JournalTrashPresence.missing.blocksDirectRestore, true)
+        expectEqual(JournalTrashPresence.unreadable.blocksDirectRestore, false)
+        expectEqual(try Data(contentsOf: elsewhere), Data("same content".utf8))
+    }
+
     func testJournalPersistsAndRestoresWithoutOverwriting() throws {
         let original = try fixtureFile("data/file.txt")
         let trash = root.appendingPathComponent("fixture-trash")
@@ -1758,6 +1784,7 @@ var cases: [(String, () throws -> Void)] = [
     ("All-duplicate selection blocked in executor", checks.testSelectingAllDuplicatesIsBlockedByExecutor),
     ("Hard links are one file identity", checks.testHardLinksAreNotSoldAsSeparateCopies),
     ("Parent selection preserves duplicate constraints", checks.testOverlappingPlanDoesNotHideDuplicateConstraint),
+    ("History observes current location without rewriting history", checks.testHistoryPresenceKeepsHistoricalOutcome),
     ("Persistent restore and conflict preservation", checks.testJournalPersistsAndRestoresWithoutOverwriting),
     ("Changed Trash item and unexpected root rejection", checks.testChangedTrashAndUnexpectedRootsCannotBeRestored),
     ("Trash change time update does not block restore", checks.testTrashChangeTimeUpdateDoesNotBlockRestore),

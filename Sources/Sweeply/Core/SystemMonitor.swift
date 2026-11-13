@@ -24,6 +24,7 @@ final class SystemMonitor: ObservableObject {
     private var processTask: Task<Void, Never>?
     private var readGeneration: UInt64 = 0
     private var active = false
+    private var scrolling = false
     private let processReader: @Sendable (ProcessSort) -> [ProcessUsage]?
 
     init(processReader: (@Sendable (ProcessSort) -> [ProcessUsage]?)? = nil) {
@@ -46,12 +47,22 @@ final class SystemMonitor: ObservableObject {
         timer?.invalidate()
         timer = nil
         active = false
+        scrolling = false
         readGeneration &+= 1
         processTask?.cancel()
         processTask = nil
     }
 
+    /// Freeze live publication during direct scrolling and momentum. Keep the last
+    /// readings visible, then request one fresh sample on idle (no extra timer).
+    func setScrolling(_ value: Bool) {
+        guard scrolling != value else { return }
+        scrolling = value
+        if !value && active { refresh() }
+    }
+
     func refresh() {
+        guard !scrolling else { return }
         cpu = cpuUsage()
         memoryUsed = Self.memoryUsed()
         (diskTotal, diskFree) = DiskInfo.current()
@@ -66,7 +77,7 @@ final class SystemMonitor: ObservableObject {
     }
 
     private func requestProcessList() {
-        guard active, processTask == nil else { return }
+        guard active, !scrolling, processTask == nil else { return }
         let generation = readGeneration
         let sort = processSort
         let reader = processReader
@@ -74,6 +85,7 @@ final class SystemMonitor: ObservableObject {
             let list = await Task.detached(priority: .utility) { reader(sort) }.value
             guard let self, self.active, self.readGeneration == generation, !Task.isCancelled else { return }
             self.processTask = nil
+            guard !self.scrolling else { return }
             guard let list else {
                 self.processError = "تعذّر تحديث العمليات. مفيش بيانات حالية للإغلاق؛ جرّب تحديث القائمة."
                 self.processes = []; self.processRows = []
