@@ -224,6 +224,10 @@ struct CleanupHistoryView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .history) {
+                Button(expandedSessions.isEmpty ? "افتح التفاصيل" : "اقفل التفاصيل") {
+                    if expandedSessions.isEmpty { expandedSessions = Set(sessions.map(\.id)) }
+                    else { expandedSessions.removeAll() }
+                }.disabled(loading || restoring || sessions.isEmpty)
                 Button { Task { await reload() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }
                     .disabled(loading || restoring)
             }
@@ -231,6 +235,16 @@ struct CleanupHistoryView: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
+            if let entry = listing.entries.first(where: { $0.id == selectedEntryID }),
+               entry.canRestore, !entry.isSystemServiceMove {
+                HStack {
+                    Text(entry.originalURL.lastPathComponent).font(.callout).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    Button("استرجع المحدد بدون استبدال") { Task { await restore(entry.id) } }
+                }
+                .disabled(loading || restoring || trashPresence[entry.id]?.blocksDirectRestore == true)
+                .padding(.horizontal, 20).padding(.bottom, 10)
+            }
             if let entry = listing.entries.first(where: { $0.id == selectedEntryID }),
                entry.canRestore, entry.isSystemServiceMove, entry.serviceContentDigest != nil {
                 VStack(alignment: .leading, spacing: 8) {
@@ -272,10 +286,21 @@ struct CleanupHistoryView: View {
             } else {
                 List(selection: $selectedEntryID) {
                     ForEach(sessions) { session in
-                        DisclosureGroup(isExpanded: Binding(
-                            get: { expandedSessions.contains(session.id) },
-                            set: { if $0 { expandedSessions.insert(session.id) } else { expandedSessions.remove(session.id) } }
-                        )) {
+                        Button {
+                            if expandedSessions.contains(session.id) { expandedSessions.remove(session.id) }
+                            else { expandedSessions.insert(session.id) }
+                        } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: expandedSessions.contains(session.id) ? "chevron.down" : "chevron.left")
+                                    .accessibilityHidden(true)
+                                sessionHeader(session)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityValue(expandedSessions.contains(session.id) ? "التفاصيل مفتوحة" : "التفاصيل مقفولة")
+                        .accessibilityHint("اضغط لعرض أو إخفاء تفاصيل ملفات العملية")
+                        .id(session.id)
+                        if expandedSessions.contains(session.id) {
                             ForEach(session.entries) { entry in historyEntry(entry) }
                             ForEach(session.unjournaledItems) { item in
                                 VStack(alignment: .leading, spacing: 5) {
@@ -283,10 +308,11 @@ struct CleanupHistoryView: View {
                                     Text(item.reason ?? "مفيش نتيجة مؤكدة مسجلة؛ راجع العنصر قبل أي محاولة تانية.").font(.callout)
                                     Text(item.url.path).font(.caption).foregroundStyle(.secondary)
                                         .environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
-                                }.padding(.vertical, 10).glassRowBackground()
+                                        .lineLimit(2).truncationMode(.middle).help(item.url.path)
+                                }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 10).glassRowBackground()
                             }
-                        } label: { sessionHeader(session) }
-                        .id(session.id)
+                        }
                     }
                 }
                 .listStyle(.inset)
@@ -346,7 +372,7 @@ struct CleanupHistoryView: View {
             }
             Text("افتح تفاصيل العملية لنتيجة كل عنصر ومحاولاته ووجهته والاسترجاع المتاح.")
                 .font(.caption).foregroundStyle(.secondary)
-        }.padding(.vertical, 10)
+        }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
     }
 
     private func historyEntry(_ entry: JournalEntry) -> some View {
@@ -369,8 +395,7 @@ struct CleanupHistoryView: View {
                     Button("اعرض العنصر المسترجع") { NSWorkspace.shared.activateFileViewerSelecting([restored]) }
                         .buttonStyle(.borderless)
                 }
-            }
-            Spacer(minLength: 8)
+            }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 6) {
                 Text(entry.size.bytes).monospacedDigit()
                 Text(entry.createdAt, format: .dateTime.year().month().day().hour().minute())
@@ -386,12 +411,18 @@ struct CleanupHistoryView: View {
                             .disabled(restoring)
                     }
                 }
-            }
+            }.fixedSize(horizontal: true, vertical: false)
         }
         .padding(.vertical, 10)
         .glassRowBackground()
         .tag(entry.id)
+        .accessibilityElement(children: .contain)
         .accessibilityActions {
+            if entry.canRestore && !restoring && (entry.isSystemServiceMove || trashPresence[entry.id]?.blocksDirectRestore != true) {
+                Button("استرجع بدون استبدال") {
+                    Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
+                }
+            }
             if entry.canRestore && entry.isSystemServiceMove && !restoring {
                 Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
             }
