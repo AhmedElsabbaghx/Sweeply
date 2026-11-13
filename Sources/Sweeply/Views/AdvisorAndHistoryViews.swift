@@ -354,7 +354,7 @@ struct CleanupHistoryView: View {
             }
             Text(session.selectedCount.map { "المحدد للعملية: \($0) عنصر" } ?? "ملخص الاختيار والمتخطّي مش متاح؛ الأرقام تخص السجلات المقروءة بس")
                 .font(.callout)
-            Text("اتنقل وقت التنفيذ: \(session.count(.moved)) · فشل: \(session.count(.failed)) · محتاج صلاحية: \(session.count(.needsAdministrator)) · غير محسوم: \(session.count(.uncertain) + session.count(.unresolved))")
+            Text("اتنقل وقت التنفيذ: \(session.count(.moved)) · فشل: \(session.count(.failed)) · محتاج صلاحية: \(session.record == nil ? "غير مسجل" : String(session.count(.needsAdministrator))) · غير محسوم: \(session.count(.uncertain) + session.count(.unresolved))")
                 .font(.callout).monospacedDigit()
             if session.record != nil { Text("متخطّي: \(session.count(.skipped)) عنصر").font(.callout) }
             Text("حجم المنقول وقت المراجعة: " + session.movedBytes.bytes + " — ده مش قياس لمساحة فضيت على القرص.")
