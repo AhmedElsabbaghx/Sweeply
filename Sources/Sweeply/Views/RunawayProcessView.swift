@@ -191,3 +191,61 @@ struct RunawayAutoStopSetting: View {
             .font(.caption).foregroundStyle(.secondary)
     }
 }
+
+/// Health names only select already-reviewed detector records; requests always use a captured identity.
+struct HealthProcessStopControl: View {
+    let processName: String
+    @ObservedObject var monitor: RunawayMonitor
+    @State private var reviewing: RunawayProcess?
+    @State private var attemptedID: String?
+
+    private var candidates: [RunawayProcess] {
+        monitor.processes.filter { $0.name == processName }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(candidates) { process in
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("رقم العملية: \(process.pid)").font(.caption).monospacedDigit()
+                    switch process.action {
+                    case .stoppable:
+                        Button("اطلب إيقاف \(process.name)") { reviewing = process }
+                            .disabled(!monitor.stopping.isEmpty)
+                            .accessibilityHint("بيفتح تأكيد فيه تأثير الإيقاف قبل أي تنفيذ")
+                    case .explainOnly(let reason, let advice):
+                        Label(reason, systemImage: "lock").font(.caption)
+                        Text(advice).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let attemptedID, monitor.stopping.contains(attemptedID) {
+                ProgressView("بنتحقق من نتيجة الإيقاف…").controlSize(.small)
+            } else if let attemptedID, let result = monitor.results[attemptedID] {
+                Text(result.outcome.title).font(.callout.weight(.semibold))
+                Text(result.detail).font(.caption).foregroundStyle(.secondary)
+            } else if candidates.isEmpty {
+                Button("إيقاف العملية غير متاح حاليًا") {}.disabled(true)
+                Text("لسه مفيش هوية مؤهلة للإيقاف في القراءة الحالية. التنبيه وحده مش كفاية لإيقاف خدمة؛ راجع القراءة الجاية.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .alert("راجع قبل إيقاف العملية", isPresented: Binding(
+            get: { reviewing != nil },
+            set: { if !$0 { reviewing = nil } }
+        )) {
+            if let target = reviewing {
+                Button("اطلب الإيقاف", role: .destructive) {
+                    attemptedID = target.id
+                    reviewing = nil
+                    Task { await monitor.stop(target) }
+                }
+            }
+            Button("إلغاء", role: .cancel) { reviewing = nil }
+        } message: {
+            if let target = reviewing {
+                Text("\(target.name) — رقم \(target.pid)\nالإيقاف ممكن يقطع تحديث أو تنزيل أو مزامنة جارية. هنراجع الهوية والمسار والمالك قبل طلب إيقاف عادي واحد. النظام ممكن يشغّل الخدمة من جديد عند الحاجة.")
+            }
+        }
+    }
+}

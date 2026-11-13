@@ -60,8 +60,9 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 340)
+        .fixedSize(horizontal: false, vertical: true)
         .buttonStyle(GlassButtonStyle())
-        .background(GlassBackdrop())
+        .background { GlassBackdrop().clipped() }
         .disabled(detail != nil)
         .allowsHitTesting(detail == nil)
         .accessibilityHidden(detail != nil)
@@ -154,7 +155,7 @@ struct MenuBarView: View {
                         .focused($closeFocused)
                         .keyboardShortcut(.cancelAction)
                 }
-                if item == .status && model.watcher.issues.count > 3 {
+                if item == .status && !model.watcher.issues.isEmpty {
                     ScrollView { detailRows(item) }
                         .scrollBounceBehavior(.basedOnSize)
                         .frame(maxHeight: 220)
@@ -188,6 +189,9 @@ struct MenuBarView: View {
             ForEach(model.watcher.issues) { issue in
                 Text(issue.title).font(.callout.weight(.semibold))
                 Text(issue.detail).font(.caption).foregroundStyle(.secondary)
+                if let processName = issue.processName {
+                    HealthProcessStopControl(processName: processName, monitor: model.watcher.runaway)
+                }
             }
         case .cpu:
             detailRow("الاستخدام الحالي", percent(monitor.cpu))

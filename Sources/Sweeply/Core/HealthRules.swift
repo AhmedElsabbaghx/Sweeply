@@ -27,6 +27,7 @@ struct HealthIssue: Equatable, Identifiable {
     let kind: Kind
     let title: String
     let detail: String
+    var processName: String? = nil
     var id: String { kind.rawValue }
 }
 
@@ -66,10 +67,10 @@ enum HealthRules {
                                detail: "النظام بيبرّد الجهاز بأقصى سرعة. غالبًا فيه شغل تقيل."))
         }
         if let heavy = sample.heavyByCPU {
-            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy) بياخد معالج كتير من فترة. اقفله لو مش محتاجه."))
+            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy) بياخد معالج كتير من فترة. راجع تأثير إيقافه لو مش محتاجه.", processName: heavy))
         } else if let heavy = sample.heavyByMemory, sample.memoryTotal > 0,
                   Double(heavy.memory) / Double(sample.memoryTotal) >= heavyMemoryShare {
-            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy.name) واخد جزء كبير من الذاكرة. اقفله لو مش محتاجه."))
+            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy.name) واخد جزء كبير من الذاكرة. راجع تأثير إيقافه لو مش محتاجه.", processName: heavy.name))
         }
         if let issue = cacheIssue(growth: sample.cacheGrowth) { found.append(issue) }
         if needsRestart(sample) {

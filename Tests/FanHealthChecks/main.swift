@@ -54,6 +54,13 @@ s.fansHeld = true
 check(HealthRules.issues(s).isEmpty, "fans the user held are not a problem")
 s = calm; s.thermalState = 3; s.diskFree = 1
 check(HealthRules.issues(s).first?.kind == .thermal, "heat comes first")
+s = calm; s.heavyByCPU = "appstoreagent"
+check(HealthRules.issues(s).first(where: { $0.kind == .heavyApp })?.processName == "appstoreagent",
+      "heavy CPU action has an explicit process name without parsing display text")
+s = calm; s.memoryTotal = 1_000_000_000; s.heavyByMemory = HeavyProcess(name: "fixture", memory: s.memoryTotal)
+check(HealthRules.issues(s).first(where: { $0.kind == .heavyApp })?.processName == "fixture",
+      "heavy memory action refers to the memory culprit")
+check(HealthRules.issues(calm).allSatisfy { $0.processName == nil }, "unrelated health issues have no process stop target")
 let now = Date()
 check(HealthRules.shouldNotify(lastNotified: nil, now: now), "first alert sent")
 check(!HealthRules.shouldNotify(lastNotified: now.addingTimeInterval(-3600), now: now), "repeat stays quiet")
