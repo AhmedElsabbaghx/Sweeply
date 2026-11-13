@@ -10,6 +10,22 @@ struct ProcessUsage: Identifiable, Sendable {
 
 @MainActor
 final class SystemMonitor: ObservableObject {
+    enum RefreshInterval: Int, CaseIterable {
+        case fast = 2, balanced = 5, relaxed = 10
+        static let preferenceKey = "monitorRefreshIntervalSeconds"
+
+        init(storedValue: Int) { self = Self(rawValue: storedValue) ?? .balanced }
+
+        var title: String {
+            switch self {
+            case .fast: "كل ثانيتين"
+            case .balanced: "كل ٥ ثواني"
+            case .relaxed: "كل ١٠ ثواني"
+            }
+        }
+    }
+
+    @Published private(set) var usageUpdatedAt: Date?
     @Published var cpu: Double = 0
     @Published var memoryUsed: Int64 = 0
     @Published var memoryTotal: Int64 = Int64(ProcessInfo.processInfo.physicalMemory)
@@ -34,18 +50,44 @@ final class SystemMonitor: ObservableObject {
     private var previousTicks: [UInt32]?
     private var timer: Timer?
 
-    func start() {
+    private var timerGeneration: UInt64 = 0
+    private var interval: RefreshInterval = .fast
+
+    // The menu-bar panel keeps its own cadence. The main pane supplies its saved choice.
+    func start(interval: RefreshInterval = .fast) {
         stop()
+        self.interval = interval
         active = true
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+        scheduleTimer()
+    }
+
+    func setRefreshInterval(_ interval: RefreshInterval) {
+        guard self.interval != interval else { return }
+        self.interval = interval
+        if active { scheduleTimer() }
+    }
+
+    private func scheduleTimer() {
+        timer?.invalidate()
+        timerGeneration &+= 1
+        let generation = timerGeneration
+        let seconds = TimeInterval(interval.rawValue)
+        let timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.active, self.timerGeneration == generation else { return }
+                self.refresh()
+            }
         }
+        timer.tolerance = seconds * 0.1
+        self.timer = timer
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        timerGeneration &+= 1
+        previousTicks = nil
         active = false
         scrolling = false
         readGeneration &+= 1
@@ -62,10 +104,14 @@ final class SystemMonitor: ObservableObject {
     }
 
     func refresh() {
-        guard !scrolling else { return }
-        cpu = cpuUsage()
-        memoryUsed = Self.memoryUsed()
-        (diskTotal, diskFree) = DiskInfo.current()
+        guard active, !scrolling else { return }
+        let cpuSample = cpuUsage()
+        let memorySample = Self.memoryUsed()
+        let disk = DiskInfo.current()
+        if let cpuSample { cpu = cpuSample }
+        if let memorySample { memoryUsed = memorySample }
+        (diskTotal, diskFree) = disk
+        if cpuSample != nil, memorySample != nil, diskTotal > 0 { usageUpdatedAt = Date() }
         requestProcessList()
     }
 
@@ -98,7 +144,7 @@ final class SystemMonitor: ObservableObject {
         }
     }
 
-    private func cpuUsage() -> Double {
+    private func cpuUsage() -> Double? {
         var info = host_cpu_load_info()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.stride / MemoryLayout<integer_t>.stride)
         let status = withUnsafeMutablePointer(to: &info) {
@@ -106,16 +152,16 @@ final class SystemMonitor: ObservableObject {
                 host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &count)
             }
         }
-        guard status == KERN_SUCCESS else { return cpu }
+        guard status == KERN_SUCCESS else { return nil }
         let ticks = [info.cpu_ticks.0, info.cpu_ticks.1, info.cpu_ticks.2, info.cpu_ticks.3] // user, system, idle, nice
         defer { previousTicks = ticks }
-        guard let prev = previousTicks else { return 0 }
+        guard let prev = previousTicks else { return nil }
         let d = zip(ticks, prev).map { Double($0 &- $1) }
         let total = d.reduce(0, +)
         return total > 0 ? (d[0] + d[1] + d[3]) / total : 0
     }
 
-    private static func memoryUsed() -> Int64 {
+    private static func memoryUsed() -> Int64? {
         var stats = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride)
         let status = withUnsafeMutablePointer(to: &stats) {
@@ -123,9 +169,9 @@ final class SystemMonitor: ObservableObject {
                 host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
             }
         }
-        guard status == KERN_SUCCESS else { return 0 }
+        guard status == KERN_SUCCESS else { return nil }
         var pageSize: vm_size_t = 0
-        host_page_size(mach_host_self(), &pageSize)
+        guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return nil }
         let pages = UInt64(stats.active_count) + UInt64(stats.wire_count) + UInt64(stats.compressor_page_count)
         return Int64(pages * UInt64(pageSize))
     }

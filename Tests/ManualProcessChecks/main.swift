@@ -118,7 +118,7 @@ import Darwin
             }
         }
         func until(_ condition: () -> Bool) async -> Bool {
-            for _ in 0..<400 {
+            for _ in 0..<600 {
                 if condition() { return true }
                 try? await Task.sleep(for: .milliseconds(5))
             }
@@ -166,6 +166,26 @@ import Darwin
         scrollingMonitor.stop()
         scrollingMonitor.setScrolling(false)
         check(scrollingReader.calls == 2, "exited monitor does not resume reads")
+        check(SystemMonitor.RefreshInterval(storedValue: 99) == .balanced, "unsupported stored interval uses the five-second default")
+        let cadence = SystemMonitor(processReader: { _ in [] })
+        cadence.start(interval: .fast)
+        cadence.setRefreshInterval(.relaxed)
+        try? await Task.sleep(for: .milliseconds(2400))
+        check(cadence.usageUpdatedAt == nil, "changing to ten seconds cancels the old two-second timer")
+        cadence.setRefreshInterval(.fast)
+        let sampled = await until { cadence.usageUpdatedAt != nil }
+        check(sampled, "a new complete reading is timestamped on the changed cadence")
+        cadence.setScrolling(true)
+        let heldTimestamp = cadence.usageUpdatedAt
+        cadence.refresh()
+        check(cadence.usageUpdatedAt == heldTimestamp, "scrolling keeps the last successful reading timestamp")
+        cadence.setScrolling(false)
+        check(cadence.usageUpdatedAt != heldTimestamp, "scroll idle takes a fresh timestamped reading")
+        cadence.stop()
+        let stoppedTimestamp = cadence.usageUpdatedAt
+        cadence.setRefreshInterval(.balanced)
+        cadence.refresh()
+        check(cadence.usageUpdatedAt == stoppedTimestamp, "changing the setting on an inactive monitor does not sample")
         print("\(count) checks, \(failures) failures")
         exit(failures == 0 ? 0 : 1)
     }

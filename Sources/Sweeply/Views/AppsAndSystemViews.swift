@@ -462,12 +462,30 @@ struct LoginItemsView: View {
 struct MonitorView: View {
     @EnvironmentObject var model: AppModel
     @State private var monitor = SystemMonitor()
+    @AppStorage(SystemMonitor.RefreshInterval.preferenceKey) private var refreshSeconds = SystemMonitor.RefreshInterval.balanced.rawValue
+
+    private var refreshInterval: SystemMonitor.RefreshInterval {
+        .init(storedValue: refreshSeconds)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .monitor)
             ScrollView {
                 VStack(spacing: 22) {
+                    HStack {
+                        Picker("تحديث القراءات", selection: Binding(
+                            get: { refreshInterval },
+                            set: { refreshSeconds = $0.rawValue }
+                        )) {
+                            ForEach(SystemMonitor.RefreshInterval.allCases, id: \.self) { interval in
+                                Text(interval.title).tag(interval)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(maxWidth: 380)
+                        Spacer(minLength: 0)
+                    }
                     PerformanceCaptureView(capture: model.performance)
                     RunawayProcessView(monitor: model.watcher.runaway)
                     MonitorUsageRings(monitor: monitor)
@@ -477,7 +495,8 @@ struct MonitorView: View {
             }
             .modifier(MonitorScrollUpdates(monitor: monitor))
         }
-        .onAppear { monitor.start() }
+        .onAppear { monitor.start(interval: refreshInterval) }
+        .onChange(of: refreshInterval) { _, interval in monitor.setRefreshInterval(interval) }
         .onDisappear { monitor.stop() }
     }
 }
@@ -486,16 +505,22 @@ struct MonitorView: View {
 private struct MonitorUsageRings: View {
     @ObservedObject var monitor: SystemMonitor
     var body: some View {
-        HStack(spacing: 18) {
-                        UsageRing(value: monitor.cpu, title: "المعالج (CPU)",
-                                  detail: "\(ProcessInfo.processInfo.activeProcessorCount) أنوية", tint: Pane.monitor.tint)
-                        UsageRing(value: monitor.memoryTotal > 0 ? Double(monitor.memoryUsed) / Double(monitor.memoryTotal) : 0,
-                                  title: "الذاكرة (RAM)",
-                                  detail: "\(monitor.memoryUsed.bytes) من \(monitor.memoryTotal.bytes)", tint: Pane.duplicates.tint)
-                        UsageRing(value: monitor.diskTotal > 0 ? Double(monitor.diskTotal - monitor.diskFree) / Double(monitor.diskTotal) : 0,
-                                  title: "الديسك",
-                                  detail: "\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", tint: Pane.large.tint)
-                    }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(monitor.usageUpdatedAt.map {
+                "آخر قراءة لاستهلاك الجهاز: " + $0.formatted(date: .omitted, time: .standard)
+            } ?? "لسه مفيش قراءة كاملة لاستهلاك الجهاز.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 18) {
+                UsageRing(value: monitor.cpu, title: "المعالج (CPU)",
+                          detail: "\(ProcessInfo.processInfo.activeProcessorCount) أنوية", tint: Pane.monitor.tint)
+                UsageRing(value: monitor.memoryTotal > 0 ? Double(monitor.memoryUsed) / Double(monitor.memoryTotal) : 0,
+                          title: "الذاكرة (RAM)",
+                          detail: "\(monitor.memoryUsed.bytes) من \(monitor.memoryTotal.bytes)", tint: Pane.duplicates.tint)
+                UsageRing(value: monitor.diskTotal > 0 ? Double(monitor.diskTotal - monitor.diskFree) / Double(monitor.diskTotal) : 0,
+                          title: "الديسك",
+                          detail: "\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", tint: Pane.large.tint)
+            }
+        }
     }
 }
 
