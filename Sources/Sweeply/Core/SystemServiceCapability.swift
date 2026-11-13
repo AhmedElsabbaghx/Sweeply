@@ -200,9 +200,9 @@ extension SafetyGuard {
 enum SystemServiceRemoval {
     static func move(_ items: [CleanItem], journal: OperationJournal,
                      authorize: @escaping (AdminTrash.Request) -> AdminTrash.Reply,
-                     runner: @escaping LoginItemsService.Runner = UninstallServices.runCommand) async -> TrashResult {
+                     runner: @escaping LoginItemsService.Runner = UninstallServices.runCommand, batchID: UUID = UUID()) async -> TrashResult {
         var result = TrashResult()
-        let prep = await Task.detached { UninstallServices.prepare(items, journal: journal, runner: runner) }.value
+        let prep = await Task.detached { UninstallServices.prepare(items, journal: journal, runner: runner, batchID: batchID) }.value
         result.warnings += prep.warnings
         if let refusal = prep.blocked.first(where: { !prep.administration.contains($0.key) })?.value {
             result.failed = items.map { ($0.url, refusal) }; return result
@@ -219,7 +219,7 @@ enum SystemServiceRemoval {
                 recommended: false, snapshot: service.snapshot, uninstallProof: serviceProof)
             let id: UUID
             do {
-                id = try journal.planService(service, batchID: UUID())
+                id = try journal.planService(service, batchID: batchID)
             } catch {
                 result.failed = items.map { ($0.url, "حفظ سجل طلب الصلاحية فشل؛ الإيقاف والنقل متنفذوش.") }
                 return result
@@ -254,7 +254,7 @@ enum SystemServiceRemoval {
         let rootFiles = normalized.filter { SystemServiceCapability.service($0) != nil }
         for item in rootFiles {
             let moved = await TrashService.moveToTrashAsAdministrator([item], journal: journal,
-                authorize: authorize, handlingSystemServices: true)
+                authorize: authorize, handlingSystemServices: true, batchID: batchID)
             result = result.completingAdministratorRetry(with: moved)
             guard moved.trashed.contains(item.url) else {
                 result.failed += normalized.filter { !result.trashed.contains($0.url) && $0.url != item.url }
@@ -270,12 +270,12 @@ enum SystemServiceRemoval {
             return item
         }
         let ordinary = await Task.detached {
-            TrashService.moveToTrash(remaining, journal: journal, serviceRunner: runner, systemAuthorizationComplete: true)
+            TrashService.moveToTrash(remaining, journal: journal, serviceRunner: runner, systemAuthorizationComplete: true, batchID: batchID)
         }.value
         result = result.completingAdministratorRetry(with: ordinary)
         if !ordinary.needsAdmin.isEmpty {
             let retry = await TrashService.moveToTrashAsAdministrator(ordinary.needsAdmin, journal: journal,
-                authorize: authorize, handlingSystemServices: true)
+                authorize: authorize, handlingSystemServices: true, batchID: batchID)
             result = result.completingAdministratorRetry(with: retry)
         }
         return result

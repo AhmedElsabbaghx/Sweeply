@@ -35,7 +35,7 @@ enum TrashService {
                             trashRoot: URL = trashURL,
                             move: ((URL) throws -> URL?)? = nil,
                             serviceRunner: LoginItemsService.Runner = UninstallServices.runCommand,
-                            systemAuthorizationComplete: Bool = false) -> TrashResult {
+                            systemAuthorizationComplete: Bool = false, batchID: UUID = UUID()) -> TrashResult {
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
@@ -43,7 +43,6 @@ enum TrashService {
             }
         }
         let selection = FileActionValidator.normalized(items)
-        let batchID = UUID()
         let preparation = UninstallServices.prepare(items, journal: journal, runner: serviceRunner, batchID: batchID,
                                                        systemAuthorizationComplete: systemAuthorizationComplete)
         result.warnings += preparation.warnings
@@ -139,7 +138,7 @@ enum TrashService {
     @MainActor
     static func moveToTrashWithFinder(_ items: [CleanItem], journal: OperationJournal = .shared,
                                      trashRoot: URL = trashURL,
-                                     recycle: ((URL) async -> FinderReply)? = nil) async -> TrashResult {
+                                     recycle: ((URL) async -> FinderReply)? = nil, batchID: UUID = UUID()) async -> TrashResult {
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
@@ -147,7 +146,6 @@ enum TrashService {
             }
         }
         let selection = FileActionValidator.normalized(items)
-        let batchID = UUID()
         for item in selection {
             let refusal = await Task.detached {
                 UninstallServices.executionRefusal(item, selection: items, runner: UninstallServices.runCommand)
@@ -218,9 +216,9 @@ enum TrashService {
     @MainActor
     static func moveToTrashAsAdministrator(_ items: [CleanItem], journal: OperationJournal = .shared,
                                           authorize: ((AdminTrash.Request) -> AdminTrash.Reply)? = nil,
-                                          handlingSystemServices: Bool = false) async -> TrashResult {
+                                          handlingSystemServices: Bool = false, batchID: UUID = UUID()) async -> TrashResult {
         if !handlingSystemServices, items.contains(where: { $0.uninstallProof?.services?.contains(where: \.requiresAdministrator) == true }) {
-            return await SystemServiceRemoval.move(items, journal: journal, authorize: authorize ?? AdminTrash.authenticate)
+            return await SystemServiceRemoval.move(items, journal: journal, authorize: authorize ?? AdminTrash.authenticate, batchID: batchID)
         }
         var result = TrashResult()
         defer {
@@ -228,7 +226,6 @@ enum TrashService {
                 NotificationCenter.default.post(name: didMoveItemsNotification, object: nil)
             }
         }
-        let batchID = UUID()
         for item in FileActionValidator.normalized(items) {
             if let why = UninstallServices.executionRefusal(item, selection: items, runner: UninstallServices.runCommand)
                 ?? operationReason(item) ?? FileActionValidator.reason(item, selection: items) {

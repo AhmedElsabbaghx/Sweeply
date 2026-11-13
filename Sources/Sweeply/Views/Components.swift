@@ -471,6 +471,7 @@ private struct GroupSection: View {
 // MARK: - Trash action bar (preview → confirm → move to Trash)
 
 struct TrashActionBar: View {
+    @EnvironmentObject private var appModel: AppModel
     // Keep the caller's review lock on actions, not on the result alert. A rescan
     // after a successful move may lock/empty the list while that alert is open.
     @Environment(\.isEnabled) private var reviewEnabled
@@ -500,6 +501,7 @@ struct TrashActionBar: View {
     @State private var retryValidation: (() -> String?)?
     @State private var working = false
     @State private var result: TrashResult?
+    @State private var actionBatchID: UUID?
     @State private var blockMessage: String?
 
     private var reviewedItems: [CleanItem] { FileActionValidator.normalized(items) }
@@ -549,8 +551,17 @@ struct TrashActionBar: View {
         .alert(result.map { TrashResultPresentation.title(for: $0) } ?? "نتيجة النقل", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
             if let pending = result, !pending.needsAdmin.isEmpty {
                 Button("اطلب صلاحية المدير وانقل للسلة") { runAsAdmin(pending) }
-                Button("لأ، سيبهم", role: .cancel) { onAdminDeclined?(pending) }
+                Button("لأ، سيبهم", role: .cancel) {
+                    if let id = actionBatchID {
+                        Task {
+                            do { try await Task.detached { try OperationJournal.shared.declineSessionAdministrator(id) }.value }
+                            catch { blockMessage = "تعذر تحديث تخطي طلب المدير في السجل؛ الملفات متنقلتش بالطلب ده." }
+                        }
+                    }
+                    onAdminDeclined?(pending)
+                }
             } else {
+                Button("افتح سجل العملية") { appModel.pane = .history }
                 Button("تمام", role: .cancel) {}
             }
         } message: {
@@ -644,8 +655,17 @@ struct TrashActionBar: View {
                 onAdminDeclined?(pending)
                 return
             }
-            let r = await TrashService.moveToTrashAsAdministrator(pending.needsAdmin)
-            let combined = uninstallTransfer == nil ? r : pending.completingAdministratorRetry(with: r)
+            guard let id = actionBatchID else {
+                blockMessage = "ملخص العملية مش متاح؛ راجع السجل قبل أي طلب تاني."
+                return
+            }
+            do { try await Task.detached { try OperationJournal.shared.resumeSession(id) }.value }
+            catch { blockMessage = "تعذر حفظ بداية إعادة المحاولة؛ مفيش إجراء جديد اتنفّذ."; return }
+            let r = await TrashService.moveToTrashAsAdministrator(pending.needsAdmin, batchID: id)
+            var combined = pending.completingAdministratorRetry(with: r)
+            let completed = combined
+            do { try await Task.detached { try OperationJournal.shared.finishSession(id, result: completed) }.value }
+            catch { combined.warnings.append("تعذر تحديث ملخص العملية؛ راجع نتائج الملفات في السجل.") }
             result = combined
             onDone(combined)
         }
@@ -662,9 +682,20 @@ struct TrashActionBar: View {
         let before: (@Sendable ([CleanItem]) -> Void)? = before
         guard uninstallTransfer?.begin() != false else { return }
         working = true
+        let id = UUID()
+        actionBatchID = id
         Task {
             let r = await Task.detached { () -> TrashResult in
-                return TrashService.moveToTrash(snapshot, before: before)
+                do { try OperationJournal.shared.beginSession(snapshot, id: id) }
+                catch {
+                    var refused = TrashResult()
+                    refused.failed = snapshot.map { ($0.url, "تعذر حفظ ملخص العملية؛ مفيش إجراء اتنفّذ: " + error.localizedDescription) }
+                    return refused
+                }
+                var result = TrashService.moveToTrash(snapshot, before: before, batchID: id)
+                do { try OperationJournal.shared.finishSession(id, result: result) }
+                catch { result.warnings.append("تعذر تحديث ملخص العملية؛ راجع نتائج الملفات في السجل.") }
+                return result
             }.value
             working = false
             retryValidation = r.needsAdmin.isEmpty ? nil : checkReview

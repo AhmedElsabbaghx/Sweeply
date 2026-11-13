@@ -204,6 +204,9 @@ private struct AdvisorSectionTitle: View {
 struct CleanupHistoryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var trashPresence: [UUID: JournalTrashPresence] = [:]
+    @State private var sessions: [CleanupSessionSummary] = []
+    @State private var expandedSessions = Set<UUID>()
+    @State private var loadedSessions = false
     @State private var adminRestoreID: UUID?
     @State private var recoveryFolder: URL?
     @State private var prepareRecoveryID: UUID?
@@ -263,56 +266,27 @@ struct CleanupHistoryView: View {
             if loading { ScanningView(text: "بقرأ سجل العمليات…") }
             else if let loadError {
                 EmptyStateView(symbol: "exclamationmark.triangle", title: "تعذرت قراءة سجل العمليات", message: loadError)
-            } else if listing.entries.isEmpty {
+            } else if sessions.isEmpty {
                 EmptyStateView(symbol: "clock.arrow.circlepath", title: listing.unreadableCount > 0 ? "مفيش سجلات قابلة للعرض حاليًا" : "لسه مفيش عمليات مسجلة",
                                message: "الفحص لوحده مش بينقل ملفات. لما تنفذ نقل للسلة بعد المراجعة هتظهر نتيجة كل عنصر هنا.")
             } else {
-                List(listing.entries, selection: $selectedEntryID) { entry in
-                    HStack(alignment: .top, spacing: 14) {
-                        Image(systemName: entry.status == .restored ? "arrow.uturn.backward.circle.fill" : "clock.arrow.circlepath")
-                            .foregroundStyle(Theme.accent).font(.title2)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(entry.originalURL.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
-                                .help(entry.originalURL.lastPathComponent)
-                            Text(entry.statusTitle).font(.callout)
-                            if let presence = trashPresence[entry.id] {
-                                Text(presence.message).font(.caption).foregroundStyle(.secondary)
+                List(selection: $selectedEntryID) {
+                    ForEach(sessions) { session in
+                        DisclosureGroup(isExpanded: Binding(
+                            get: { expandedSessions.contains(session.id) },
+                            set: { if $0 { expandedSessions.insert(session.id) } else { expandedSessions.remove(session.id) } }
+                        )) {
+                            ForEach(session.entries) { entry in historyEntry(entry) }
+                            ForEach(session.unjournaledItems) { item in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(item.url.lastPathComponent).font(.headline)
+                                    Text(item.reason ?? "مفيش نتيجة مؤكدة مسجلة؛ راجع العنصر قبل أي محاولة تانية.").font(.callout)
+                                    Text(item.url.path).font(.caption).foregroundStyle(.secondary)
+                                        .environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+                                }.padding(.vertical, 10).glassRowBackground()
                             }
-                            Text(entry.originalURL.path).font(.caption).foregroundStyle(.secondary)
-                                .environment(\.layoutDirection, .leftToRight).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                                .help(entry.originalURL.path)
-                            if let text = entry.message { Text(text).font(.caption).foregroundStyle(.secondary) }
-                            recoveryPaths(entry)
-                            if entry.status == .restored, let restored = entry.restoredURL {
-                                Button("اعرض العنصر المسترجع") { NSWorkspace.shared.activateFileViewerSelecting([restored]) }
-                                    .buttonStyle(.borderless)
-                            }
-                        }
-                        Spacer(minLength: 8)
-                        VStack(alignment: .trailing, spacing: 6) {
-                            Text(entry.size.bytes).monospacedDigit()
-                            Text(entry.createdAt, format: .dateTime.year().month().day().hour().minute())
-                                .font(.caption).foregroundStyle(.secondary)
-                            if entry.canRestore {
-                                Button(restoring ? "جاري الاسترجاع…" : "استرجع بدون استبدال") {
-                                    Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
-                                }
-                                .disabled(restoring || (trashPresence[entry.id]?.blocksDirectRestore == true && !entry.isSystemServiceMove))
-                                if entry.isSystemServiceMove {
-                                    Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
-                                        .buttonStyle(.borderless)
-                                        .disabled(restoring)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.vertical, 10)
-                    .glassRowBackground()
-                    .tag(entry.id)
-                    .accessibilityActions {
-                        if entry.canRestore && entry.isSystemServiceMove && !restoring {
-                            Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
-                        }
+                        } label: { sessionHeader(session) }
+                        .id(session.id)
                     }
                 }
                 .listStyle(.inset)
@@ -341,6 +315,87 @@ struct CleanupHistoryView: View {
             }
             Button("تمام", role: .cancel) { adminRestoreID = nil; prepareRecoveryID = nil }
         } message: { Text(message ?? "") }
+    }
+
+    private func sessionHeader(_ session: CleanupSessionSummary) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Label(session.title, systemImage: session.needsReview ? "exclamationmark.triangle" : "tray.full")
+                    .font(.headline)
+                Spacer(minLength: 8)
+                Text(session.date, format: .dateTime.year().month().day().hour().minute())
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text(session.selectedCount.map { "المحدد للعملية: \($0) عنصر" } ?? "ملخص الاختيار والمتخطّي مش متاح؛ الأرقام تخص السجلات المقروءة بس")
+                .font(.callout)
+            Text("اتنقل وقت التنفيذ: \(session.count(.moved)) · فشل: \(session.count(.failed)) · محتاج صلاحية: \(session.count(.needsAdministrator)) · غير محسوم: \(session.count(.uncertain) + session.count(.unresolved))")
+                .font(.callout).monospacedDigit()
+            if session.record != nil { Text("متخطّي: \(session.count(.skipped)) عنصر").font(.callout) }
+            Text("حجم المنقول وقت المراجعة: " + session.movedBytes.bytes + " — ده مش قياس لمساحة فضيت على القرص.")
+                .font(.caption).foregroundStyle(.secondary)
+            if session.restoredCount > 0 { Text("اترجع من الملفات المسجلة: \(session.restoredCount)").font(.callout) }
+            if session.serviceStoppedCount > 0 { Text("إيقاف خدمات مسجل: \(session.serviceStoppedCount). استرجاع الملف مش بيعيد تشغيل الخدمة.").font(.caption) }
+            if session.record?.finished == false {
+                Text("نهاية العملية مش مسجلة؛ ممكن تكون لسه شغالة أو اتقطعت. راجع تفاصيل الملفات ومكانها قبل إعادة المحاولة.")
+                    .font(.caption).foregroundStyle(Theme.warningText)
+            }
+            if let warnings = session.record?.warnings, !warnings.isEmpty {
+                ForEach(Array(warnings.prefix(6).enumerated()), id: \.offset) { _, warning in
+                    Text(warning).font(.caption).foregroundStyle(Theme.warningText)
+                }
+            }
+            Text("افتح تفاصيل العملية لنتيجة كل عنصر ومحاولاته ووجهته والاسترجاع المتاح.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.padding(.vertical, 10)
+    }
+
+    private func historyEntry(_ entry: JournalEntry) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: entry.status == .restored ? "arrow.uturn.backward.circle.fill" : "clock.arrow.circlepath")
+                .foregroundStyle(Theme.accent).font(.title2)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(entry.originalURL.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
+                    .help(entry.originalURL.lastPathComponent)
+                Text((entry.isServiceAction ? "إيقاف خدمة — " : "") + entry.statusTitle).font(.callout)
+                if let presence = trashPresence[entry.id] {
+                    Text(presence.message).font(.caption).foregroundStyle(.secondary)
+                }
+                Text(entry.originalURL.path).font(.caption).foregroundStyle(.secondary)
+                    .environment(\.layoutDirection, .leftToRight).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                    .help(entry.originalURL.path)
+                if let text = entry.message { Text(text).font(.caption).foregroundStyle(.secondary) }
+                recoveryPaths(entry)
+                if entry.status == .restored, let restored = entry.restoredURL {
+                    Button("اعرض العنصر المسترجع") { NSWorkspace.shared.activateFileViewerSelecting([restored]) }
+                        .buttonStyle(.borderless)
+                }
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(entry.size.bytes).monospacedDigit()
+                Text(entry.createdAt, format: .dateTime.year().month().day().hour().minute())
+                    .font(.caption).foregroundStyle(.secondary)
+                if entry.canRestore {
+                    Button(restoring ? "جاري الاسترجاع…" : "استرجع بدون استبدال") {
+                        Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
+                    }
+                    .disabled(restoring || (trashPresence[entry.id]?.blocksDirectRestore == true && !entry.isSystemServiceMove))
+                    if entry.isSystemServiceMove {
+                        Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
+                            .buttonStyle(.borderless)
+                            .disabled(restoring)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .glassRowBackground()
+        .tag(entry.id)
+        .accessibilityActions {
+            if entry.canRestore && entry.isSystemServiceMove && !restoring {
+                Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
+            }
+        }
     }
 
     @ViewBuilder private func recoveryPaths(_ entry: JournalEntry) -> some View {
@@ -448,12 +503,20 @@ struct CleanupHistoryView: View {
                 let presence = Dictionary(uniqueKeysWithValues: listing.entries.compactMap { entry in
                     JournalTrashPresence.read(entry).map { (entry.id, $0) }
                 })
-                return (listing, presence)
+                return (listing, presence, CleanupSessionSummary.groups(listing))
             }.value
             listing = loaded.0
             trashPresence = loaded.1
+            sessions = loaded.2
+            if !loadedSessions {
+                if let first = sessions.first { expandedSessions.insert(first.id) }
+                loadedSessions = true
+            }
             if selectedEntryID == nil {
                 selectedEntryID = listing.entries.first { $0.canRestore && $0.isSystemServiceMove && $0.serviceContentDigest != nil }?.id
+            }
+            if let selected = listing.entries.first(where: { $0.id == selectedEntryID }) {
+                expandedSessions.insert(selected.batchID)
             }
             loadError = nil
         } catch { loadError = "مقدرناش نقرا السجل: " + error.localizedDescription }

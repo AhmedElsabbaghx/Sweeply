@@ -88,3 +88,6 @@ zsh test-system-service-capability.sh
 
 # Read-only comparison of synthetic hosts snapshots.
 zsh test-hosts-comparison.sh
+
+# Persistent per-operation summaries; isolated file moves and journal fixtures only.
+zsh test-cleanup-sessions.sh

@@ -22,6 +22,9 @@ struct JournalEntry: Identifiable, Codable {
     var restoreSourceURL: URL? = nil
     var restoreDestinationURL: URL? = nil
 
+    var serviceAction: Bool? = nil
+    var isServiceAction: Bool { serviceAction == true || status == .serviceStopped }
+
     var canRestore: Bool { status == .moved && trashURL != nil && trashSnapshot != nil }
     var isSystemServiceMove: Bool {
         originalUninstallProof?.match == .service
@@ -80,9 +83,108 @@ enum JournalTrashPresence: Equatable {
     }
 }
 
+/// Display-only session metadata. It never authorizes a filesystem operation.
+struct CleanupSessionItem: Codable, Identifiable {
+    enum Outcome: String, Codable { case unresolved, moved, failed, uncertain, needsAdministrator, skipped }
+    var id: String { url.standardizedFileURL.path }
+    let url: URL
+    let size: Int64
+    var outcome: Outcome
+    var reason: String?
+}
+
+struct CleanupSessionRecord: Codable, Identifiable {
+    let schemaVersion: Int
+    let id: UUID
+    let createdAt: Date
+    var updatedAt: Date
+    var finished: Bool
+    var items: [CleanupSessionItem]
+    var warnings: [String]
+}
+
+struct CleanupSessionSummary: Identifiable {
+    let id: UUID
+    let date: Date
+    let record: CleanupSessionRecord?
+    let entries: [JournalEntry]
+    let items: [CleanupSessionItem]
+    let restoredCount: Int
+    let serviceStoppedCount: Int
+
+    var selectedCount: Int? { record?.items.count }
+    func count(_ outcome: CleanupSessionItem.Outcome) -> Int { items.filter { $0.outcome == outcome }.count }
+    var movedBytes: Int64 {
+        items.filter { $0.outcome == .moved }.reduce(0) { total, item in
+            let (value, overflow) = total.addingReportingOverflow(max(0, item.size))
+            return overflow ? Int64.max : value
+        }
+    }
+    var needsReview: Bool {
+        record?.finished == false || count(.unresolved) > 0 || count(.uncertain) > 0
+            || entries.contains { $0.status == .planned || $0.status == .restoring || $0.status == .untracked }
+    }
+    var title: String {
+        if needsReview { return "عملية محتاجة مراجعة" }
+        if count(.failed) > 0 || count(.needsAdministrator) > 0 || count(.skipped) > 0 { return "نتيجة جزئية للعملية" }
+        if count(.moved) > 0 { return "نقل للسلة ضمن العناصر المسجلة" }
+        return "مفيش نقل ملفات مؤكد"
+    }
+    var unjournaledItems: [CleanupSessionItem] {
+        let paths = Set(entries.filter { !$0.isServiceAction }.map { $0.originalURL.standardizedFileURL.path })
+        return items.filter { !paths.contains($0.id) }
+    }
+
+    static func groups(_ listing: JournalListing) -> [Self] {
+        let entryGroups = Dictionary(grouping: listing.entries, by: \.batchID)
+        let records = Dictionary(uniqueKeysWithValues: listing.sessions.map { ($0.id, $0) })
+        return Set(entryGroups.keys).union(records.keys).map { id in
+            let entries = (entryGroups[id] ?? []).sorted {
+                $0.createdAt == $1.createdAt ? $0.id.uuidString < $1.id.uuidString : $0.createdAt < $1.createdAt
+            }
+            let record = records[id]
+            var latest: [String: JournalEntry] = [:]
+            for entry in entries where !entry.isServiceAction {
+                let path = entry.originalURL.standardizedFileURL.path
+                if latest[path].map({ $0.updatedAt <= entry.updatedAt }) ?? true { latest[path] = entry }
+            }
+            func observed(_ entry: JournalEntry) -> CleanupSessionItem.Outcome {
+                switch entry.status {
+                case .moved, .restored, .untracked: return .moved
+                case .failed: return .failed
+                case .planned, .restoring: return .uncertain
+                case .serviceStopped: return .unresolved
+                }
+            }
+            var items = record?.items ?? latest.values.map {
+                CleanupSessionItem(url: $0.originalURL, size: $0.size, outcome: observed($0), reason: $0.message)
+            }.sorted { $0.id < $1.id }
+            if record?.finished == false {
+                // A missing final session checkpoint must not invent a completed result.
+                // Retain the independently durable per-file outcomes that did arrive.
+                for index in items.indices where items[index].outcome != .skipped {
+                    if let entry = latest[items[index].id] {
+                        items[index].outcome = observed(entry)
+                        items[index].reason = entry.message
+                    }
+                }
+            }
+            let stopped = Set(entries.filter { $0.status == .serviceStopped }.map { $0.originalURL.path }).count
+            return Self(id: id, date: record?.createdAt ?? entries.first?.createdAt ?? .distantPast,
+                        record: record, entries: entries, items: items,
+                        restoredCount: latest.values.filter { $0.status == .restored }.count,
+                        serviceStoppedCount: stopped)
+        }.sorted { $0.date == $1.date ? $0.id.uuidString > $1.id.uuidString : $0.date > $1.date }
+    }
+}
+
 struct JournalListing {
     let entries: [JournalEntry]
     let unreadableCount: Int
+    let sessions: [CleanupSessionRecord]
+    init(entries: [JournalEntry], unreadableCount: Int, sessions: [CleanupSessionRecord] = []) {
+        self.entries = entries; self.unreadableCount = unreadableCount; self.sessions = sessions
+    }
 }
 
 struct JournalError: LocalizedError {
@@ -120,6 +222,79 @@ final class OperationJournal: @unchecked Sendable {
     }) {
         self.directory = directory
         self.writeRecord = writeRecord
+    }
+
+    func beginSession(_ items: [CleanItem], id: UUID) throws {
+        try locked {
+            guard try !Self.exists(sessionFile(id)) else { throw JournalError(text: "ملخص العملية موجود بالفعل؛ مش هنستبدله.") }
+            let normalized = Set(FileActionValidator.normalized(items).map { $0.url.standardizedFileURL.path })
+            var seen = Set<String>()
+            let selected = items.compactMap { item -> CleanupSessionItem? in
+                let path = item.url.standardizedFileURL.path
+                guard seen.insert(path).inserted else { return nil }
+                let included = normalized.contains(path)
+                return .init(url: item.url, size: max(0, item.size), outcome: included ? .unresolved : .skipped,
+                             reason: included ? nil : "داخل عنصر أب محدد؛ مش هننقله مرتين.")
+            }
+            let now = Date()
+            try saveSession(.init(schemaVersion: 1, id: id, createdAt: now, updatedAt: now,
+                                  finished: false, items: selected, warnings: []))
+        }
+    }
+
+    func finishSession(_ id: UUID, result: TrashResult) throws {
+        try locked {
+            var record = try readSession(id)
+            let moved = Set(result.trashed.map { $0.standardizedFileURL.path })
+            let needsAdmin = Set(result.needsAdmin.map { $0.url.standardizedFileURL.path })
+            let failures = Dictionary(result.failed.map { ($0.url.standardizedFileURL.path, $0.reason) }, uniquingKeysWith: { _, last in last })
+            let uncertainty = Dictionary(result.uncertain.map { ($0.url.standardizedFileURL.path, $0.reason) }, uniquingKeysWith: { _, last in last })
+            for index in record.items.indices where record.items[index].outcome != .skipped {
+                let path = record.items[index].id
+                if let reason = uncertainty[path] { record.items[index].outcome = .uncertain; record.items[index].reason = reason }
+                else if moved.contains(path) { record.items[index].outcome = .moved; record.items[index].reason = nil }
+                else if needsAdmin.contains(path) { record.items[index].outcome = .needsAdministrator; record.items[index].reason = "النقل محتاج صلاحية المدير؛ لسه متنقلش." }
+                else if let reason = failures[path] { record.items[index].outcome = .failed; record.items[index].reason = reason }
+                else { record.items[index].outcome = .unresolved; record.items[index].reason = "مفيش نتيجة مسجلة للعنصر؛ راجع مكانه قبل أي محاولة تانية." }
+            }
+            record.finished = true; record.updatedAt = Date(); record.warnings = result.warnings
+            try saveSession(record)
+        }
+    }
+
+    func resumeSession(_ id: UUID) throws {
+        try locked {
+            var record = try readSession(id)
+            record.finished = false; record.updatedAt = Date()
+            try saveSession(record)
+        }
+    }
+
+    func declineSessionAdministrator(_ id: UUID) throws {
+        try locked {
+            var record = try readSession(id)
+            for index in record.items.indices where record.items[index].outcome == .needsAdministrator {
+                record.items[index].outcome = .skipped
+                record.items[index].reason = "اتخطّى بطلبك؛ طلب صلاحية المدير ما اتنفّذش."
+            }
+            record.updatedAt = Date()
+            try saveSession(record)
+        }
+    }
+
+    private func sessionFile(_ id: UUID) -> URL {
+        directory.appendingPathComponent("Sessions").appendingPathComponent(id.uuidString).appendingPathExtension("json")
+    }
+    private func readSession(_ id: UUID) throws -> CleanupSessionRecord {
+        let record = try JSONDecoder().decode(CleanupSessionRecord.self, from: Data(contentsOf: sessionFile(id)))
+        guard record.schemaVersion == 1, record.id == id, Set(record.items.map(\.id)).count == record.items.count else {
+            throw JournalError(text: "ملخص العملية غير مقروء؛ السجلات الأصلية محفوظة.")
+        }
+        return record
+    }
+    private func saveSession(_ record: CleanupSessionRecord) throws {
+        try FS.fm.createDirectory(at: sessionFile(record.id).deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try writeRecord(JSONEncoder().encode(record), sessionFile(record.id))
     }
 
     func plan(_ item: CleanItem, batchID: UUID) throws -> UUID {
@@ -164,6 +339,7 @@ final class OperationJournal: @unchecked Sendable {
         let item = CleanItem(url: service.plist, size: service.snapshot.size, snapshot: service.snapshot)
         let id = try plan(item, batchID: batchID)
         try update(id) { entry in
+            entry.serviceAction = true
             entry.message = "إيقاف خدمة: " + service.label + "؛ الاسترجاع للسلة بيرجّع الملف فقط، مش تسجيل الخدمة."
         }
         return id
@@ -189,7 +365,17 @@ final class OperationJournal: @unchecked Sendable {
                     entries.append(try read(id))
                 } catch { unreadable += 1 }
             }
-            return JournalListing(entries: entries.sorted { $0.createdAt > $1.createdAt }, unreadableCount: unreadable)
+            var sessions: [CleanupSessionRecord] = []
+            let sessionDirectory = directory.appendingPathComponent("Sessions")
+            do {
+                for file in try FS.fm.contentsOfDirectory(at: sessionDirectory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) where file.pathExtension == "json" {
+                    do {
+                        guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { throw JournalError(text: "اسم ملخص غير معروف") }
+                        sessions.append(try readSession(id))
+                    } catch { unreadable += 1 }
+                }
+            } catch { if !Self.isMissing(error) { unreadable += 1 } }
+            return JournalListing(entries: entries.sorted { $0.createdAt > $1.createdAt }, unreadableCount: unreadable, sessions: sessions)
         }
     }
 
