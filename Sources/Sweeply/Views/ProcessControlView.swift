@@ -23,12 +23,13 @@ struct ProcessControlView: View {
             ForEach(monitor.processRows) { row in
                 let advice = row.snapshot.map { ManualProcessPolicy.guidance($0) }
                 VStack(alignment: .leading, spacing: 6) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 12) { identity(row, advice); Spacer(); metrics(row); details(row) }
-                        VStack(alignment: .leading, spacing: 8) { identity(row, advice); HStack { metrics(row); Spacer(); details(row) } }
+                    HStack(alignment: .top, spacing: 12) {
+                        identity(row, advice).frame(maxWidth: .infinity, alignment: .leading)
+                        metrics(row)
                     }
                     Text(advice?.description ?? "هوية العملية مش مقروءة حاليًا؛ الإغلاق غير متاح لحد تحديث سليم.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    details(row)
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 12).fill(Theme.glassFill))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.glassEdge))

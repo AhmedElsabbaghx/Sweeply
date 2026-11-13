@@ -509,7 +509,6 @@ private struct MonitorScrollUpdates: ViewModifier {
 }
 
 private struct UsageRing: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let value: Double
     let title: String
     let detail: String
@@ -524,7 +523,7 @@ private struct UsageRing: View {
                     .stroke(LinearGradient(colors: [tint.opacity(0.6), tint], startPoint: .top, endPoint: .bottom),
                             style: StrokeStyle(lineWidth: 14, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: value)
+                    // Live samples update directly; no repeated 0.6-second render animation.
                 Text("\(Int((value * 100).rounded()))%")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
