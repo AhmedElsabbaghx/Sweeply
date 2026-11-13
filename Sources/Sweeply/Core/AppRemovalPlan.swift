@@ -23,6 +23,8 @@ struct AppRemovalPlan: Sendable {
                         library: URL = FS.library,
                         applicationRoots: [URL] = ApplicationInventory.defaultRoots,
                         serviceRoots: [UninstallServiceRoot]? = nil) -> Self {
+        context.describeScope("ملفات الدعم والخدمات اللي ممكن تكون مرتبطة بتطبيق «" + app.name + "»، مع مراجعة ملكيتها.",
+                              paths: [app.url])
         var plan = Self()
         let review = AppUninstaller.reviewLeftovers(for: app, context: context, library: library, applicationRoots: applicationRoots)
         let legacy = review.items
@@ -33,7 +35,9 @@ struct AppRemovalPlan: Sendable {
               owner.bundleID == app.bundleID else { return plan }
         guard !owner.bundleID.lowercased().hasPrefix("com.apple."),
               !isAppleSigned(owner.url), SafetyGuard.canTrash(owner.url) else {
-            context.record(owner.url, error: CocoaError(.fileReadNoPermission)); return plan
+            context.record(owner.url, error: NSError(domain: "Sweeply.AppRemoval", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "التطبيق محمي من الإزالة حسب قواعد سويبلي."]))
+            return plan
         }
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
         let roots = serviceRoots ?? UninstallServiceRoot.defaults(library: library)

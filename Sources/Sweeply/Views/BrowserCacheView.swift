@@ -51,7 +51,8 @@ struct BrowserCacheView: View {
                 Button { load() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
             }
             ScanExclusionsView()
-            ScanStatusView(scan: scanJob)
+            ScanStatusView(scan: scanJob, coverageNotes: scanJob.report?.value.workLimitReached == true
+                           ? ["الفحص وصل لحد القراءة. العناصر اللي ما اتقاستش مش متاحة للمراجعة."] : [])
             if scanJob.isRunning {
                 ScanningView(text: "بحسب كاش المتصفحات؛ تقدر تلغي الفحص من فوق…")
             } else if visibleBrowsers.isEmpty {

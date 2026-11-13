@@ -34,6 +34,20 @@ struct UninstallerView: View {
     @State private var removalPlan = AppRemovalPlan()
     @State private var selected: Set<UUID> = []
     private var loadingLeftovers: Bool { leftoverJob.isRunning }
+    private var leftoverCoverageNotes: [String] {
+        guard let report = leftoverJob.report, report.outcome != .cancelled else { return [] }
+        var notes: [String] = []
+        if report.value.ownershipCoverage == .leftoversWithheld {
+            notes.append("بعض البواقي مش متاحة للنقل لأن ملكيتها ما اتأكدتش.")
+        } else if report.value.ownershipCoverage == .limited {
+            notes.append("مراجعة الملكية محدودة. راجع الأدلة قبل اختيار أي بواقي.")
+        }
+        if !report.value.servicesComplete {
+            notes.append("مراجعة الخدمات المرتبطة بالتطبيق مش كاملة. راجع تنبيهات الإزالة قبل النقل.")
+        }
+        return notes
+    }
+
     private var leftoversLocked: Bool { loadingLeftovers || loading || leftoverJob.report?.outcome == .cancelled || leftoverJob.scopeChanged }
 
     private var selectedItems: [CleanItem] {
@@ -85,7 +99,8 @@ struct UninstallerView: View {
                 .disabled(transfer.isRunning)
             // Two expanded status cards can leave no usable review row at minimum height.
             // Keep the outcome, scope warning and issue details visible without repeating the explanation.
-            ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق", compact: chosen != nil && !loadingLeftovers)
+            ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق", compact: chosen != nil && !loadingLeftovers,
+                           coverageNotes: leftoverCoverageNotes)
                 .disabled(transfer.isRunning)
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
@@ -290,7 +305,10 @@ struct LoginItemsView: View {
                 Button { reload() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
             }
             ScanExclusionsView()
-            ScanStatusView(scan: scanJob)
+            ScanStatusView(scan: scanJob, coverageNotes: [
+                report?.launchdStateKnown == false ? "حالة بعض خدمات بدء التشغيل مش مؤكدة لأن قراءة سجل النظام تعذّرت." : nil,
+                report?.limitReached == true ? "عدد ملفات بدء التشغيل عدى حد القراءة. بعض الملفات مش داخلة في النتيجة." : nil
+            ].compactMap { $0 })
             notes
             if scanJob.isRunning {
                 ScanningView(text: "براجع ملفات بدء التشغيل…")

@@ -27,6 +27,7 @@ enum PremiereCacheScanner {
 
     static func scan(home: URL = FS.home, context: ScanContext, entryLimit: Int = 20_000) -> Summary {
         let root = folder(in: home)
+        context.describeScope("أنواع كاش الوسائط المعروفة في مكان أدوبي الافتراضي.", paths: [root])
         let budget = BrowserFileIO.Budget(entryLimit)
         var files = 0
         var bytes: Int64 = 0

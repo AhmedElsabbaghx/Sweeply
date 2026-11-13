@@ -271,6 +271,7 @@ enum TrashService {
 
     /// Size of ~/.Trash, or nil when macOS doesn't let us read it (needs Full Disk Access).
     static func trashSize(context: ScanContext = ScanContext()) -> Int64? {
+        context.describeScope("قياس حجم سلة المهملات لحساب المستخدم الحالي.", paths: [trashURL])
         context.setPhase("بحسب حجم السلة")
         let before = context.snapshot.issueCount
         let size = FS.size(of: trashURL, context: context)

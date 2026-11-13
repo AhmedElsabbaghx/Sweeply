@@ -17,6 +17,10 @@ enum JunkScanner {
     static func scan(home: URL = FS.home, context: ScanContext = ScanContext()) -> [CleanGroup] {
         let lib = home.appendingPathComponent("Library")
         let rules = rules(library: lib)
+        let developerPaths = [".npm/_cacache", ".cache/pip", ".gradle/caches", ".cocoapods/repos", ".cache/yarn", ".pnpm-store"]
+        context.describeScope("كاش وسجلات التطبيقات وأدوات المطورين، وملفات التثبيت في التنزيلات.",
+                              paths: rules.map { $0.3 } + developerPaths.map { home.appendingPathComponent($0) }
+                                  + [home.appendingPathComponent("Downloads")])
         var groups: [CleanGroup] = []
         for (title, subtitle, symbol, directory, recommend) in rules {
             guard !context.isCancelled else { break }
@@ -38,7 +42,7 @@ enum JunkScanner {
         // These caches are optional, but an access error must not look like absence.
         context.setPhase("كاش أدوات المطورين")
         var devCaches: [CleanItem] = []
-        for path in [".npm/_cacache", ".cache/pip", ".gradle/caches", ".cocoapods/repos", ".cache/yarn", ".pnpm-store"] {
+        for path in developerPaths {
             guard !context.isCancelled else { break }
             let url = home.appendingPathComponent(path)
             do {
@@ -79,6 +83,7 @@ enum LargeOldScanner {
     static func scan(roots: [URL] = defaultRoots, minBytes: Int64, olderThanDays: Int?, context: ScanContext = ScanContext()) -> [CleanItem] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isPackageKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
                                       .contentModificationDateKey, .contentAccessDateKey]
+        context.describeScope("الملفات اللي تنطبق عليها شروط الحجم والعمر وقت الفحص.", paths: normalizedRoots(roots))
         let cutoff = olderThanDays.map { Date().addingTimeInterval(-Double($0) * 86_400) }
         var out: [CleanItem] = []
         var seen = Set<String>()
@@ -140,6 +145,7 @@ enum DuplicateFinder {
     static func scan(roots: [URL], minBytes: Int64 = 100_000, context: ScanContext = ScanContext()) -> [CleanGroup] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isPackageKey, .fileSizeKey, .isSymbolicLinkKey]
         var seen = Set<String>()
+        context.describeScope("مقارنة محتوى الملفات المؤهلة في المجلدات المختارة.", paths: normalizedRoots(roots))
         var bySize: [Int64: [URL]] = [:]
         var seenIdentities = Set<String>()
         for root in normalizedRoots(roots) {

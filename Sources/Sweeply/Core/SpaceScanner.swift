@@ -91,6 +91,7 @@ enum SpaceScanner {
 
     static func scanListing(_ directory: URL, context: ScanContext, limits: SpaceLimits = .init()) -> SpaceListing {
         var listing = SpaceListing(directory: directory)
+        context.describeScope("قياس حجم محتويات المجلد المختار.", paths: [directory])
         guard !context.isCancelled, !context.exclusions.excludes(directory) else { return listing }
         context.setPhase("بقرأ محتوى " + directory.lastPathComponent)
         let root = directory.standardizedFileURL.path

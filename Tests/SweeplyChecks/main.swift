@@ -1098,6 +1098,34 @@ final class SafetyChecks {
         expectEqual(context.snapshot.issues.count, 100)
     }
 
+    func testCoverageSurvivesSampleCapAndOlderReports() throws {
+        let context = ScanContext()
+        let paths = (0..<35).map { root.appendingPathComponent("scope-\($0)") }
+        context.describeScope("Fixture scope", paths: paths)
+        for i in 0..<100 { context.record(root.appendingPathComponent("missing-\(i)"), error: POSIXError(.ENOENT)) }
+        let denied = root.appendingPathComponent("denied")
+        context.record(denied, error: POSIXError(.EACCES))
+        context.record(denied, error: POSIXError(.EPERM))
+        let report = ScanReport(value: 0, context: context)
+        let encoded = try JSONEncoder().encode(report)
+        let restored = try JSONDecoder().decode(ScanReport<Int>.self, from: encoded)
+        expectEqual(restored.progress.coverageScope?.paths.count, 30)
+        expectEqual(restored.progress.coverageScope?.totalPaths, 35)
+        expectEqual(restored.progress.issueCount, 101)
+        expectEqual(restored.progress.permissionIssueCount, 1)
+        expectEqual(restored.progress.sampledPermissionCount, 0)
+        expectEqual(restored.progress.hasPermissionIssues, true)
+        var old = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        var progress = old["progress"] as! [String: Any]
+        progress.removeValue(forKey: "coverageScope")
+        progress.removeValue(forKey: "permissionIssueCount")
+        old["progress"] = progress
+        let legacy = try JSONDecoder().decode(ScanReport<Int>.self, from: JSONSerialization.data(withJSONObject: old))
+        expectNil(legacy.progress.coverageScope)
+        expectNil(legacy.progress.permissionIssueCount)
+        expectEqual(legacy.outcome, .partial)
+    }
+
     private func fixtureFile(_ name: String, content: String = "same content") throws -> URL {
         let url = root.appendingPathComponent(name)
         try FS.fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -1712,6 +1740,7 @@ func expectThrows<T>(_ expression: @autoclosure () throws -> T, file: StaticStri
 
 let checks = SafetyChecks()
 var cases: [(String, () throws -> Void)] = [
+    ("Scan coverage counts beyond the sample cap and decodes older reports", checks.testCoverageSurvivesSampleCapAndOlderReports),
     ("Adobe media cache counts only known regular files", checks.testPremiereCacheMeasuresOnlyKnownRegularFiles),
     ("Adobe media cache handles missing, excluded and bounded scans", checks.testPremiereCacheBoundariesAndCancellation),
     ("Apple app bundles and bundle contents", checks.testAppleBundlesProtectedInHomeAndInsideBundle),

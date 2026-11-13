@@ -169,6 +169,7 @@ enum BrowserCacheScanner {
     static func scan(context: ScanContext = ScanContext(), environment: BrowserEnvironment = .live,
                      catalog: [BrowserDefinition] = BrowserDefinition.catalog,
                      limits: BrowserCacheLimits = .init(), onlyLocation: URL? = nil) -> BrowserCacheReport {
+        context.describeScope("مجلدات الكاش المعروفة للمتصفحات المدعومة وملفاتها الشخصية.", paths: onlyLocation.map { [$0] } ?? [])
         let walk = Walk(environment: environment, context: context, limits: limits, onlyLocation: onlyLocation)
         let running = environment.runningBundleIDs()
         var report = BrowserCacheReport()

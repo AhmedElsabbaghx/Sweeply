@@ -36,6 +36,7 @@ enum AppUninstaller {
     ]
     // Shared group containers/scripts and launch agents are deliberately not inferred from names.
     static func listApps(context: ScanContext = ScanContext(), roots: [URL] = ApplicationInventory.defaultRoots) -> [AppInfo] {
+        context.describeScope("التطبيقات في مجلدات البحث عن التطبيقات وحجم الحزم المتاحة.", paths: roots)
         let inventory = ApplicationInventory.read(roots: roots, context: context)
         var result: [AppInfo] = []
         for app in inventory.apps {

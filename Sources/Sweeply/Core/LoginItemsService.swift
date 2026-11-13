@@ -64,6 +64,7 @@ enum LoginItemsService {
             (URL(fileURLWithPath: "/Library/LaunchAgents"), .allUsers),
             (URL(fileURLWithPath: "/Library/LaunchDaemons"), .daemon),
         ]
+        context.describeScope("ملفات خدمات بدء التشغيل للمستخدم والجهاز.", paths: places.map { $0.0 })
         var report = StartupReport()
         let userRecord = disabledRecord(domain: "gui/\(getuid())", runner: runner)
         let systemRecord = disabledRecord(domain: "system", runner: runner)

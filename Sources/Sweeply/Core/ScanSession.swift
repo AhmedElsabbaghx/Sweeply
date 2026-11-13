@@ -17,11 +17,29 @@ struct ScanIssue: Identifiable, Sendable, Codable {
     }
 }
 
+struct ScanCoverageScope: Sendable, Codable {
+    let description: String
+    let paths: [String]
+    let totalPaths: Int
+
+    init(_ description: String, paths: [URL]) {
+        self.description = description
+        self.paths = paths.prefix(30).map { $0.standardizedFileURL.path }
+        totalPaths = paths.count
+    }
+}
+
 struct ScanProgress: Sendable, Codable {
     var phase = "بجهّز الفحص…"
     var inspected = 0
     var issueCount = 0
     var issues: [ScanIssue] = []
+    // Optional for reports saved before coverage details were recorded.
+    var coverageScope: ScanCoverageScope?
+    var permissionIssueCount: Int? = 0
+
+    var sampledPermissionCount: Int { issues.filter { $0.kind == .permission }.count }
+    var hasPermissionIssues: Bool { (permissionIssueCount ?? sampledPermissionCount) > 0 }
 }
 
 /// Shared with the synchronous worker. Cancellation is checked during traversal and hashing,
@@ -39,6 +57,11 @@ final class ScanContext: @unchecked Sendable {
     var snapshot: ScanProgress { locked { progress } }
     func cancel() { locked { stopped = true } }
     func setPhase(_ phase: String) { locked { progress.phase = phase } }
+    func describeScope(_ description: String, paths: [URL] = []) {
+        locked {
+            progress.coverageScope = ScanCoverageScope(description, paths: paths)
+        }
+    }
     func visit() { locked { progress.inspected += 1 } }
 
     func record(_ url: URL, error: Error, optional: Bool = false) {
@@ -55,6 +78,7 @@ final class ScanContext: @unchecked Sendable {
         locked {
             let key = url.standardizedFileURL.path + "|" + kind.rawValue
             guard issueKeys.insert(key).inserted else { return }
+            if kind == .permission { progress.permissionIssueCount = (progress.permissionIssueCount ?? 0) + 1 }
             progress.issueCount += 1
             if progress.issues.count < issueLimit {
                 progress.issues.append(ScanIssue(url: url, kind: kind, message: error.localizedDescription))
@@ -108,6 +132,7 @@ final class ScanCoordinator<Value>: ObservableObject {
     @Published private(set) var report: ScanReport<Value>?
     @Published private(set) var isRestored = false
     @Published var persistenceMessage: String?
+    var coverageExclusions: ExclusionPolicy? { context?.exclusions ?? report?.exclusions }
     private(set) var generation = 0
     private(set) var scannedExclusions = ExclusionPolicy(urls: [])
     var scopeChanged: Bool { report != nil && scannedExclusions != .current }

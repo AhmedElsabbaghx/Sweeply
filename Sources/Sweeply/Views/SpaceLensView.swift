@@ -53,7 +53,8 @@ struct SpaceLensView: View {
                 Button { claimContentFocus = true; load(selecting: focusedID) } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(stillMeasuring)
             }
             ScanExclusionsView()
-            ScanStatusView(scan: scanJob)
+            ScanStatusView(scan: scanJob, coverageNotes: scanJob.report?.value.workLimitReached == true
+                           ? ["الفحص وصل لحد القراءة. فيه عناصر أحجامها ما اتقاستش."] : [])
             breadcrumb
             notes
             if stillMeasuring && entries.isEmpty {
