@@ -207,6 +207,12 @@ struct CleanupHistoryView: View {
     @State private var sessions: [CleanupSessionSummary] = []
     @State private var expandedSessions = Set<UUID>()
     @State private var loadedSessions = false
+    @StateObject private var sessionRestore = SessionRestoreController()
+    @State private var restoreReview: SessionRestorePlan?
+    @State private var acceptedRestoreReview: SessionRestorePlan?
+    @State private var selectedSessionID: UUID?
+    @State private var preparingSession = false
+    @State private var historyVisible = false
     @State private var adminRestoreID: UUID?
     @State private var recoveryFolder: URL?
     @State private var prepareRecoveryID: UUID?
@@ -227,14 +233,28 @@ struct CleanupHistoryView: View {
                 Button(expandedSessions.isEmpty ? "افتح التفاصيل" : "اقفل التفاصيل") {
                     if expandedSessions.isEmpty { expandedSessions = Set(sessions.map(\.id)) }
                     else { expandedSessions.removeAll() }
-                }.disabled(loading || restoring || sessions.isEmpty)
+                }.disabled(loading || restoring || sessionRestore.running || sessions.isEmpty)
                 Button { Task { await reload() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }
-                    .disabled(loading || restoring)
+                    .disabled(loading || restoring || sessionRestore.running)
             }
             Text("ده تاريخ عمليات سويبلي، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.")
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
+            if !sessions.isEmpty {
+                HStack {
+                    Picker("جلسة الاسترجاع", selection: $selectedSessionID) {
+                        Text("اختار عملية من السجل").tag(nil as UUID?)
+                        ForEach(sessions) { session in
+                            Text(session.date.formatted(date: .abbreviated, time: .shortened) + " — " + (session.entries.first?.originalURL.lastPathComponent ?? "عملية تنظيف"))
+                                .tag(Optional(session.id))
+                        }
+                    }.frame(maxWidth: 460)
+                    Button(preparingSession ? "بجهّز المراجعة…" : "راجع استرجاع الجلسة") { prepareSessionRestore() }
+                        .disabled(selectedSessionID == nil || preparingSession || restoring || sessionRestore.running || loading)
+                }.padding(.horizontal, 20).padding(.bottom, 10)
+            }
+            SessionRestoreActivityView(controller: sessionRestore).padding(.horizontal, 20)
             if let entry = listing.entries.first(where: { $0.id == selectedEntryID }),
                entry.canRestore, !entry.isSystemServiceMove {
                 HStack {
@@ -242,7 +262,7 @@ struct CleanupHistoryView: View {
                     Spacer(minLength: 8)
                     Button("استرجع المحدد بدون استبدال") { Task { await restore(entry.id) } }
                 }
-                .disabled(loading || restoring || trashPresence[entry.id]?.blocksDirectRestore == true)
+                .disabled(loading || restoring || sessionRestore.running || trashPresence[entry.id]?.blocksDirectRestore == true)
                 .padding(.horizontal, 20).padding(.bottom, 10)
             }
             if let entry = listing.entries.first(where: { $0.id == selectedEntryID }),
@@ -259,7 +279,7 @@ struct CleanupHistoryView: View {
                         VStack(alignment: .leading) { serviceRecoveryActions(entry) }
                     }
                 }
-                .disabled(restoring || loading)
+                .disabled(restoring || loading || sessionRestore.running)
                 .padding(.horizontal, 20).padding(.bottom, 10)
             }
             if !processRecords.isEmpty {
@@ -287,6 +307,7 @@ struct CleanupHistoryView: View {
                 List(selection: $selectedEntryID) {
                     ForEach(sessions) { session in
                         Button {
+                            selectedSessionID = session.id
                             if expandedSessions.contains(session.id) { expandedSessions.remove(session.id) }
                             else { expandedSessions.insert(session.id) }
                         } label: {
@@ -317,13 +338,30 @@ struct CleanupHistoryView: View {
                 }
                 .listStyle(.inset)
                 .scrollContentBackground(.hidden)
+                .disabled(sessionRestore.running)
             }
         }
+        .sheet(item: $restoreReview, onDismiss: {
+            guard let plan = acceptedRestoreReview else { return }
+            acceptedRestoreReview = nil
+            Task {
+                guard historyVisible else { return }
+                await sessionRestore.run(plan)
+                await reload()
+            }
+        }) { plan in
+            SessionRestoreReviewView(plan: plan) { acceptedRestoreReview = plan }
+        }
+        .onAppear { historyVisible = true }
+        .onDisappear { historyVisible = false; sessionRestore.cancel() }
         .task { await reload() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active && !loading && !restoring { Task { await reload() } }
+            if phase == .active && !loading && !restoring && !sessionRestore.running { Task { await reload() } }
         }
-        .task(id: selectedEntryID) { await refreshServiceRecovery() }
+        .task(id: selectedEntryID) {
+            if let selected = listing.entries.first(where: { $0.id == selectedEntryID }) { selectedSessionID = selected.batchID }
+            await refreshServiceRecovery()
+        }
         .alert("نتيجة العملية", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; recoveryFolder = nil } })) {
             if let id = adminRestoreID {
                 Button("استرجع بصلاحية المدير") { Task { await restore(id, asAdministrator: true) } }
@@ -341,6 +379,20 @@ struct CleanupHistoryView: View {
             }
             Button("تمام", role: .cancel) { adminRestoreID = nil; prepareRecoveryID = nil }
         } message: { Text(message ?? "") }
+    }
+
+    private func prepareSessionRestore() {
+        guard let id = selectedSessionID, !preparingSession, !restoring, !sessionRestore.running else { return }
+        preparingSession = true
+        Task {
+            defer { preparingSession = false }
+            do {
+                let plan = try await Task.detached {
+                    SessionRestorePlan.make(batchID: id, listing: try OperationJournal.shared.listing())
+                }.value
+                if historyVisible { restoreReview = plan }
+            } catch { message = "تعذر تجهيز مراجعة الاسترجاع: " + error.localizedDescription }
+        }
     }
 
     private func sessionHeader(_ session: CleanupSessionSummary) -> some View {
@@ -404,7 +456,7 @@ struct CleanupHistoryView: View {
                     Button(restoring ? "جاري الاسترجاع…" : "استرجع بدون استبدال") {
                         Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
                     }
-                    .disabled(restoring || (trashPresence[entry.id]?.blocksDirectRestore == true && !entry.isSystemServiceMove))
+                    .disabled(restoring || sessionRestore.running || (trashPresence[entry.id]?.blocksDirectRestore == true && !entry.isSystemServiceMove))
                     if entry.isSystemServiceMove {
                         Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
                             .buttonStyle(.borderless)
@@ -540,7 +592,7 @@ struct CleanupHistoryView: View {
             trashPresence = loaded.1
             sessions = loaded.2
             if !loadedSessions {
-                if let first = sessions.first { expandedSessions.insert(first.id) }
+                if let first = sessions.first { expandedSessions.insert(first.id); selectedSessionID = first.id }
                 loadedSessions = true
             }
             if selectedEntryID == nil {
@@ -555,7 +607,7 @@ struct CleanupHistoryView: View {
         loading = false
     }
     private func restore(_ id: UUID, asAdministrator: Bool = false, serviceEntry: Bool = false) async {
-        guard !restoring else { return }
+        guard !restoring, !sessionRestore.running else { return }
         restoring = true
         adminRestoreID = nil
         prepareRecoveryID = nil

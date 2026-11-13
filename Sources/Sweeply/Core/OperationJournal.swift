@@ -1,8 +1,8 @@
 import Foundation
 import Darwin
 
-struct JournalEntry: Identifiable, Codable {
-    enum Status: String, Codable { case planned, moved, failed, restoring, restored, untracked, serviceStopped }
+struct JournalEntry: Identifiable, Codable, Sendable {
+    enum Status: String, Codable, Sendable { case planned, moved, failed, restoring, restored, untracked, serviceStopped }
     let schemaVersion: Int
     let id: UUID
     let batchID: UUID
@@ -447,10 +447,18 @@ final class OperationJournal: @unchecked Sendable {
         try restoreResult(id, trashRoot: trashRoot, fromServiceRecovery: false, move: move)
     }
 
+    func restoreReviewed(_ target: SessionRestoreTarget, trashRoot: URL = FS.home.appendingPathComponent(".Trash"),
+                         move: ((URL, URL) throws -> Void)? = nil) throws -> RestoreResult {
+        try restoreResult(target.id, trashRoot: trashRoot, fromServiceRecovery: false, reviewed: target, move: move)
+    }
+
     private func restoreResult(_ id: UUID, trashRoot: URL, fromServiceRecovery: Bool,
-                               move: ((URL, URL) throws -> Void)?) throws -> RestoreResult {
+                               reviewed: SessionRestoreTarget? = nil, move: ((URL, URL) throws -> Void)?) throws -> RestoreResult {
         try locked {
             var entry = try read(id)
+            if let reviewed, !reviewed.matches(entry) {
+                throw JournalError(text: "سجل العنصر اتغير بعد مراجعة الجلسة؛ راجعه من جديد قبل الاسترجاع.")
+            }
             guard entry.originalURL.isFileURL else { throw JournalError(text: "مسار الاسترجاع غير مدعوم.") }
             guard entry.canRestore, let trash = entry.trashURL, let snapshot = entry.trashSnapshot else {
                 throw JournalError(text: "السجل ده مفيهوش عنصر مؤكَّد قابل للاسترجاع.")
