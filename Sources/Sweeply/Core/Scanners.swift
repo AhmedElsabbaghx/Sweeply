@@ -7,10 +7,10 @@ enum JunkScanner {
     // Only rebuildable data. Device backups, archives and mail attachments are the user's, so they are never offered here.
     static func rules(library lib: URL) -> [(String, String, String, URL, Bool)] {
         [
-            ("كاش التطبيقات", "نسخ مؤقتة؛ راجع تأثير إزالتها قبل الاختيار", "shippingbox", lib.appendingPathComponent("Caches"), true),
-            ("سجلات التطبيقات", "سجلات بتساعد في تتبع الأخطاء", "doc.text.magnifyingglass", lib.appendingPathComponent("Logs"), true),
-            ("ملفات بناء إكس كود", "ملفات مؤقتة هتحتاج تتبني تاني", "hammer", lib.appendingPathComponent("Developer/Xcode/DerivedData"), true),
-            ("كاش المحاكيات", "ملفات مؤقتة للمحاكيات", "ipad.and.iphone", lib.appendingPathComponent("Developer/CoreSimulator/Caches"), true),
+            (AppLanguage.text("كاش التطبيقات", "App cache"), AppLanguage.text("نسخ مؤقتة؛ راجع تأثير إزالتها قبل الاختيار", "Temporary copies. Review the effect of removal before selecting."), "shippingbox", lib.appendingPathComponent("Caches"), true),
+            (AppLanguage.text("سجلات التطبيقات", "App logs"), AppLanguage.text("سجلات بتساعد في تتبع الأخطاء", "Logs used for troubleshooting"), "doc.text.magnifyingglass", lib.appendingPathComponent("Logs"), true),
+            (AppLanguage.text("ملفات بناء إكس كود", "Xcode build files"), AppLanguage.text("ملفات مؤقتة هتحتاج تتبني تاني", "Temporary files that will need rebuilding"), "hammer", lib.appendingPathComponent("Developer/Xcode/DerivedData"), true),
+            (AppLanguage.text("كاش المحاكيات", "Simulator cache"), AppLanguage.text("ملفات مؤقتة للمحاكيات", "Temporary simulator files"), "ipad.and.iphone", lib.appendingPathComponent("Developer/CoreSimulator/Caches"), true),
         ]
     }
 
@@ -18,7 +18,7 @@ enum JunkScanner {
         let lib = home.appendingPathComponent("Library")
         let rules = rules(library: lib)
         let developerPaths = [".npm/_cacache", ".cache/pip", ".gradle/caches", ".cocoapods/repos", ".cache/yarn", ".pnpm-store"]
-        context.describeScope("كاش وسجلات التطبيقات وأدوات المطورين، وملفات التثبيت في التنزيلات.",
+        context.describeScope(AppLanguage.text("كاش وسجلات التطبيقات وأدوات المطورين، وملفات التثبيت في التنزيلات.", "App and developer-tool caches and logs, plus installers in Downloads."),
                               paths: rules.map { $0.3 } + developerPaths.map { home.appendingPathComponent($0) }
                                   + [home.appendingPathComponent("Downloads")])
         var groups: [CleanGroup] = []
@@ -34,13 +34,13 @@ enum JunkScanner {
                 guard size > 0, !context.isCancelled else { continue }
                 let complete = context.snapshot.issueCount == before
                 items.append(CleanItem(url: url, size: size, modified: FS.modified(url),
-                                       detail: complete ? nil : "الحجم المقاس جزئي — راجع صلاحيات القراءة",
+                                       detail: complete ? nil : AppLanguage.text("الحجم المقاس جزئي — راجع صلاحيات القراءة", "Partially measured size — review read permissions"),
                                        recommended: complete && recommend && !url.lastPathComponent.hasPrefix("com.apple.")))
             }
             if !items.isEmpty { groups.append(CleanGroup(title: title, subtitle: subtitle, symbol: symbol, items: items)) }
         }
         // These caches are optional, but an access error must not look like absence.
-        context.setPhase("كاش أدوات المطورين")
+        context.setPhase(AppLanguage.text("كاش أدوات المطورين", "Developer tool cache"))
         var devCaches: [CleanItem] = []
         for path in developerPaths {
             guard !context.isCancelled else { break }
@@ -56,8 +56,8 @@ enum JunkScanner {
                                            recommended: context.snapshot.issueCount == before))
             }
         }
-        if !devCaches.isEmpty { groups.append(CleanGroup(title: "كاش أدوات المطورين", subtitle: "قد يحتاج إعادة تنزيل أو بناء", symbol: "terminal", items: devCaches)) }
-        context.setPhase("ملفات التثبيت")
+        if !devCaches.isEmpty { groups.append(CleanGroup(title: AppLanguage.text("كاش أدوات المطورين", "Developer tool cache"), subtitle: AppLanguage.text("قد يحتاج إعادة تنزيل أو بناء", "May require downloading or rebuilding"), symbol: "terminal", items: devCaches)) }
+        context.setPhase(AppLanguage.text("ملفات التثبيت", "Installers"))
         var installers: [CleanItem] = []
         let extensions: Set<String> = ["dmg", "pkg", "mpkg", "xip"]
         for url in FS.children(home.appendingPathComponent("Downloads"), context: context, optional: true) {
@@ -66,9 +66,9 @@ enum JunkScanner {
             let size = FS.size(of: url, context: context)
             guard size > 0, !context.isCancelled else { continue }
             installers.append(CleanItem(url: url, size: size, modified: FS.modified(url),
-                                        detail: "ملف تثبيت — الاحتياج ليه مش معروف؛ اختاره يدويًا", recommended: false))
+                                        detail: AppLanguage.text("ملف تثبيت — الاحتياج ليه مش معروف؛ اختاره يدويًا", "Installer file — need is unknown. Select manually."), recommended: false))
         }
-        if !installers.isEmpty { groups.append(CleanGroup(title: "ملفات التثبيت", subtitle: "مش بنفترض إن الملف قديم أو إن التطبيق اتثبت", symbol: "arrow.down.app", items: installers)) }
+        if !installers.isEmpty { groups.append(CleanGroup(title: AppLanguage.text("ملفات التثبيت", "Installers"), subtitle: AppLanguage.text("مش بنفترض إن الملف قديم أو إن التطبيق اتثبت", "Sweeply does not assume the file is old or its app is installed."), symbol: "arrow.down.app", items: installers)) }
         return groups.map { group in var group = group; group.items.sort { $0.size > $1.size }; return group }
     }
 }
@@ -83,14 +83,14 @@ enum LargeOldScanner {
     static func scan(roots: [URL] = defaultRoots, minBytes: Int64, olderThanDays: Int?, context: ScanContext = ScanContext()) -> [CleanItem] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isPackageKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
                                       .contentModificationDateKey, .contentAccessDateKey]
-        context.describeScope("الملفات اللي تنطبق عليها شروط الحجم والعمر وقت الفحص.", paths: normalizedRoots(roots))
+        context.describeScope(AppLanguage.text("الملفات اللي تنطبق عليها شروط الحجم والعمر وقت الفحص.", "Files matching selected size and age filters when scanned."), paths: normalizedRoots(roots))
         let cutoff = olderThanDays.map { Date().addingTimeInterval(-Double($0) * 86_400) }
         var out: [CleanItem] = []
         var seen = Set<String>()
         for root in normalizedRoots(roots) {
             guard !context.isCancelled else { break }
             guard !context.exclusions.excludes(root) else { continue }
-            context.setPhase("بفحص " + root.lastPathComponent)
+            context.setPhase(AppLanguage.text("بفحص ", "Scanning ") + root.lastPathComponent)
             do {
                 let values = try root.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
                 guard values.isDirectory == true, values.isSymbolicLink != true else {
@@ -145,13 +145,13 @@ enum DuplicateFinder {
     static func scan(roots: [URL], minBytes: Int64 = 100_000, context: ScanContext = ScanContext()) -> [CleanGroup] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isPackageKey, .fileSizeKey, .isSymbolicLinkKey]
         var seen = Set<String>()
-        context.describeScope("مقارنة محتوى الملفات المؤهلة في المجلدات المختارة.", paths: normalizedRoots(roots))
+        context.describeScope(AppLanguage.text("مقارنة محتوى الملفات المؤهلة في المجلدات المختارة.", "Comparing eligible file contents within selected folders."), paths: normalizedRoots(roots))
         var bySize: [Int64: [URL]] = [:]
         var seenIdentities = Set<String>()
         for root in normalizedRoots(roots) {
             guard !context.isCancelled else { break }
             guard !context.exclusions.excludes(root) else { continue }
-            context.setPhase("بفحص " + root.lastPathComponent)
+            context.setPhase(AppLanguage.text("بفحص ", "Scanning ") + root.lastPathComponent)
             do {
                 let values = try root.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
                 guard values.isDirectory == true, values.isSymbolicLink != true else {
@@ -187,7 +187,7 @@ enum DuplicateFinder {
         var groups: [CleanGroup] = []
         for (size, urls) in bySize where urls.count > 1 {
             guard !context.isCancelled else { break }
-            context.setPhase("بقارن محتوى الملفات")
+            context.setPhase(AppLanguage.text("بقارن محتوى الملفات", "Comparing file contents"))
             let byHead = groupedByHash(urls, limit: 65_536, context: context)
             for candidates in byHead.values where candidates.count > 1 {
                 guard !context.isCancelled else { break }
@@ -197,10 +197,10 @@ enum DuplicateFinder {
                     let sorted = same.sorted { created($0) < created($1) }
                     let items = sorted.enumerated().map { index, url in
                         CleanItem(url: url, size: size, modified: FS.modified(url),
-                                  detail: index == 0 ? "الأصل (الأقدم) — هيفضل" : url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~"),
+                                  detail: index == 0 ? AppLanguage.text("الأصل (الأقدم) — هيفضل", "Original (oldest) — preserved") : url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~"),
                                   recommended: index != 0, duplicateProof: DuplicateProof(digest: digest, peers: sorted))
                     }
-                    groups.append(CleanGroup(title: sorted[0].lastPathComponent, subtitle: "\(same.count) نسخ متطابقة",
+                    groups.append(CleanGroup(title: sorted[0].lastPathComponent, subtitle: AppLanguage.text("\(same.count) نسخ متطابقة", "\(same.count) identical copies"),
                                              symbol: "doc.on.doc", items: items))
                 }
             }

@@ -4,13 +4,13 @@ import Foundation
 enum TrashResultPresentation {
     static func title(for result: TrashResult) -> String {
         if !result.trashed.isEmpty {
-            if !result.failed.isEmpty || !result.needsAdmin.isEmpty || !result.uncertain.isEmpty { return "اتنقل جزء من العناصر" }
-            return result.warnings.isEmpty ? "اتنقلوا للسلة" : "اتنقلوا للسلة مع تحذير"
+            if !result.failed.isEmpty || !result.needsAdmin.isEmpty || !result.uncertain.isEmpty { return AppLanguage.text("اتنقل جزء من العناصر", "Some items moved") }
+            return result.warnings.isEmpty ? AppLanguage.text("اتنقلوا للسلة", "Moved to Trash") : AppLanguage.text("اتنقلوا للسلة مع تحذير", "Moved to Trash with a warning")
         }
-        if !result.uncertain.isEmpty { return "نتيجة النقل غير مؤكدة" }
+        if !result.uncertain.isEmpty { return AppLanguage.text("نتيجة النقل غير مؤكدة", "Move outcome uncertain") }
         if !result.needsAdmin.isEmpty {
-            return result.failed.isEmpty ? "النقل محتاج موافقتك" : "فيه عناصر متنقلتش"
+            return result.failed.isEmpty ? AppLanguage.text("النقل محتاج موافقتك", "Move needs your approval") : AppLanguage.text("فيه عناصر متنقلتش", "Some items did not move")
         }
-        return result.failed.isEmpty ? "مفيش عناصر اتنقلت" : "النقل متنفّذش"
+        return result.failed.isEmpty ? AppLanguage.text("مفيش عناصر اتنقلت", "No items moved") : AppLanguage.text("النقل متنفّذش", "Move did not run")
     }
 }

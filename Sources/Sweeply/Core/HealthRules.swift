@@ -115,11 +115,11 @@ enum HealthRules {
     static func uptimeText(days: Double) -> String {
         let whole = Int(days)
         switch whole {
-        case ..<1: return "أقل من يوم"
-        case 1: return "يوم"
-        case 2: return "يومين"
-        case 3...10: return "\(whole) أيام"
-        default: return "\(whole) يوم"
+        case ..<1: return AppLanguage.text("أقل من يوم", "Less than a day")
+        case 1: return AppLanguage.text("يوم", "One day")
+        case 2: return AppLanguage.text("يومين", "Two days")
+        case 3...10: return AppLanguage.text("\(whole) أيام", "\(whole) days")
+        default: return AppLanguage.text("\(whole) يوم", "\(whole) days")
         }
     }
 

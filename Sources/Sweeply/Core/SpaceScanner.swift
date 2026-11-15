@@ -91,9 +91,9 @@ enum SpaceScanner {
 
     static func scanListing(_ directory: URL, context: ScanContext, limits: SpaceLimits = .init()) -> SpaceListing {
         var listing = SpaceListing(directory: directory)
-        context.describeScope("قياس حجم محتويات المجلد المختار.", paths: [directory])
+        context.describeScope(AppLanguage.text("قياس حجم محتويات المجلد المختار.", "Measuring the chosen folder's contents."), paths: [directory])
         guard !context.isCancelled, !context.exclusions.excludes(directory) else { return listing }
-        context.setPhase("بقرأ محتوى " + directory.lastPathComponent)
+        context.setPhase(AppLanguage.text("بقرأ محتوى ", "Reading contents of ") + directory.lastPathComponent)
         let root = directory.standardizedFileURL.path
         guard let stream = opendir(root) else {
             context.record(directory, error: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
@@ -158,10 +158,10 @@ enum SpaceScanner {
 
         if shared.overBudget {
             context.record(directory, error: NSError(domain: "Sweeply.SpaceScanner", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "وصلنا لحد الفحص قبل قياس كل العناصر؛ النتيجة جزئية."]))
+                NSLocalizedDescriptionKey: AppLanguage.text("وصلنا لحد الفحص قبل قياس كل العناصر؛ النتيجة جزئية.", "Scan limit reached before all items were measured. Results are partial.")]))
         }
         shared.fill(&listing)
-        if !context.isCancelled { context.setPhase("بجهّز النتيجة") }
+        if !context.isCancelled { context.setPhase(AppLanguage.text("بجهّز النتيجة", "Preparing results")) }
         for entry in listing.entries where entry.complete {
             guard !context.isCancelled else { break }
             if SafetyGuard.canTrash(entry.url) { listing.trashableIDs.insert(entry.id) }
@@ -174,7 +174,7 @@ enum SpaceScanner {
     private static func measureFolder(_ path: String, device: dev_t, filter: SpaceExclusionFilter,
                                       context: ScanContext, shared: SharedState) {
         let url = URL(fileURLWithPath: path)
-        context.setPhase("بحسب حجم " + url.lastPathComponent)
+        context.setPhase(AppLanguage.text("بحسب حجم ", "Measuring ") + url.lastPathComponent)
         // Identity is captured before measuring, never manufactured at button-click time.
         let identity = try? FileSnapshot.read(url)
         guard let duplicated = strdup(path) else {
@@ -344,7 +344,7 @@ enum SpaceScanner {
                 previewCount += previews.count
             }
             finishedCount += 1
-            if finishedCount % 16 == 0 { context.setPhase("خلصنا قياس \(finishedCount) عنصر مباشر") }
+            if finishedCount % 16 == 0 { context.setPhase(AppLanguage.text("خلصنا قياس \(finishedCount) عنصر مباشر", "Measured \(finishedCount) immediate items")) }
             if kept.count >= max(limits.keptEntries * 2, 2) { trim() }
         }
 

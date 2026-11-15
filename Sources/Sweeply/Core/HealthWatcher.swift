@@ -89,7 +89,7 @@ final class HealthWatcher: ObservableObject {
             let last = times[issue.id].map(Date.init(timeIntervalSince1970:))
             guard HealthRules.shouldNotify(lastNotified: last, now: now, kind: issue.kind) else { continue }
             times[issue.id] = now.timeIntervalSince1970
-            Self.alarm(title: issue.title, body: issue.detail, id: "health-\(issue.id)")
+            Self.alarm(title: issue.localizedTitle(english: AppLanguage.english), body: issue.localizedDetail(english: AppLanguage.english), id: "health-\(issue.id)")
         }
         UserDefaults.standard.set(times, forKey: Prefs.healthAlerts)
         issues = found
@@ -104,21 +104,21 @@ final class HealthWatcher: ObservableObject {
             settings = await center.notificationSettings()
         }
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
-            testAlarmResult = "الإشعارات مقفولة لـ Sweeply. فتحتلك صفحتها، فعّلها وجرب تاني."
+            testAlarmResult = AppLanguage.text("الإشعارات مقفولة لـ Sweeply. فتحتلك صفحتها، فعّلها وجرب تاني.", "Notifications are disabled for Sweeply. Its notification settings were opened. Enable notifications and try again.")
             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
             return
         }
         let content = UNMutableNotificationContent()
-        content.title = "تجربة التنبيه"
-        content.body = "ده تنبيه تجريبي من Sweeply، ومفيش مشكلة حقيقية."
+        content.title = AppLanguage.text("تجربة التنبيه", "Test notification")
+        content.body = AppLanguage.text("ده تنبيه تجريبي من Sweeply، ومفيش مشكلة حقيقية.", "This is a test alert from Sweeply. No actual problem is reported.")
         content.sound = .default
         do {
             try await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
             testAlarmResult = settings.soundSetting == .enabled
-                ? "اتبعت. لو ما سمعتش صوت، اتأكد إن Focus مقفول وإن صوت التنبيهات عالي."
-                : "اتبعت من غير صوت، لأن صوت إشعارات Sweeply مقفول في إعدادات النظام."
+                ? AppLanguage.text("اتبعت. لو ما سمعتش صوت، اتأكد إن Focus مقفول وإن صوت التنبيهات عالي.", "Sent. If you heard no sound, check Focus and notification volume.")
+                : AppLanguage.text("اتبعت من غير صوت، لأن صوت إشعارات Sweeply مقفول في إعدادات النظام.", "Sent without sound because Sweeply notification sound is disabled in System Settings.")
         } catch {
-            testAlarmResult = "النظام رفض التنبيه: " + error.localizedDescription
+            testAlarmResult = AppLanguage.text("النظام رفض التنبيه: ", "macOS refused the notification: ") + error.localizedDescription
         }
     }
 

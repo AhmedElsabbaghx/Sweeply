@@ -7,37 +7,37 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .smart: "الفحص الذكي"
-        case .advisor: "مساعد حل المشاكل"
-        case .history: "سجل التنظيف"
-        case .monitor: "مراقب النظام"
-        case .junk: "ملفات النظام الزايدة"
-        case .browserCache: "كاش المتصفحات"
-        case .premiereCache: "كاش بريمير"
-        case .large: "ملفات كبيرة وقديمة"
-        case .spaceLens: "خريطة المساحة"
-        case .duplicates: "ملفات مكررة"
-        case .trash: "سلة المهملات"
-        case .uninstaller: "إزالة التطبيقات"
-        case .login: "عناصر بدء التشغيل"
+        case .smart: AppLanguage.text("الفحص الذكي", "Smart Scan")
+        case .advisor: AppLanguage.text("مساعد حل المشاكل", "Troubleshooting Assistant")
+        case .history: AppLanguage.text("سجل التنظيف", "Cleanup History")
+        case .monitor: AppLanguage.text("مراقب النظام", "System Monitor")
+        case .junk: AppLanguage.text("ملفات النظام الزايدة", "System Junk")
+        case .browserCache: AppLanguage.text("كاش المتصفحات", "Browser Cache")
+        case .premiereCache: AppLanguage.text("كاش بريمير", "Premiere Cache")
+        case .large: AppLanguage.text("ملفات كبيرة وقديمة", "Large and Old Files")
+        case .spaceLens: AppLanguage.text("خريطة المساحة", "Space Map")
+        case .duplicates: AppLanguage.text("ملفات مكررة", "Duplicate files")
+        case .trash: AppLanguage.text("سلة المهملات", "Trash")
+        case .uninstaller: AppLanguage.text("إزالة التطبيقات", "App Uninstaller")
+        case .login: AppLanguage.text("عناصر بدء التشغيل", "Startup Items")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .smart: "فحص تنظيف محدد وواضح"
-        case .advisor: "نربط هدفك بالبيانات المتاحة وخطوات قابلة للمراجعة"
-        case .history: "نتيجة كل عنصر والاسترجاع المتاح من السلة"
-        case .monitor: "استهلاك المعالج والذاكرة والديسك لحظة بلحظة"
-        case .browserCache: "مسارات كاش معروفة لكل متصفح وملف شخصي، بمراجعتك اليدوية"
-        case .junk: "كاش وسجلات وملفات مؤقتة ممكن تتشال بأمان"
-        case .premiereCache: "اعرف مساحة كاش الوسائط ومكانه"
-        case .large: "الملفات اللي واخدة مساحة كبيرة أو مستخدمتهاش من زمان"
-        case .spaceLens: "شوف إيه اللي واكل الديسك فولدر فولدر"
-        case .duplicates: "نسخ متطابقة من نفس الملف"
-        case .trash: "شوف حجم السلة وفضّيها"
-        case .uninstaller: "راجع التطبيق وملفاته المرتبطة قبل الإزالة"
-        case .login: "الحاجات اللي بتشتغل لوحدها مع الماك"
+        case .smart: AppLanguage.text("فحص تنظيف محدد وواضح", "Review a clearly defined cleanup scope")
+        case .advisor: AppLanguage.text("نربط هدفك بالبيانات المتاحة وخطوات قابلة للمراجعة", "Review available evidence and suggested steps")
+        case .history: AppLanguage.text("نتيجة كل عنصر والاسترجاع المتاح من السلة", "Per-file outcomes and available Trash recovery")
+        case .monitor: AppLanguage.text("استهلاك المعالج والذاكرة والديسك لحظة بلحظة", "Live CPU, memory, and disk readings")
+        case .browserCache: AppLanguage.text("مسارات كاش معروفة لكل متصفح وملف شخصي، بمراجعتك اليدوية", "Known browser and profile cache locations for your review")
+        case .junk: AppLanguage.text("كاش وسجلات وملفات مؤقتة ممكن تتشال بأمان", "Review cache, logs, and temporary files")
+        case .premiereCache: AppLanguage.text("اعرف مساحة كاش الوسائط ومكانه", "Check media cache size and location")
+        case .large: AppLanguage.text("الملفات اللي واخدة مساحة كبيرة أو مستخدمتهاش من زمان", "Review large files and files unused for a long time")
+        case .spaceLens: AppLanguage.text("شوف إيه اللي واكل الديسك فولدر فولدر", "Explore folder sizes one level at a time")
+        case .duplicates: AppLanguage.text("نسخ متطابقة من نفس الملف", "Identical copies of the same file")
+        case .trash: AppLanguage.text("شوف حجم السلة وفضّيها", "Review Trash size and empty it")
+        case .uninstaller: AppLanguage.text("راجع التطبيق وملفاته المرتبطة قبل الإزالة", "Review an app and its associated files before removal")
+        case .login: AppLanguage.text("الحاجات اللي بتشتغل لوحدها مع الماك", "Items that start automatically with your Mac")
         }
     }
 

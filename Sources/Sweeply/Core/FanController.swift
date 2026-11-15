@@ -69,12 +69,12 @@ final class FanController: ObservableObject {
             isHolding = false
             dropLease()
             UserDefaults.standard.set(Self.auto, forKey: Prefs.fanPercent)
-            failure = "الجهاز سخن، فرجعنا المراوح للنظام."
+            failure = AppLanguage.text("الجهاز سخن، فرجعنا المراوح للنظام.", "Your Mac is hot. Fan control returned to macOS.")
         default:
             isHolding = false
             dropLease()
             UserDefaults.standard.set(Self.auto, forKey: Prefs.fanPercent)
-            failure = "الجهاز رفض التغيير، والمراوح رجعت للنظام."
+            failure = AppLanguage.text("الجهاز رفض التغيير، والمراوح رجعت للنظام.", "The Mac refused the change. Fan control returned to macOS.")
         }
         fans = currentReadings()
     }
@@ -94,7 +94,7 @@ final class FanController: ObservableObject {
         if !isHolding {
             dropLease()
             UserDefaults.standard.set(Self.auto, forKey: Prefs.fanPercent)
-            failure = "النظام رجّع المراوح لتحكمه."
+            failure = AppLanguage.text("النظام رجّع المراوح لتحكمه.", "macOS took back fan control.")
             objectWillChange.send()
         }
     }
@@ -106,7 +106,7 @@ final class FanController: ObservableObject {
 
     func install() async {
         guard let source = Bundle.main.url(forResource: "SweeplyFanHelper", withExtension: nil)?.path else {
-            failure = "ملف التحكم في المراوح مش موجود في النسخة دي."
+            failure = AppLanguage.text("ملف التحكم في المراوح مش موجود في النسخة دي.", "The fan-control executable is missing from this build.")
             return
         }
         failure = nil
@@ -114,7 +114,7 @@ final class FanController: ObservableObject {
         defer { isBusy = false }
         let script = Self.installScript(source: source, owner: getuid())
         guard await Self.runAsAdmin(script) else {
-            failure = "ما اتفعلش التحكم، والمراوح لسه مع النظام."
+            failure = AppLanguage.text("ما اتفعلش التحكم، والمراوح لسه مع النظام.", "Fan control was not enabled. macOS still controls the fans.")
             return
         }
         for _ in 0..<20 {
@@ -122,7 +122,7 @@ final class FanController: ObservableObject {
             if helperReady { return }
             try? await Task.sleep(for: .milliseconds(250))
         }
-        failure = "اتثبت الملف بس مش بيرد، والمراوح لسه مع النظام."
+        failure = AppLanguage.text("اتثبت الملف بس مش بيرد، والمراوح لسه مع النظام.", "The executable was installed but does not respond. macOS still controls the fans.")
     }
 
     func uninstall() async {

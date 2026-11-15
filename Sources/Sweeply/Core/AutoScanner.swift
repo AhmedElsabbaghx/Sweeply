@@ -60,7 +60,7 @@ final class AutoScanner {
 
         let content = UNMutableNotificationContent()
         content.title = "Sweeply"
-        content.body = "فيه \(cleanable.bytes) ملفات مقترحة للمراجعة في آخر فحص مكتمل. افتح Sweeply وراجع تأثير إزالتها."
+        content.body = AppLanguage.text("فيه \(cleanable.bytes) ملفات مقترحة للمراجعة في آخر فحص مكتمل. افتح Sweeply وراجع تأثير إزالتها.", "The last completed scan found \(cleanable.bytes) files to review. Open Sweeply and review the effect of removing them.")
         content.sound = .default
         try? await UNUserNotificationCenter.current()
             .add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))

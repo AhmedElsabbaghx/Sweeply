@@ -7,7 +7,7 @@ struct ScanExclusionsView: View {
     var body: some View {
         HStack {
             Button { expanded = true } label: {
-                Label("استثناءات الفحص: \(exclusions.paths.count)", systemImage: "line.3.horizontal.decrease.circle")
+                Label(AppLanguage.text("استثناءات الفحص: \(exclusions.paths.count)", "Scan exclusions: \(exclusions.paths.count)"), systemImage: "line.3.horizontal.decrease.circle")
             }
             .buttonStyle(.borderless)
             Spacer()
@@ -18,15 +18,15 @@ struct ScanExclusionsView: View {
         .sheet(isPresented: $expanded) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Label("استثناءات الفحص", systemImage: "line.3.horizontal.decrease.circle").font(.title2.bold())
+                    Label(AppLanguage.text("استثناءات الفحص", "Scan exclusions"), systemImage: "line.3.horizontal.decrease.circle").font(.title2.bold())
                     Spacer()
-                    Button("تم") { expanded = false }.keyboardShortcut(.cancelAction)
+                    Button(AppLanguage.text("تم", "Done")) { expanded = false }.keyboardShortcut(.cancelAction)
                 }
-                Text("المسارات دي ومحتوياتها بتتخطى الفحص، ونقل أي مجلد يحتوي عليها بيتمنع كمان. تغييرها يحتاج فحص جديد. الاستثناءات ما بتمنحش صلاحيات قراءة.")
+                Text(AppLanguage.text("المسارات دي ومحتوياتها بتتخطى الفحص، ونقل أي مجلد يحتوي عليها بيتمنع كمان. تغييرها يحتاج فحص جديد. الاستثناءات ما بتمنحش صلاحيات قراءة.", "These paths and their contents are skipped. Moving a parent folder that contains them is blocked too. Changing exclusions requires a new scan. Exclusions do not grant read access."))
                     .font(.callout).foregroundStyle(.secondary)
                 Divider()
                 if exclusions.paths.isEmpty {
-                    Text("لسه مفيش مسارات مستثناة.").foregroundStyle(.secondary)
+                    Text(AppLanguage.text("لسه مفيش مسارات مستثناة.", "No excluded paths yet.")).foregroundStyle(.secondary)
                     Spacer()
                 } else {
                     KeyboardScrollView {
@@ -36,23 +36,24 @@ struct ScanExclusionsView: View {
                                     Text(path).font(.caption).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                                         .environment(\.layoutDirection, .leftToRight)
                                     Spacer(minLength: 10)
-                                    Button("إزالة الاستثناء") { exclusions.remove(path) }
-                                        .accessibilityLabel("إزالة استثناء \(path)")
+                                    Button(AppLanguage.text("إزالة الاستثناء", "Remove exclusion")) { exclusions.remove(path) }
+                                        .accessibilityLabel(AppLanguage.text("إزالة استثناء \(path)", "Remove exclusion for \(path)"))
                                 }
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 Divider()
-                Button("استثني ملف أو مجلد") {
+                Button(AppLanguage.text("استثني ملف أو مجلد", "Exclude file or folder")) {
                     let panel = NSOpenPanel()
+                    panel.prompt = AppLanguage.text("اختار", "Choose")
                     panel.canChooseFiles = true; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true
                     if panel.runModal() == .OK { exclusions.add(panel.urls) }
                 }
             }
             .padding(24).frame(width: 560, height: 400)
             .glassSheet()
-            .environment(\.layoutDirection, .rightToLeft)
+            .environment(\.layoutDirection, AppLanguage.layoutDirection)
         }
     }
 }

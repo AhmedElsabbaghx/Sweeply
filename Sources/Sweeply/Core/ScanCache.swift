@@ -71,14 +71,14 @@ extension ScanCoordinator where Value: Codable & Sendable {
                generation == revision, policy == .current {
                 restore(saved, exclusions: policy)
             }
-        } catch { persistenceMessage = "تعذرت قراءة النتيجة المحفوظة؛ تقدر تبدأ فحص جديد. " + error.localizedDescription }
+        } catch { persistenceMessage = AppLanguage.text("تعذرت قراءة النتيجة المحفوظة؛ تقدر تبدأ فحص جديد. ", "Could not read the saved result. You can start a new scan. ") + error.localizedDescription }
     }
     func runCached(key: ScanCacheKey, configuration: String,
                    _ operation: @escaping @Sendable (ScanContext) -> Value) async -> ScanReport<Value> {
         let policy = ExclusionPolicy.current
         let result = await run(exclusions: policy, operation)
         do { try await ScanCache.shared.save(result, key: key, configuration: configuration, exclusions: result.exclusions) }
-        catch { persistenceMessage = "الفحص متاح حاليًا، لكن تعذر حفظه للجلسة الجاية. " + error.localizedDescription }
+        catch { persistenceMessage = AppLanguage.text("الفحص متاح حاليًا، لكن تعذر حفظه للجلسة الجاية. ", "The scan is available, but could not be saved for the next session. ") + error.localizedDescription }
         return result
     }
 }

@@ -5,7 +5,7 @@ enum MemoryPressureLevel: Int, Sendable, Comparable {
     case normal, warning, critical
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
     var title: String {
-        switch self { case .normal: "طبيعي"; case .warning: "تحذير"; case .critical: "حرج" }
+        switch self { case .normal: AppLanguage.text("طبيعي", "Normal"); case .warning: AppLanguage.text("تحذير", "Warning"); case .critical: AppLanguage.text("حرج", "Critical") }
     }
     static func from(_ flags: DispatchSource.MemoryPressureEvent) -> Self? {
         if flags.contains(.critical) { return .critical }

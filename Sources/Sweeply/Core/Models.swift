@@ -42,7 +42,7 @@ struct CleanGroup: Identifiable, Sendable, Codable {
 }
 
 extension Int64 {
-    var bytes: String { ByteCountFormatter.string(fromByteCount: self, countStyle: .file) }
+    var bytes: String { ByteCountFormatStyle(style: .file, spellsOutZero: false, locale: AppLanguage.locale).format(self) }
 }
 
 extension Array where Element == CleanItem {

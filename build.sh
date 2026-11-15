@@ -25,6 +25,13 @@ cp "$BIN" $APP/Contents/MacOS/Sweeply
 cp Resources/Info.plist $APP/Contents/Info.plist
 cp "${BIN:h}/SweeplyFanHelper" $APP/Contents/Resources/SweeplyFanHelper
 
+# Product copy for retained scan/journal messages and localized macOS permission descriptions.
+cp Resources/AppTranslations.plist $APP/Contents/Resources/
+for language in ar en; do
+  mkdir -p "$APP/Contents/Resources/$language.lproj"
+  cp "Resources/$language.lproj/InfoPlist.strings" "$APP/Contents/Resources/$language.lproj/"
+done
+
 # App icon
 ICONSET=build/Sweeply.iconset
 if [[ ! -f build/AppIcon.icns ]]; then

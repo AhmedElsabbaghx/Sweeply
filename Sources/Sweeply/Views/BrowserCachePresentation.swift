@@ -6,10 +6,10 @@ enum BrowserReviewLock: Equatable, Sendable {
 
     var reason: String {
         switch self {
-        case .scanning: "الفحص شغال، والاختيار بيتفتح لما يخلص."
-        case .noResult: "مفيش نتيجة فحص حالية. حدّث الفحص الأول."
-        case .cancelled: "الفحص اتلغى، فالنتيجة ناقصة وللقراءة بس. حدّث الفحص قبل أي نقل."
-        case .scopeChanged: "الاستثناءات اتغيّرت بعد الفحص، فالنتيجة للقراءة بس. حدّث الفحص قبل أي نقل."
+        case .scanning: AppLanguage.text("الفحص شغال، والاختيار بيتفتح لما يخلص.", "Scanning. Selection becomes available when the scan finishes.")
+        case .noResult: AppLanguage.text("مفيش نتيجة فحص حالية. حدّث الفحص الأول.", "No current scan result. Refresh the scan first.")
+        case .cancelled: AppLanguage.text("الفحص اتلغى، فالنتيجة ناقصة وللقراءة بس. حدّث الفحص قبل أي نقل.", "Scan cancelled. Results are incomplete and read-only. Scan again before moving anything.")
+        case .scopeChanged: AppLanguage.text("الاستثناءات اتغيّرت بعد الفحص، فالنتيجة للقراءة بس. حدّث الفحص قبل أي نقل.", "Exclusions changed after the scan. Results are read-only. Scan again before moving anything.")
         }
     }
 
@@ -35,27 +35,27 @@ struct BrowserRowPresentation: Equatable, Sendable {
         var reasons: [String] = []
         if let lock { reasons.append(lock.reason) }
         if let reason = Self.stateReason(location) { reasons.append(reason) }
-        if browserRunning { reasons.append("المتصفح شغال دلوقتي. اقفله وحدّث الفحص.") }
+        if browserRunning { reasons.append(AppLanguage.text("المتصفح شغال دلوقتي. اقفله وحدّث الفحص.", "The browser is running. Quit it and scan again.")) }
         lockReasons = reasons
         canSelect = reasons.isEmpty && location.item != nil
         sizeText = Self.sizeText(location)
         switch location.state {
         case .ready:
             // A locked row must never keep saying it is ready.
-            if browserRunning { statusTitle = "المتصفح شغال" }
-            else if lock != nil { statusTitle = "للقراءة بس" }
-            else if location.item == nil { statusTitle = "مش متاح" }
+            if browserRunning { statusTitle = AppLanguage.text("المتصفح شغال", "Browser running") }
+            else if lock != nil { statusTitle = AppLanguage.text("للقراءة بس", "Read-only") }
+            else if location.item == nil { statusTitle = AppLanguage.text("مش متاح", "Unavailable") }
             else { statusTitle = location.state.title }
             tone = canSelect ? .ready : .warning
         case .missing:
-            statusTitle = browserRunning ? "المتصفح شغال" : location.state.title
+            statusTitle = browserRunning ? AppLanguage.text("المتصفح شغال", "Browser running") : location.state.title
             tone = .warning
         case .empty:
             statusTitle = location.state.title; tone = .neutral
         case .excluded:
             statusTitle = location.state.title; tone = .neutral
         case .refused:
-            statusTitle = "مرفوض"; tone = .warning
+            statusTitle = AppLanguage.text("مرفوض", "Refused"); tone = .warning
         default:
             statusTitle = location.state.title; tone = .warning
         }
@@ -63,35 +63,35 @@ struct BrowserRowPresentation: Equatable, Sendable {
 
     private static func stateReason(_ location: BrowserCacheLocation) -> String? {
         switch location.state {
-        case .ready: location.item == nil ? "مش متاح للمراجعة في النتيجة دي." : nil
-        case .empty: "الفولدر فاضي، فمفيش حاجة تتنقل."
-        case .partial: "قدرنا نقيس جزء منه بس، فحجمه الكامل مش معروف. ده مش معناه إنه نضيف."
-        case .missing: "الفولدر مش موجود."
-        case .unreadable: "مقدرناش نقراه، فمحتواه وحجمه مش معروفين. ده مش معناه إنه نضيف."
-        case .excluded: "مستثنى من الفحص حسب إعداداتك."
-        case .symbolicLink: "ده رابط رمزي، ومش بنتابعه ولا بننقله."
-        case .unexpected: "محتواه مش متوقع لفولدر كاش، فاترفض كله."
-        case .changed: "اتغيّر أثناء القياس. حدّث الفحص."
+        case .ready: location.item == nil ? AppLanguage.text("مش متاح للمراجعة في النتيجة دي.", "Unavailable for review in this result.") : nil
+        case .empty: AppLanguage.text("الفولدر فاضي، فمفيش حاجة تتنقل.", "The folder is empty. There is nothing to move.")
+        case .partial: AppLanguage.text("قدرنا نقيس جزء منه بس، فحجمه الكامل مش معروف. ده مش معناه إنه نضيف.", "Only part could be measured. Its full size is unknown. This does not mean it is clean.")
+        case .missing: AppLanguage.text("الفولدر مش موجود.", "The folder does not exist.")
+        case .unreadable: AppLanguage.text("مقدرناش نقراه، فمحتواه وحجمه مش معروفين. ده مش معناه إنه نضيف.", "The folder could not be read. Its contents and size are unknown. This does not mean it is clean.")
+        case .excluded: AppLanguage.text("مستثنى من الفحص حسب إعداداتك.", "Excluded according to your scan settings.")
+        case .symbolicLink: AppLanguage.text("ده رابط رمزي، ومش بنتابعه ولا بننقله.", "This is a symbolic link. It is neither followed nor moved.")
+        case .unexpected: AppLanguage.text("محتواه مش متوقع لفولدر كاش، فاترفض كله.", "Unexpected cache-folder contents. The entire location was refused.")
+        case .changed: AppLanguage.text("اتغيّر أثناء القياس. حدّث الفحص.", "Changed during measurement. Scan again.")
         case .refused(let reason): reason
-        case .notMeasured: "الفحص وقف قبل ما يقيسه، فحجمه مش معروف. ده مش معناه إنه نضيف."
+        case .notMeasured: AppLanguage.text("الفحص وقف قبل ما يقيسه، فحجمه مش معروف. ده مش معناه إنه نضيف.", "The scan stopped before measurement. Size is unknown. This does not mean it is clean.")
         }
     }
 
     private static func sizeText(_ location: BrowserCacheLocation) -> String {
         switch location.state {
         case .ready: location.size.bytes
-        case .empty: "فاضي"
+        case .empty: AppLanguage.text("فاضي", "Empty")
         case .partial, .changed, .unexpected, .notMeasured, .refused:
-            location.size > 0 ? "المقاس " + location.size.bytes : "الحجم مش معروف"
-        case .unreadable, .excluded, .symbolicLink, .missing: "الحجم مش معروف"
+            location.size > 0 ? AppLanguage.text("المقاس ", "Measured ") + location.size.bytes : AppLanguage.text("الحجم مش معروف", "Size unknown")
+        case .unreadable, .excluded, .symbolicLink, .missing: AppLanguage.text("الحجم مش معروف", "Size unknown")
         }
     }
 
     /// One sentence for assistive technology; the path is exposed separately as the value.
     func spokenSummary(name: String) -> String {
         var parts = [name, statusTitle, sizeText]
-        if canSelect { parts.append("متاح للمراجعة") } else { parts.append("مقفول: " + lockReasons.joined(separator: " ")) }
-        return parts.joined(separator: "، ")
+        if canSelect { parts.append(AppLanguage.text("متاح للمراجعة", "Available to review")) } else { parts.append(AppLanguage.text("مقفول: ", "Locked: ") + lockReasons.joined(separator: " ")) }
+        return parts.joined(separator: AppLanguage.text("، ", ", "))
     }
 }
 
@@ -108,27 +108,27 @@ struct BrowserResultSummary: Equatable, Sendable {
         let visible = (report?.browsers ?? []).filter { $0.status != .notFound }
         counts = Self.counts(visible, lock: lock, runningBundleIDs: runningBundleIDs)
         if let lock {
-            kind = .readOnly; title = lock == .scanning ? "الفحص شغال" : "نتيجة للقراءة بس"; detail = lock.reason
+            kind = .readOnly; title = lock == .scanning ? AppLanguage.text("الفحص شغال", "Scan in progress") : AppLanguage.text("نتيجة للقراءة بس", "Read-only result"); detail = lock.reason
         } else if visible.isEmpty {
             kind = .noBrowsers
-            title = "مفيش متصفح مدعوم ظهر"
-            detail = "ده يخص المسارات المدعومة بس، ومش معناه إن الجهاز مفيهوش كاش متصفحات."
+            title = AppLanguage.text("مفيش متصفح مدعوم ظهر", "No supported browser found")
+            detail = AppLanguage.text("ده يخص المسارات المدعومة بس، ومش معناه إن الجهاز مفيهوش كاش متصفحات.", "This covers supported paths only and does not mean the Mac has no browser cache.")
         } else if outcome == .completed, report?.workLimitReached != true, visible.allSatisfy({ $0.status == .covered }) {
             kind = .complete
-            title = "نتيجة مكتملة للمسارات المدعومة"
-            detail = "ده يخص المسارات المعروفة لكل متصفح بس، مش كل ملفات المتصفح على الجهاز."
+            title = AppLanguage.text("نتيجة مكتملة للمسارات المدعومة", "Complete result for supported paths")
+            detail = AppLanguage.text("ده يخص المسارات المعروفة لكل متصفح بس، مش كل ملفات المتصفح على الجهاز.", "This covers each browser's known paths, not every browser file on the Mac.")
         } else {
             kind = .partial
             if report?.workLimitReached == true {
-                title = "نتيجة جزئية"
-                detail = "الفحص وصل لحده قبل قياس كل حاجة. اللي ماتقاسش مجهول، ومش معناه إنه نضيف."
+                title = AppLanguage.text("نتيجة جزئية", "Partial result")
+                detail = AppLanguage.text("الفحص وصل لحده قبل قياس كل حاجة. اللي ماتقاسش مجهول، ومش معناه إنه نضيف.", "The scan reached its limit. Unmeasured locations remain unknown, not clean.")
             } else if outcome == .completed {
                 // The scan finished; only browser coverage is limited, so the title must not contradict the status card.
-                title = "تغطية محدودة للمتصفحات"
-                detail = "الفحص خلص، لكن فيه أماكن في المتصفحات ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف."
+                title = AppLanguage.text("تغطية محدودة للمتصفحات", "Limited browser coverage")
+                detail = AppLanguage.text("الفحص خلص، لكن فيه أماكن في المتصفحات ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف.", "The scan finished, but some browser locations could not be covered or read. Unknown locations are not considered clean.")
             } else {
-                title = "نتيجة جزئية"
-                detail = "فيه أماكن ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف."
+                title = AppLanguage.text("نتيجة جزئية", "Partial result")
+                detail = AppLanguage.text("فيه أماكن ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف.", "Some locations could not be covered or read. Unknown locations are not considered clean.")
             }
         }
     }
@@ -153,15 +153,15 @@ struct BrowserResultSummary: Equatable, Sendable {
         }
         var lines: [String] = []
         func add(_ count: Int, _ label: String) { if count > 0 { lines.append("\(label): \(count)") } }
-        add(ready, lock == nil ? "جاهز للمراجعة" : "كان جاهز وقت الفحص")
-        add(runningLocked, "مقفول لأن المتصفح شغال")
-        add(partial, "جزئي أو ماتقاسش")
-        add(unreadable, "مش مقروء")
-        add(excluded, "مستثنى")
-        add(changed, "اتغيّر أثناء الفحص")
-        add(refused, "مرفوض")
+        add(ready, lock == nil ? AppLanguage.text("جاهز للمراجعة", "Ready to review") : AppLanguage.text("كان جاهز وقت الفحص", "Ready when scanned"))
+        add(runningLocked, AppLanguage.text("مقفول لأن المتصفح شغال", "Locked because browser is running"))
+        add(partial, AppLanguage.text("جزئي أو ماتقاسش", "Partial or unmeasured"))
+        add(unreadable, AppLanguage.text("مش مقروء", "Unreadable"))
+        add(excluded, AppLanguage.text("مستثنى", "Excluded"))
+        add(changed, AppLanguage.text("اتغيّر أثناء الفحص", "Changed during scan"))
+        add(refused, AppLanguage.text("مرفوض", "Refused"))
         let unsupported = browsers.filter { $0.status == .unsupported }.map(\.browser.name)
-        if !unsupported.isEmpty { lines.append("مش مدعوم: " + unsupported.joined(separator: "، ")) }
+        if !unsupported.isEmpty { lines.append(AppLanguage.text("مش مدعوم: ", "Unsupported: ") + unsupported.joined(separator: AppLanguage.text("، ", ", "))) }
         return lines
     }
 }
@@ -183,7 +183,7 @@ enum BrowserSelection {
     static func blockMessage(lock: BrowserReviewLock?, selectedBrowsers: [BrowserCoverage], liveBundleIDs: Set<String>) -> String? {
         if let lock { return lock.reason }
         let names = selectedBrowsers.filter { liveBundleIDs.contains($0.browser.bundleID) }.map(\.browser.name)
-        return names.isEmpty ? nil : names.joined(separator: "، ") + " شغال دلوقتي. اقفله وبعدين جرّب تاني."
+        return names.isEmpty ? nil : names.joined(separator: AppLanguage.text("، ", ", ")) + AppLanguage.text(" شغال دلوقتي. اقفله وبعدين جرّب تاني.", " is running. Quit it and try again.")
     }
 }
 
@@ -210,32 +210,32 @@ struct BrowserDetail: Identifiable, Equatable, Sendable {
     static func location(_ location: BrowserCacheLocation, profile: BrowserProfile, browser: BrowserCoverage,
                          browserRunning: Bool, lock: BrowserReviewLock?) -> Self {
         let row = BrowserRowPresentation(location: location, browserRunning: browserRunning, lock: lock)
-        var sections = [Section(heading: "الاسم", body: location.name), Section(heading: "الحالة", body: row.statusTitle)]
-        if !row.lockReasons.isEmpty { sections.append(.init(heading: "ليه مقفول", body: row.lockReasons.joined(separator: "\n"))) }
-        sections.append(.init(heading: "الحجم وقت الفحص", body: row.sizeText))
-        sections.append(.init(heading: "المتصفح", body: browser.browser.name))
-        sections.append(.init(heading: "الملف الشخصي", body: profileName(profile)))
-        sections.append(.init(heading: "المسار", body: location.url.path, isPath: true))
+        var sections = [Section(heading: AppLanguage.text("الاسم", "Name"), body: location.name), Section(heading: AppLanguage.text("الحالة", "State"), body: row.statusTitle)]
+        if !row.lockReasons.isEmpty { sections.append(.init(heading: AppLanguage.text("ليه مقفول", "Why locked"), body: row.lockReasons.joined(separator: "\n"))) }
+        sections.append(.init(heading: AppLanguage.text("الحجم وقت الفحص", "Size when scanned"), body: row.sizeText))
+        sections.append(.init(heading: AppLanguage.text("المتصفح", "Browser"), body: browser.browser.name))
+        sections.append(.init(heading: AppLanguage.text("الملف الشخصي", "Profile"), body: profileName(profile)))
+        sections.append(.init(heading: AppLanguage.text("المسار", "Path"), body: location.url.path, isPath: true))
         return .init(id: location.id, title: location.name, sections: sections)
     }
 
     static func browser(_ browser: BrowserCoverage, status: String, running: Bool) -> Self {
-        var sections = [Section(heading: "التغطية", body: status)]
-        if running { sections.append(.init(heading: "الحالة دلوقتي", body: "المتصفح شغال، وعناصره مقفولة لحد ما تقفله وتحدّث الفحص.")) }
-        if !browser.notes.isEmpty { sections.append(.init(heading: "ملاحظات", body: browser.notes.joined(separator: "\n"))) }
+        var sections = [Section(heading: AppLanguage.text("التغطية", "Coverage"), body: status)]
+        if running { sections.append(.init(heading: AppLanguage.text("الحالة دلوقتي", "Current state"), body: AppLanguage.text("المتصفح شغال، وعناصره مقفولة لحد ما تقفله وتحدّث الفحص.", "Browser running. Its items stay locked until you quit it and scan again."))) }
+        if !browser.notes.isEmpty { sections.append(.init(heading: AppLanguage.text("ملاحظات", "Notes"), body: browser.notes.joined(separator: "\n"))) }
         if !browser.unknownFolders.isEmpty {
-            sections.append(.init(heading: "فولدرات كاش مش مربوطة بملف شخصي، ومش معروضة للنقل",
+            sections.append(.init(heading: AppLanguage.text("فولدرات كاش مش مربوطة بملف شخصي، ومش معروضة للنقل", "Cache folders not linked to a known profile and unavailable to move"),
                                   body: browser.unknownFolders.joined(separator: "\n"), isPath: true))
         }
         return .init(id: rowID(browser: browser), title: browser.browser.name, sections: sections)
     }
 
     static func profile(_ profile: BrowserProfile, browser: BrowserCoverage) -> Self {
-        var sections = [Section(heading: "المتصفح", body: browser.browser.name),
-                        Section(heading: "الاسم", body: profile.displayName),
-                        Section(heading: "الفولدر", body: profile.folder, isPath: true)]
+        var sections = [Section(heading: AppLanguage.text("المتصفح", "Browser"), body: browser.browser.name),
+                        Section(heading: AppLanguage.text("الاسم", "Name"), body: profile.displayName),
+                        Section(heading: AppLanguage.text("الفولدر", "Folder"), body: profile.folder, isPath: true)]
         if !profile.keptPersonalData.isEmpty {
-            sections.append(.init(heading: "محفوظ ومش هيتلمس", body: profile.keptPersonalData.joined(separator: "\n"), isPath: true))
+            sections.append(.init(heading: AppLanguage.text("محفوظ ومش هيتلمس", "Preserved and untouched"), body: profile.keptPersonalData.joined(separator: "\n"), isPath: true))
         }
         return .init(id: rowID(profile: profile), title: profile.displayName, sections: sections)
     }

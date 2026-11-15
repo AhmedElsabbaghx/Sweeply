@@ -9,19 +9,19 @@ struct DiskSpaceVisual: View {
             ZStack {
                 DiskDots(freeFraction: reading.usedFraction.map { 1 - $0 })
                 VStack(spacing: 4) {
-                    Text(reading.usedFraction == nil ? "غير متاح" : reading.free.bytes)
+                    Text(reading.usedFraction == nil ? AppLanguage.text("غير متاح", "Unavailable") : reading.free.bytes)
                         .font(.system(size: 21, weight: .semibold)).monospacedDigit()
-                    Text("متاح على القرص").font(.caption).foregroundStyle(Theme.secondaryText)
+                    Text(AppLanguage.text("متاح على القرص", "Available disk space")).font(.caption).foregroundStyle(Theme.secondaryText)
                 }
-                .environment(\.layoutDirection, .rightToLeft)
+                .environment(\.layoutDirection, AppLanguage.layoutDirection)
             }
             .frame(width: 158, height: 158)
             .padding(8)
-            Text(reading.usedFraction == nil ? "مقدرناش نقرا مساحة القرص" : "من " + reading.total.bytes)
+            Text(reading.usedFraction == nil ? AppLanguage.text("مقدرناش نقرا مساحة القرص", "Could not read disk capacity") : AppLanguage.text("من ", "of ") + reading.total.bytes)
                 .font(.caption).foregroundStyle(Theme.secondaryText).monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(reading.usedFraction == nil ? "مساحة القرص غير متاحة" : "متاح على القرص \(reading.free.bytes) من \(reading.total.bytes). القوس يمثل المساحة المتاحة، مش تقدير للتنظيف.")
+        .accessibilityLabel(reading.usedFraction == nil ? AppLanguage.text("مساحة القرص غير متاحة", "Disk capacity unavailable") : AppLanguage.text("متاح على القرص \(reading.free.bytes) من \(reading.total.bytes). القوس يمثل المساحة المتاحة، مش تقدير للتنظيف.", "\(reading.free.bytes) available out of \(reading.total.bytes). The arc shows free capacity, not an estimate of cleanup savings."))
         .environment(\.layoutDirection, .leftToRight)
     }
 }

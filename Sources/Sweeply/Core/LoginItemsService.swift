@@ -64,14 +64,14 @@ enum LoginItemsService {
             (URL(fileURLWithPath: "/Library/LaunchAgents"), .allUsers),
             (URL(fileURLWithPath: "/Library/LaunchDaemons"), .daemon),
         ]
-        context.describeScope("ملفات خدمات بدء التشغيل للمستخدم والجهاز.", paths: places.map { $0.0 })
+        context.describeScope(AppLanguage.text("ملفات خدمات بدء التشغيل للمستخدم والجهاز.", "User and machine startup-service files."), paths: places.map { $0.0 })
         var report = StartupReport()
         let userRecord = disabledRecord(domain: "gui/\(getuid())", runner: runner)
         let systemRecord = disabledRecord(domain: "system", runner: runner)
         report.launchdStateKnown = userRecord != nil && systemRecord != nil
         for (dir, scope) in places {
             guard !context.isCancelled else { break }
-            context.setPhase("براجع خدمات " + scope.rawValue)
+            context.setPhase(AppLanguage.text("براجع خدمات ", "Reviewing services for ") + scope.rawValue)
             // Both per-user and shared LaunchAgents run in this login session; daemons use system.
             let record = (scope == .daemon ? systemRecord : userRecord) ?? [:]
             var files = FS.children(dir, context: context, optional: true).filter { $0.pathExtension == "plist" }
@@ -84,15 +84,15 @@ enum LoginItemsService {
                 context.visit()
                 // Identity comes first, so the move later refuses a file changed after this read.
                 guard let snapshot = try? FileSnapshot.read(url) else {
-                    report.problems.append(.init(url: url, scope: scope, reason: "مقدرناش نقرا الملف"))
+                    report.problems.append(.init(url: url, scope: scope, reason: AppLanguage.text("مقدرناش نقرا الملف", "Could not read file")))
                     continue
                 }
                 if snapshot.isSymbolicLink {
-                    report.problems.append(.init(url: url, scope: scope, reason: "رابط رمزي، فمش بنتابعه"))
+                    report.problems.append(.init(url: url, scope: scope, reason: AppLanguage.text("رابط رمزي، فمش بنتابعه", "Symbolic link, not followed")))
                     continue
                 }
                 guard snapshot.isRegularFile, snapshot.size <= maxPlistBytes else {
-                    report.problems.append(.init(url: url, scope: scope, reason: "مش ملف عادي أو أكبر من الحد"))
+                    report.problems.append(.init(url: url, scope: scope, reason: AppLanguage.text("مش ملف عادي أو أكبر من الحد", "Not a regular file or exceeds the limit")))
                     continue
                 }
                 let dict: [String: Any]
@@ -103,7 +103,7 @@ enum LoginItemsService {
                     dict = parsed
                 } catch {
                     context.record(url, error: error)
-                    report.problems.append(.init(url: url, scope: scope, reason: "ملف تالف أو مقدرناش نقراه"))
+                    report.problems.append(.init(url: url, scope: scope, reason: AppLanguage.text("ملف تالف أو مقدرناش نقراه", "File corrupt or unreadable")))
                     continue
                 }
                 report.items.append(item(url: url, scope: scope, dict: dict, snapshot: snapshot, record: record,
@@ -121,13 +121,13 @@ enum LoginItemsService {
             ?? dict["BundleProgram"] as? String
             ?? "—"
         var triggers: [String] = []
-        if dict["StartInterval"] != nil || dict["StartCalendarInterval"] != nil { triggers.append("بمواعيد") }
-        if dict["WatchPaths"] != nil || dict["QueueDirectories"] != nil { triggers.append("لما ملف يتغير") }
-        if dict["Sockets"] != nil || dict["MachServices"] != nil { triggers.append("عند الطلب") }
+        if dict["StartInterval"] != nil || dict["StartCalendarInterval"] != nil { triggers.append(AppLanguage.text("بمواعيد", "On schedule")) }
+        if dict["WatchPaths"] != nil || dict["QueueDirectories"] != nil { triggers.append(AppLanguage.text("لما ملف يتغير", "On file changes")) }
+        if dict["Sockets"] != nil || dict["MachServices"] != nil { triggers.append(AppLanguage.text("عند الطلب", "On demand")) }
         let override = record[label]
         var reason: String?
         if scope == .user {
-            if label.lowercased().hasPrefix("com.apple.") { reason = "خدمة من Apple" }
+            if label.lowercased().hasPrefix("com.apple.") { reason = AppLanguage.text("خدمة من Apple", "Apple service") }
             else { reason = actionReason(url) }
         }
         return LaunchItem(
@@ -189,9 +189,9 @@ enum LoginItemsService {
         let domain = "gui/\(getuid())"
         _ = runner(["bootout", domain, url.path])
         guard let check = runner(["print", domain + "/" + label]) else {
-            return "مقدرناش نتأكد إن \(label) وقف؛ ممكن يفضل شغال لحد تسجيل الخروج."
+            return AppLanguage.text("مقدرناش نتأكد إن \(label) وقف؛ ممكن يفضل شغال لحد تسجيل الخروج.", "Could not confirm \(label) stopped. It may remain active until logout.")
         }
-        return check.status == 0 ? "\(label) لسه شغال بعد أمر الإيقاف؛ ممكن يفضل شغال لحد تسجيل الخروج." : nil
+        return check.status == 0 ? AppLanguage.text("\(label) لسه شغال بعد أمر الإيقاف؛ ممكن يفضل شغال لحد تسجيل الخروج.", "\(label) remains active after the stop command. It may persist until logout.") : nil
     }
 
     /// Bounded, so a stuck launchctl cannot hold a scan or a move forever.

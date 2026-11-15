@@ -60,7 +60,7 @@ enum PerformanceProcesses {
                 String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
             }
             counters.append(.init(pid: pid, startSeconds: value.pbsd.pbi_start_tvsec,
-                startMicroseconds: value.pbsd.pbi_start_tvusec, name: name.isEmpty ? "عملية \(pid)" : name,
+                startMicroseconds: value.pbsd.pbi_start_tvusec, name: name.isEmpty ? AppLanguage.text("عملية \(pid)", "Process \(pid)") : name,
                 cpuSeconds: (Double(value.ptinfo.pti_total_user) + Double(value.ptinfo.pti_total_system)) * secondsPerTick))
         }
         return .init(uptime: now, counters: counters, unreadable: unreadable, truncated: count >= limit)

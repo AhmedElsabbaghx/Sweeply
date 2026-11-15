@@ -40,15 +40,15 @@ struct MenuBarView: View {
             RunawayPanelRow(monitor: model.watcher.runaway) { open(.monitor) }
             HStack(spacing: 10) {
                 detailButton(.cpu) {
-                    RingTile(title: "المعالج", value: monitor.cpu, detail: "الحمل دلوقتي", tint: Pane.monitor.tint)
+                    RingTile(title: AppLanguage.text("المعالج", "CPU"), value: monitor.cpu, detail: AppLanguage.text("الحمل دلوقتي", "Current load"), tint: Pane.monitor.tint)
                 }
                 detailButton(.memory) {
-                    RingTile(title: "الذاكرة", value: ratio(monitor.memoryUsed, monitor.memoryTotal),
+                    RingTile(title: AppLanguage.text("الذاكرة", "Memory"), value: ratio(monitor.memoryUsed, monitor.memoryTotal),
                              detail: monitor.memoryUsed.bytes, tint: Pane.duplicates.tint)
                 }
                 detailButton(.disk) {
-                    RingTile(title: "الديسك", value: ratio(monitor.diskTotal - monitor.diskFree, monitor.diskTotal),
-                             detail: "\(monitor.diskFree.bytes) فاضي", tint: Pane.large.tint)
+                    RingTile(title: AppLanguage.text("الديسك", "Disk"), value: ratio(monitor.diskTotal - monitor.diskFree, monitor.diskTotal),
+                             detail: AppLanguage.text("\(monitor.diskFree.bytes) فاضي", "\(monitor.diskFree.bytes) free"), tint: Pane.large.tint)
                 }
             }
             HStack(spacing: 10) {
@@ -60,10 +60,10 @@ struct MenuBarView: View {
             FanTile(fans: model.fans) { showDetail(.fans) }
             scanTile
             HStack(spacing: 8) {
-                Button("افتح Sweeply") { open(.smart) }.buttonStyle(BrandButtonStyle())
+                Button(AppLanguage.text("افتح Sweeply", "Open Sweeply")) { open(.smart) }.buttonStyle(BrandButtonStyle())
                 Spacer()
                 Button(action: showSettings) { Image(systemName: "gearshape") }
-                    .accessibilityLabel("الإعدادات").help("الإعدادات")
+                    .accessibilityLabel(AppLanguage.text("الإعدادات", "Settings")).help(AppLanguage.text("الإعدادات", "Settings"))
                 ExitSweeplyButton(compact: true)
             }
         }
@@ -78,7 +78,7 @@ struct MenuBarView: View {
         .overlay {
             if let detail { detailOverlay(detail) }
         }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, AppLanguage.layoutDirection)
         .onReceive(batteryTicks) { _ in battery = BatteryInfo.status() }
         .task {
             guard battery != nil else { return }
@@ -111,25 +111,25 @@ struct MenuBarView: View {
                 Image(systemName: "wind").foregroundStyle(Pane.junk.tint)
                     .padding(.vertical, 4)
             }
-            .accessibilityLabel("تفاصيل آخر فحص")
+            .accessibilityLabel(AppLanguage.text("تفاصيل آخر فحص", "Latest scan details"))
             if model.isScanningJunk {
-                Text("بفحص…").foregroundStyle(.secondary)
+                Text(AppLanguage.text("بفحص…", "Scanning…")).foregroundStyle(.secondary)
                 ProgressView().controlSize(.small)
                 Spacer()
-                Button(model.junkScan.isCancelling ? "بوقف…" : "إلغاء") { model.junkScan.cancel() }
+                Button(model.junkScan.isCancelling ? AppLanguage.text("بوقف…", "Cancelling…") : AppLanguage.text("إلغاء", "Cancel")) { model.junkScan.cancel() }
                     .disabled(model.junkScan.isCancelling)
             } else {
                 detailButton(.scan) {
                     if model.junkScanned {
-                        Text(model.junkScan.isRestored ? "محفوظ: \(model.junkTotal.bytes)" : model.junkScan.report?.outcome == .partial ? "جزئي: \(model.junkTotal.bytes)" : "النتيجة: \(model.junkTotal.bytes)")
+                        Text(model.junkScan.isRestored ? AppLanguage.text("محفوظ: \(model.junkTotal.bytes)", "Saved: \(model.junkTotal.bytes)") : model.junkScan.report?.outcome == .partial ? AppLanguage.text("جزئي: \(model.junkTotal.bytes)", "Partial: \(model.junkTotal.bytes)") : AppLanguage.text("النتيجة: \(model.junkTotal.bytes)", "Result: \(model.junkTotal.bytes)"))
                     } else {
-                        Text("لسه مفحصناش").foregroundStyle(.secondary)
+                        Text(AppLanguage.text("لسه مفحصناش", "Not scanned yet")).foregroundStyle(.secondary)
                     }
                 }
                 .font(.callout).lineLimit(1)
                 Spacer()
-                Button("افحص") { Task { await model.scanJunk() } }
-                if model.junkScanned { Button("راجع") { open(.junk) } }
+                Button(AppLanguage.text("افحص", "Scan")) { Task { await model.scanJunk() } }
+                if model.junkScanned { Button(AppLanguage.text("راجع", "Review")) { open(.junk) } }
             }
         }
         .padding(10)
@@ -139,7 +139,7 @@ struct MenuBarView: View {
     private func detailButton<Content: View>(_ item: PanelDetail, @ViewBuilder content: () -> Content) -> some View {
         Button { showDetail(item) } label: { content().contentShape(Rectangle()) }
             .buttonStyle(.plain)
-            .help(item == .status && statusEnglish ? "Show device status" : "اعرض تفاصيل \(item.title)")
+            .help(item == .status && statusEnglish ? "Show device status" : AppLanguage.text("اعرض تفاصيل \(item.title)", "Show \(item.title) details"))
     }
 
     private func showDetail(_ item: PanelDetail?) {
@@ -160,7 +160,7 @@ struct MenuBarView: View {
                         .accessibilityFocused($detailFocused)
                     Spacer()
                     if item == .status {
-                        Picker(statusEnglish ? "Status language" : "لغة حالة الجهاز", selection: $statusLanguage) {
+                        Picker(statusEnglish ? "Status language" : AppLanguage.text("لغة التطبيق", "App language"), selection: $statusLanguage) {
                             Text("العربية").tag("ar")
                             Text("English").tag("en")
                         }
@@ -169,11 +169,11 @@ struct MenuBarView: View {
                         .fixedSize()
                     }
                     Button { showDetail(nil) } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(item == .status && statusEnglish ? "Close details" : "اقفل التفاصيل")
+                        .accessibilityLabel(item == .status && statusEnglish ? "Close details" : AppLanguage.text("اقفل التفاصيل", "Close details"))
                         .focused($closeFocused)
                         .keyboardShortcut(.cancelAction)
                 }
-                if item == .status && !model.watcher.issues.isEmpty {
+                if item == .status && statusNeedsScrolling {
                     ScrollView { detailRows(item) }
                         .scrollBounceBehavior(.basedOnSize)
                         .frame(maxHeight: 220)
@@ -186,12 +186,18 @@ struct MenuBarView: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.glassEdge).allowsHitTesting(false))
             .shadow(color: .black.opacity(0.26), radius: 14, y: 5)
-            .environment(\.layoutDirection, item == .status && statusEnglish ? .leftToRight : .rightToLeft)
+            .environment(\.layoutDirection, AppLanguage.layoutDirection)
             .accessibilityAddTraits(.isModal)
             .onAppear { closeFocused = true; detailFocused = true }
         }
         .onExitCommand { showDetail(nil) }
         .transition(.opacity)
+    }
+
+    private var statusNeedsScrolling: Bool {
+        if model.watcher.issues.count > 1 { return true }
+        guard let name = model.watcher.issues.first?.processName else { return false }
+        return model.watcher.runaway.processes.filter { $0.name == name }.count > 1
     }
 
     private func detailRows(_ item: PanelDetail) -> some View {
@@ -203,7 +209,7 @@ struct MenuBarView: View {
         switch item {
         case .status:
             if model.watcher.issues.isEmpty {
-                Text(statusEnglish ? "No device alerts right now." : "متابعة الحالة مفيهاش تنبيهات دلوقتي.").font(.callout)
+                Text(statusEnglish ? "No device alerts right now." : AppLanguage.text("متابعة الحالة مفيهاش تنبيهات دلوقتي.", "No device alerts right now.")).font(.callout)
             }
             ForEach(model.watcher.issues) { issue in
                 Text(issue.localizedTitle(english: statusEnglish)).font(.callout.weight(.semibold))
@@ -213,61 +219,61 @@ struct MenuBarView: View {
                 }
             }
         case .cpu:
-            detailRow("الاستخدام الحالي", percent(monitor.cpu))
-            detailRow("الأنوية المنطقية", ProcessInfo.processInfo.activeProcessorCount.formatted())
+            detailRow(AppLanguage.text("الاستخدام الحالي", "Current usage"), percent(monitor.cpu))
+            detailRow(AppLanguage.text("الأنوية المنطقية", "Logical cores"), ProcessInfo.processInfo.activeProcessorCount.formatted(.number.locale(AppLanguage.locale)))
             if let error = monitor.processError {
                 Text(error).font(.caption).foregroundStyle(.secondary)
             } else if !monitor.processes.isEmpty {
-                Text("الأكثر استهلاكًا للمعالج").font(.caption.weight(.semibold))
+                Text(AppLanguage.text("الأكثر استهلاكًا للمعالج", "Highest CPU use")).font(.caption.weight(.semibold))
                 ForEach(monitor.processes.prefix(3)) { process in
                     detailRow(process.name, percent(process.cpu / 100))
                 }
             }
         case .memory:
-            detailRow("المستخدمة", monitor.memoryUsed.bytes)
-            detailRow("الإجمالي", monitor.memoryTotal.bytes)
-            detailRow("المستخدم من الإجمالي", percent(ratio(monitor.memoryUsed, monitor.memoryTotal)))
+            detailRow(AppLanguage.text("المستخدمة", "Used"), monitor.memoryUsed.bytes)
+            detailRow(AppLanguage.text("الإجمالي", "Total"), monitor.memoryTotal.bytes)
+            detailRow(AppLanguage.text("المستخدم من الإجمالي", "Share used"), percent(ratio(monitor.memoryUsed, monitor.memoryTotal)))
         case .disk:
             if monitor.diskTotal > 0 {
-                detailRow("المستخدمة", max(0, monitor.diskTotal - monitor.diskFree).bytes)
-                detailRow("المتاحة", monitor.diskFree.bytes)
-                detailRow("الإجمالي", monitor.diskTotal.bytes)
+                detailRow(AppLanguage.text("المستخدمة", "Used"), max(0, monitor.diskTotal - monitor.diskFree).bytes)
+                detailRow(AppLanguage.text("المتاحة", "Available"), monitor.diskFree.bytes)
+                detailRow(AppLanguage.text("الإجمالي", "Total"), monitor.diskTotal.bytes)
             } else {
-                Text("قراءة مساحة الديسك مش متاحة دلوقتي.").font(.callout)
+                Text(AppLanguage.text("قراءة مساحة الديسك مش متاحة دلوقتي.", "Disk capacity reading is unavailable.")).font(.callout)
             }
         case .uptime:
-            detailRow("مدة التشغيل", HealthRules.uptimeText(days: model.watcher.uptimeDays))
+            detailRow(AppLanguage.text("مدة التشغيل", "Uptime"), HealthRules.uptimeText(days: model.watcher.uptimeDays))
             if let issue = model.watcher.issues.first(where: { $0.kind == .restart }) {
-                Text(issue.detail).font(.caption).foregroundStyle(.secondary)
+                Text(AppLanguage.localized(issue.detail)).font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("متابعة الحالة مش مقترحة إعادة تشغيل دلوقتي.").font(.caption).foregroundStyle(.secondary)
+                Text(AppLanguage.text("متابعة الحالة مش مقترحة إعادة تشغيل دلوقتي.", "No restart is suggested by health watch right now.")).font(.caption).foregroundStyle(.secondary)
             }
         case .battery:
             if let battery {
-                detailRow("الشحن", percent(Double(battery.percent) / 100))
-                detailRow("الطاقة", battery.charging ? "بتشحن" : battery.onPower ? "على الشاحن" : "على البطارية")
-                detailRow("السعة القصوى", batteryHealth?.maximumCapacity.map { percent(Double($0) / 100) } ?? "مش متاحة")
-                detailRow("دورات الشحن", batteryHealth?.cycles?.formatted() ?? "مش متاحة")
+                detailRow(AppLanguage.text("الشحن", "Charge"), percent(Double(battery.percent) / 100))
+                detailRow(AppLanguage.text("الطاقة", "Power"), battery.charging ? AppLanguage.text("بتشحن", "Charging") : battery.onPower ? AppLanguage.text("على الشاحن", "Connected to power") : AppLanguage.text("على البطارية", "On battery"))
+                detailRow(AppLanguage.text("السعة القصوى", "Maximum capacity"), batteryHealth?.maximumCapacity.map { percent(Double($0) / 100) } ?? AppLanguage.text("مش متاحة", "Unavailable"))
+                detailRow(AppLanguage.text("دورات الشحن", "Charge cycles"), batteryHealth?.cycles?.formatted(.number.locale(AppLanguage.locale)) ?? AppLanguage.text("مش متاحة", "Unavailable"))
             } else {
-                Text("قراءة البطارية مش متاحة دلوقتي.").font(.callout)
+                Text(AppLanguage.text("قراءة البطارية مش متاحة دلوقتي.", "Battery reading is unavailable.")).font(.callout)
             }
         case .fans:
-            detailRow("التحكم", model.fans.percent == FanController.auto ? "تلقائي" : percent(Double(model.fans.percent) / 100))
-            if model.fans.fans.isEmpty { Text("مفيش قراءات مراوح متاحة.").font(.callout) }
+            detailRow(AppLanguage.text("التحكم", "Control"), model.fans.percent == FanController.auto ? AppLanguage.text("تلقائي", "Automatic") : percent(Double(model.fans.percent) / 100))
+            if model.fans.fans.isEmpty { Text(AppLanguage.text("مفيش قراءات مراوح متاحة.", "No fan readings available.")).font(.callout) }
             ForEach(Array(model.fans.fans.enumerated()), id: \.element.id) { index, fan in
-                detailRow("المروحة \(index + 1)", "\(Int(fan.rpm).formatted()) لفة في الدقيقة")
+                detailRow(AppLanguage.text("المروحة \(index + 1)", "Fan \(index + 1)"), AppLanguage.text("\(Int(fan.rpm).formatted(.number.locale(AppLanguage.locale))) لفة في الدقيقة", "\(Int(fan.rpm).formatted(.number.locale(AppLanguage.locale))) RPM"))
             }
-            if let failure = model.fans.failure { Text(failure).font(.caption).foregroundStyle(Theme.warningText) }
+            if let failure = model.fans.failure { Text(AppLanguage.localized(failure)).font(.caption).foregroundStyle(Theme.warningText) }
         case .scan:
             if model.isScanningJunk {
-                Text("الفحص شغال دلوقتي.").font(.callout)
+                Text(AppLanguage.text("الفحص شغال دلوقتي.", "Scan in progress.")).font(.callout)
             } else if let report = model.junkScan.report, model.junkScanned {
-                detailRow("الحجم المكتشف", model.junkTotal.bytes)
-                detailRow("عدد العناصر", model.junkCount.formatted())
-                detailRow("وقت الفحص", report.finishedAt.formatted(date: .abbreviated, time: .shortened))
-                detailRow("حالة النتيجة", model.junkScan.isRestored ? "محفوظة" : report.outcome == .partial ? "جزئية" : "مكتملة")
+                detailRow(AppLanguage.text("الحجم المكتشف", "Detected size"), model.junkTotal.bytes)
+                detailRow(AppLanguage.text("عدد العناصر", "Item count"), model.junkCount.formatted(.number.locale(AppLanguage.locale)))
+                detailRow(AppLanguage.text("وقت الفحص", "Scan time"), report.finishedAt.formatted(.dateTime.year().month().day().hour().minute().locale(AppLanguage.locale)))
+                detailRow(AppLanguage.text("حالة النتيجة", "Result state"), model.junkScan.isRestored ? AppLanguage.text("محفوظة", "Saved") : report.outcome == .partial ? AppLanguage.text("جزئية", "Partial") : AppLanguage.text("مكتملة", "Complete"))
             } else {
-                Text("لسه مفيش نتيجة فحص.").font(.callout)
+                Text(AppLanguage.text("لسه مفيش نتيجة فحص.", "No scan result yet.")).font(.callout)
             }
         }
     }
@@ -283,7 +289,7 @@ struct MenuBarView: View {
     }
 
     private func percent(_ share: Double) -> String {
-        share.formatted(.percent.precision(.fractionLength(0)))
+        share.formatted(.percent.precision(.fractionLength(0)).locale(AppLanguage.locale))
     }
 
     /// The panel closes as focus moves, so the app comes forward first or the window stays behind everything.
@@ -320,14 +326,14 @@ private enum PanelDetail {
 
     var title: String {
         switch self {
-        case .status: "حالة الجهاز"
-        case .cpu: "المعالج"
-        case .memory: "الذاكرة"
-        case .disk: "الديسك"
-        case .uptime: "مدة التشغيل"
-        case .battery: "البطارية"
-        case .fans: "المراوح"
-        case .scan: "آخر فحص"
+        case .status: AppLanguage.text("حالة الجهاز", "Device status")
+        case .cpu: AppLanguage.text("المعالج", "CPU")
+        case .memory: AppLanguage.text("الذاكرة", "Memory")
+        case .disk: AppLanguage.text("الديسك", "Disk")
+        case .uptime: AppLanguage.text("مدة التشغيل", "Uptime")
+        case .battery: AppLanguage.text("البطارية", "Battery")
+        case .fans: AppLanguage.text("المراوح", "Fans")
+        case .scan: AppLanguage.text("آخر فحص", "Latest scan")
         }
     }
 
@@ -350,7 +356,7 @@ private struct PanelStatus: View {
     let english: Bool
     var body: some View {
         let clear = watcher.issues.isEmpty
-        let title = english ? (clear ? "All clear" : "Needs attention") : (clear ? "كله تمام" : "محتاج نظرة")
+        let title = english ? (clear ? "All clear" : "Needs attention") : (clear ? AppLanguage.text("كله تمام", "All clear") : AppLanguage.text("محتاج نظرة", "Needs attention"))
         Label(title, systemImage: clear ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
             .font(.caption.weight(.medium))
             .foregroundStyle(clear ? Theme.accent : Theme.warningText)
@@ -365,9 +371,9 @@ private struct PanelUptime: View {
     var body: some View {
         let restart = watcher.issues.contains { $0.kind == .restart }
         VStack(alignment: .leading, spacing: 3) {
-            Label("شغال من", systemImage: "clock").font(.caption).foregroundStyle(.secondary)
+            Label(AppLanguage.text("شغال من", "Running for"), systemImage: "clock").font(.caption).foregroundStyle(.secondary)
             Text(HealthRules.uptimeText(days: watcher.uptimeDays)).font(.callout.weight(.semibold)).lineLimit(1)
-            Text(restart ? "محتاج ريستارت" : "مش محتاج ريستارت").font(.caption2)
+            Text(restart ? AppLanguage.text("محتاج ريستارت", "Restart suggested") : AppLanguage.text("مش محتاج ريستارت", "No restart suggested")).font(.caption2)
                 .foregroundStyle(restart ? Theme.warningText : Color.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
@@ -383,7 +389,7 @@ private struct PanelBattery: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Label(status.charging ? "بتشحن" : status.onPower ? "على الشاحن" : "البطارية",
+            Label(status.charging ? AppLanguage.text("بتشحن", "Charging") : status.onPower ? AppLanguage.text("على الشاحن", "Connected to power") : AppLanguage.text("البطارية", "Battery"),
                   systemImage: status.charging ? "battery.100.bolt" : "battery.75")
                 .font(.caption).foregroundStyle(.secondary)
             Text("\(status.percent)%").font(.callout.weight(.semibold)).monospacedDigit()
@@ -396,9 +402,9 @@ private struct PanelBattery: View {
     }
 
     private var healthLine: String {
-        guard let capacity = health?.maximumCapacity else { return "الصحة مش معروفة" }
-        if let cycles = health?.cycles { return "الصحة \(capacity)% و\(cycles) دورة" }
-        return "الصحة \(capacity)%"
+        guard let capacity = health?.maximumCapacity else { return AppLanguage.text("الصحة مش معروفة", "Battery health unknown") }
+        if let cycles = health?.cycles { return AppLanguage.text("الصحة \(capacity)% و\(cycles) دورة", "Health \(capacity)%, \(cycles) cycles") }
+        return AppLanguage.text("الصحة \(capacity)%", "Health \(capacity)%")
     }
 }
 
@@ -414,7 +420,7 @@ private struct PanelIssues: View {
                     Text(issue.localizedDetail(english: english)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
-                Button(english ? "View" : "شوف", action: showDetails)
+                Button(english ? "View" : AppLanguage.text("شوف", "View"), action: showDetails)
             }
             .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
             .padding(10)
@@ -442,15 +448,15 @@ private struct RingTile: View {
                 Text("\(Int((share * 100).rounded()))%").font(.system(.callout, design: .rounded).weight(.semibold)).monospacedDigit()
             }
             .frame(width: 58, height: 58)
-            Text(title).font(.caption.weight(.medium))
-            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
+            Text(AppLanguage.localized(title)).font(.caption.weight(.medium))
+            Text(AppLanguage.localized(detail)).font(.caption2).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10).padding(.horizontal, 4)
         .glass(radius: 14)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue("\(Int((share * 100).rounded()))%، \(detail)")
+        .accessibilityValue(AppLanguage.text("\(Int((share * 100).rounded()))%، \(detail)", "\(Int((share * 100).rounded()))%, \(detail)"))
     }
 }
 
@@ -465,25 +471,25 @@ private struct FanTile: View {
             Button(action: showDetails) {
                 HStack(spacing: 8) {
                     Image(systemName: "fan").foregroundStyle(Pane.monitor.tint).accessibilityHidden(true)
-                    Text("المراوح").font(.callout.weight(.semibold))
+                    Text(AppLanguage.text("المراوح", "Fans")).font(.callout.weight(.semibold))
                     Spacer()
                     if fans.fans.isEmpty {
-                        Text("الجهاز ده من غير مراوح").font(.caption).foregroundStyle(.secondary)
+                        Text(AppLanguage.text("الجهاز ده من غير مراوح", "This Mac has no fans")).font(.caption).foregroundStyle(.secondary)
                     } else {
                         ForEach(fans.fans) { fan in
-                            Text(fan.rpm > 0 ? "\(Int(fan.rpm)) لفة" : "واقفة").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text(fan.rpm > 0 ? AppLanguage.text("\(Int(fan.rpm)) لفة", "\(Int(fan.rpm)) RPM") : AppLanguage.text("واقفة", "Stopped")).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("اعرض تفاصيل المراوح")
+            .help(AppLanguage.text("اعرض تفاصيل المراوح", "Show fan details"))
             if !fans.fans.isEmpty {
                 if fans.helperReady { controls } else { enable }
             }
             if let failure = fans.failure {
-                Text(failure).font(.caption).foregroundStyle(Theme.warningText).fixedSize(horizontal: false, vertical: true)
+                Text(AppLanguage.localized(failure)).font(.caption).foregroundStyle(Theme.warningText).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(10)
@@ -493,10 +499,10 @@ private struct FanTile: View {
     private var controls: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                preset("تلقائي", FanController.auto)
-                preset("متوسط", 50)
-                preset("أقصى", 100)
-                Button("يدوي") { showsManual.toggle() }
+                preset(AppLanguage.text("تلقائي", "Auto"), FanController.auto)
+                preset(AppLanguage.text("متوسط", "Mid"), 50)
+                preset(AppLanguage.text("أقصى", "Max"), 100)
+                Button(AppLanguage.text("يدوي", "Manual")) { showsManual.toggle() }
                     .buttonStyle(GlassButtonStyle(selected: showsManual || isCustom))
             }
             .disabled(fans.isBusy)
@@ -504,8 +510,8 @@ private struct FanTile: View {
                 Slider(value: $manual, in: 0...100, step: 5) { editing in
                     if !editing { Task { await fans.apply(percent: Int(manual)) } }
                 }
-                .accessibilityLabel("سرعة المراوح")
-                .accessibilityValue("\(Int(manual)) في المية")
+                .accessibilityLabel(AppLanguage.text("سرعة المراوح", "Fan speed"))
+                .accessibilityValue(AppLanguage.text("\(Int(manual)) في المية", "\(Int(manual)) percent"))
             }
         }
         .onAppear { if fans.percent >= 0 { manual = Double(fans.percent) } }
@@ -523,9 +529,9 @@ private struct FanTile: View {
 
     private var enable: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("التغيير محتاج إذن مرة واحدة بكلمة سر الجهاز. لحد ما تفعّله، النظام هو اللي بيتحكم.")
+            Text(AppLanguage.text("التغيير محتاج إذن مرة واحدة بكلمة سر الجهاز. لحد ما تفعّله، النظام هو اللي بيتحكم.", "Changing fan control requires one-time administrator authorization. macOS controls the fans until you enable it."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("فعّل التحكم") { Task { await fans.install() } }.disabled(fans.isBusy)
+            Button(AppLanguage.text("فعّل التحكم", "Enable control")) { Task { await fans.install() } }.disabled(fans.isBusy)
         }
     }
 }
@@ -535,7 +541,7 @@ private struct FanTile: View {
 private struct TestAlarmRow: View {
     @ObservedObject var watcher: HealthWatcher
     var body: some View {
-        Button("جرّب صوت التنبيه") { Task { await watcher.sendTestAlarm() } }
+        Button(AppLanguage.text("جرّب صوت التنبيه", "Test alert sound")) { Task { await watcher.sendTestAlarm() } }
         if let result = watcher.testAlarmResult {
             Text(result).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -554,72 +560,72 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("لغة حالة الجهاز") {
-                Picker("اللغة", selection: $statusLanguage) {
+            Section(AppLanguage.text("لغة التطبيق", "App language")) {
+                Picker(AppLanguage.text("اللغة", "Language"), selection: $statusLanguage) {
                     Text("العربية").tag("ar")
                     Text("English").tag("en")
                 }
-                Text("الاختيار بيغيّر تنبيهات حالة الجهاز ونصوص إيقاف العمليات.")
+                Text(AppLanguage.text("بيغيّر لغة الشاشات والقوائم والتنبيهات واتجاه العرض.", "Changes the language of screens, menus, alerts, and layout direction."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("استثناءات الفحص") { ScanExclusionsView() }
-            Section("شريط القوائم") {
-                Toggle("اعرض Sweeply في شريط القوائم", isOn: $menuBar)
-                Text("قفل الشباك أو اختصار الإنهاء بيسيبه شغال في الخلفية، حتى لو أخفيت أيقونة شريط القوائم. للإنهاء الكامل استخدم زر «إنهاء Sweeply».")
+            Section(AppLanguage.text("استثناءات الفحص", "Scan exclusions")) { ScanExclusionsView() }
+            Section(AppLanguage.text("شريط القوائم", "Menu Bar")) {
+                Toggle(AppLanguage.text("اعرض Sweeply في شريط القوائم", "Show Sweeply in the menu bar"), isOn: $menuBar)
+                Text(AppLanguage.text("قفل الشباك أو اختصار الإنهاء بيسيبه شغال في الخلفية، حتى لو أخفيت أيقونة شريط القوائم. للإنهاء الكامل استخدم زر «إنهاء Sweeply».", "Closing the window or using the quit shortcut keeps Sweeply running in the background, even when its menu bar icon is hidden. Use Quit Sweeply to exit completely."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("إنهاء التطبيق") {
+            Section(AppLanguage.text("إنهاء التطبيق", "Quit App")) {
                 ExitSweeplyButton()
-                Text("ده زر الإنهاء الكامل. تقدر كمان تستخدم الإنهاء الإجباري من النظام. إغلاق الماك أو إعادة تشغيله بيتم بشكل طبيعي.")
+                Text(AppLanguage.text("ده زر الإنهاء الكامل. تقدر كمان تستخدم الإنهاء الإجباري من النظام. إغلاق الماك أو إعادة تشغيله بيتم بشكل طبيعي.", "Use this button to exit completely. You can also force quit from macOS. Shutdown and restart work normally."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("حماية الملفات المهمة") {
-                Text("مفاتيح الدخول وكلمات السر، وملفات iCloud والتخزين السحابي، والنسخ الاحتياطية، ومكتبات الصور والموسيقى، والبريد والرسايل، وقواعد بيانات XAMPP، وأي مشروع فيه تاريخ git: دي كلها Sweeply مش بينقلها أبدًا، حتى لو حد اختارها.")
+            Section(AppLanguage.text("حماية الملفات المهمة", "Important file protection")) {
+                Text(AppLanguage.text("مفاتيح الدخول وكلمات السر، وملفات iCloud والتخزين السحابي، والنسخ الاحتياطية، ومكتبات الصور والموسيقى، والبريد والرسايل، وقواعد بيانات XAMPP، وأي مشروع فيه تاريخ git: دي كلها Sweeply مش بينقلها أبدًا، حتى لو حد اختارها.", "Sweeply never moves credentials, passwords, iCloud or cloud storage data, backups, photo or music libraries, mail or messages, XAMPP databases, or projects containing Git history."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text("أي ملف تاني مش بيتحرك غير لما تختاره وتأكد، وبيروح السلة وتقدر ترجعه.")
+                Text(AppLanguage.text("أي ملف تاني مش بيتحرك غير لما تختاره وتأكد، وبيروح السلة وتقدر ترجعه.", "Other files move only after you select and confirm them. They go to Trash with recovery available."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Section("التشغيل والمتابعة") {
-                Toggle("شغّل Sweeply مع الجهاز", isOn: $startsWithMac)
+            Section(AppLanguage.text("التشغيل والمتابعة", "Startup and Monitoring")) {
+                Toggle(AppLanguage.text("شغّل Sweeply مع الجهاز", "Start Sweeply with your Mac"), isOn: $startsWithMac)
                     .onChange(of: startsWithMac) { _, on in
                         if !LoginLaunch.set(enabled: on) { startsWithMac = LoginLaunch.isEnabled }
                     }
-                Text("بيستنى في شريط القوائم من غير شباك، وبترجع نفس سرعة المراوح اللي اخترتها.")
+                Text(AppLanguage.text("بيستنى في شريط القوائم من غير شباك، وبترجع نفس سرعة المراوح اللي اخترتها.", "Starts in the menu bar without a window and restores your selected fan speed."))
                     .font(.caption).foregroundStyle(.secondary)
-                Toggle("تابع حالة الجهاز ونبّهني لو فيه مشكلة", isOn: $healthWatch)
-                Text("بينبهك بصوت لو الجهاز تقل، أو الكاش زاد، أو برنامج بقى تقيل، أو الجهاز محتاج ريستارت. التنبيه عمره ما بيقفل أو يمسح حاجة.")
+                Toggle(AppLanguage.text("تابع حالة الجهاز ونبّهني لو فيه مشكلة", "Monitor device health and alert me to problems"), isOn: $healthWatch)
+                Text(AppLanguage.text("بينبهك بصوت لو الجهاز تقل، أو الكاش زاد، أو برنامج بقى تقيل، أو الجهاز محتاج ريستارت. التنبيه عمره ما بيقفل أو يمسح حاجة.", "Alerts you if your Mac slows down, cache grows, a process stays busy, or a restart is suggested. Alerts never quit apps or delete files."))
                     .font(.caption).foregroundStyle(.secondary)
                 TestAlarmRow(watcher: model.watcher)
                 RunawayAutoStopSetting()
             }
-            Section("الوصول الكامل للقرص") {
-                Text("اختياري. من غيره الفحص بيعدّي الأماكن المحمية ويقول إن النتيجة جزئية.")
+            Section(AppLanguage.text("الوصول الكامل للقرص", "Full Disk Access")) {
+                Text(AppLanguage.text("اختياري. من غيره الفحص بيعدّي الأماكن المحمية ويقول إن النتيجة جزئية.", "Optional. Without it, scans skip protected locations and report partial results."))
                     .font(.caption).foregroundStyle(.secondary)
-                Button("افتح صفحة الإذن في إعدادات النظام") {
+                Button(AppLanguage.text("افتح صفحة الإذن في إعدادات النظام", "Open permission page in System Settings")) {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                         NSWorkspace.shared.open(url)
                     }
                 }
             }
-            Section("الفحص التلقائي") {
-                Toggle("افحص الملفات الزايدة تلقائي ونبّهني", isOn: $autoScan)
+            Section(AppLanguage.text("الفحص التلقائي", "Automatic Scanning")) {
+                Toggle(AppLanguage.text("افحص الملفات الزايدة تلقائي ونبّهني", "Scan junk automatically and notify me"), isOn: $autoScan)
                     .onChange(of: autoScan) { _, on in if on { AutoScanner.requestPermission() } }
-                Picker("كل قد إيه", selection: $hours) {
-                    Text("6 ساعات").tag(6)
-                    Text("12 ساعة").tag(12)
-                    Text("يوم").tag(24)
-                    Text("3 أيام").tag(72)
-                    Text("أسبوع").tag(168)
+                Picker(AppLanguage.text("كل قد إيه", "Frequency"), selection: $hours) {
+                    Text(AppLanguage.text("6 ساعات", "6 hours")).tag(6)
+                    Text(AppLanguage.text("12 ساعة", "12 hours")).tag(12)
+                    Text(AppLanguage.text("يوم", "One day")).tag(24)
+                    Text(AppLanguage.text("3 أيام", "3 days")).tag(72)
+                    Text(AppLanguage.text("أسبوع", "One week")).tag(168)
                 }
                 .disabled(!autoScan)
-                Picker("نبّهني لما توصل", selection: $thresholdMB) {
+                Picker(AppLanguage.text("نبّهني لما توصل", "Notify when size reaches"), selection: $thresholdMB) {
                     Text("500 MB").tag(500)
                     Text("1 GB").tag(1000)
                     Text("2 GB").tag(2000)
                     Text("5 GB").tag(5000)
                 }
                 .disabled(!autoScan)
-                Text("الفحص التلقائي بيحسب بس. عمره ما بينقل أو يمسح حاجة لوحده، ولازم انت تراجع وتأكد.")
+                Text(AppLanguage.text("الفحص التلقائي بيحسب بس. عمره ما بينقل أو يمسح حاجة لوحده، ولازم انت تراجع وتأكد.", "Automatic scans only measure. Review and confirm before any file move."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -627,6 +633,6 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .frame(width: 480)
         .glassSheet()
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, AppLanguage.layoutDirection)
     }
 }

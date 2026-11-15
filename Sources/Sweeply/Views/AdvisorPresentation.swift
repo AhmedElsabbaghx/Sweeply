@@ -4,7 +4,7 @@ import Foundation
 struct AdvisorPresentation {
     enum EvidenceLevel: Equatable { case available, limited, none }
 
-    static let caution = "الخطوات دي اقتراحات للمراجعة، مش تشخيص مؤكد للسبب."
+    static var caution: String { AppLanguage.text("الخطوات دي اقتراحات للمراجعة، مش تشخيص مؤكد للسبب.", "These steps are suggestions for review, not a confirmed diagnosis.") }
 
     let goalTitle: String
     let planTitle: String
@@ -20,19 +20,19 @@ struct AdvisorPresentation {
         goalTitle = plan.goal.title
         planTitle = plan.title
         facts = plan.facts
-        limitations = (scanNotCounted ? ["نتيجة الفحص المعروضة فوق مش محسوبة كدليل حالي، لأنها محفوظة أو نطاقها اتغيّر."] : []) + plan.limitations
+        limitations = (scanNotCounted ? [AppLanguage.text("نتيجة الفحص المعروضة فوق مش محسوبة كدليل حالي، لأنها محفوظة أو نطاقها اتغيّر.", "The scan above is saved or its scope changed, so it is not current evidence.")] : []) + plan.limitations
         nextStep = plan.steps.first
         laterSteps = Array(plan.steps.dropFirst())
         if facts.isEmpty {
-            evidenceLevel = .none; evidenceTitle = "مفيش بيانات كفاية لسه"
+            evidenceLevel = .none; evidenceTitle = AppLanguage.text("مفيش بيانات كفاية لسه", "Not enough evidence yet")
         } else if limitations.isEmpty {
-            evidenceLevel = .available; evidenceTitle = "مبني على البيانات المعروضة بس"
+            evidenceLevel = .available; evidenceTitle = AppLanguage.text("مبني على البيانات المعروضة بس", "Based only on the evidence shown")
         } else {
-            evidenceLevel = .limited; evidenceTitle = "البيانات ناقصة أو محتاجة تحديث"
+            evidenceLevel = .limited; evidenceTitle = AppLanguage.text("البيانات ناقصة أو محتاجة تحديث", "Evidence is incomplete or needs refreshing")
         }
     }
 
     static func actionTitle(_ action: DiagnosticAction) -> String {
-        action == .cleanup ? "ابدأ الفحص" : "افتح الأداة"
+        action == .cleanup ? AppLanguage.text("ابدأ الفحص", "Start scan") : AppLanguage.text("افتح الأداة", "Open tool")
     }
 }

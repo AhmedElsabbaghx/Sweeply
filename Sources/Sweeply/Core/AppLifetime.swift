@@ -47,10 +47,10 @@ struct ExitSweeplyButton: View {
     var body: some View {
         Button { AppLifetime.shared.requestExit() } label: {
             if compact { Image(systemName: "power") }
-            else { Label("إنهاء Sweeply", systemImage: "power") }
+            else { Label(AppLanguage.text("إنهاء Sweeply", "Quit Sweeply"), systemImage: "power") }
         }
-        .accessibilityLabel("إنهاء Sweeply")
-        .help("إنهاء Sweeply بالكامل؛ قفل الشباك لوحده بيسيبه شغال في الخلفية")
+        .accessibilityLabel(AppLanguage.text("إنهاء Sweeply", "Quit Sweeply"))
+        .help(AppLanguage.text("إنهاء Sweeply بالكامل؛ قفل الشباك لوحده بيسيبه شغال في الخلفية", "Quit Sweeply completely. Closing the window keeps it running in the background."))
     }
 }
 
@@ -66,9 +66,11 @@ struct ReopenWindowBridge: ViewModifier {
 }
 
 struct ResidentAppCommands: Commands {
+    @AppStorage(AppLanguage.preferenceKey) private var language = "ar"
     var body: some Commands {
+        let _ = language
         CommandGroup(replacing: .appTermination) {
-            Button("إخفاء Sweeply والاستمرار في الخلفية") { AppLifetime.hideToBackground() }
+            Button(AppLanguage.text("إخفاء Sweeply والاستمرار في الخلفية", "Hide Sweeply and continue in background")) { AppLifetime.hideToBackground() }
                 .keyboardShortcut("q", modifiers: .command)
         }
     }

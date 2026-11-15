@@ -42,27 +42,27 @@ struct SessionRestorePlan: Identifiable, Sendable {
             let moved = attempts.filter(\.canRestore)
             let reason: String?
             if record?.finished == false {
-                reason = "نهاية عملية النقل مش مسجلة؛ راجع حالة الملفات الأول. الاسترجاع الجماعي مش هيعيد محاولة غير محسومة."
+                reason = AppLanguage.text("نهاية عملية النقل مش مسجلة؛ راجع حالة الملفات الأول. الاسترجاع الجماعي مش هيعيد محاولة غير محسومة.", "No transfer completion recorded. Review file states first. Batch restore cannot retry uncertain operations.")
             } else if attempts.contains(where: { [.planned, .restoring, .untracked].contains($0.status) }) {
-                reason = "فيه محاولة نتيجتها غير محسومة لنفس المسار؛ راجع تفاصيلها ومكان الملف الأول."
+                reason = AppLanguage.text("فيه محاولة نتيجتها غير محسومة لنفس المسار؛ راجع تفاصيلها ومكان الملف الأول.", "Another attempt for this path has an uncertain outcome. Review its details and file locations first.")
             } else if moved.count > 1 {
-                reason = "أكتر من سجل نقل لنفس المسار؛ راجع كل عنصر لوحده لتجنب استرجاع غير مقصود."
+                reason = AppLanguage.text("أكتر من سجل نقل لنفس المسار؛ راجع كل عنصر لوحده لتجنب استرجاع غير مقصود.", "Multiple transfer records reference this path. Review each individually to avoid an unintended restore.")
             } else if let entry = moved.first {
                 if entry.isSystemServiceMove {
-                    reason = "ملف خدمة محمي؛ كمّل استرجاعه الفردي وخطوة فايندر أو صلاحية المدير حسب الحاجة. الاسترجاع مش بيعيد تشغيل الخدمة."
+                    reason = AppLanguage.text("ملف خدمة محمي؛ كمّل استرجاعه الفردي وخطوة فايندر أو صلاحية المدير حسب الحاجة. الاسترجاع مش بيعيد تشغيل الخدمة.", "Protected service file. Complete individual recovery using Finder or administrator authorization as needed. Restoring does not restart the service.")
                 } else if let presence = JournalTrashPresence.read(entry), presence != .matching {
                     reason = presence.message
                 } else {
                     targets.append(.init(entry: entry)); reason = nil
                 }
             } else {
-                reason = latest.status == .restored ? "العنصر اترجع قبل كده؛ مش هنرجعه مرتين." : "مفيش نقل مؤكد قابل للاسترجاع للعنصر ده."
+                reason = latest.status == .restored ? AppLanguage.text("العنصر اترجع قبل كده؛ مش هنرجعه مرتين.", "Already restored. It will not be restored twice.") : AppLanguage.text("مفيش نقل مؤكد قابل للاسترجاع للعنصر ده.", "No confirmed restorable transfer for this item.")
             }
             if let reason { omitted.append(.init(url: latest.originalURL, reason: reason)) }
         }
         // Display-only summary paths without an action checkpoint cannot authorize a restore.
         for item in record?.items ?? [] where groups[item.id] == nil {
-            omitted.append(.init(url: item.url, reason: item.reason ?? "مفيش سجل نقل مؤكّد للعنصر؛ مش هيتحرك من ملخص العملية وحده."))
+            omitted.append(.init(url: item.url, reason: item.reason ?? AppLanguage.text("مفيش سجل نقل مؤكّد للعنصر؛ مش هيتحرك من ملخص العملية وحده.", "No confirmed transfer record. An operation summary alone cannot authorize moving this file.")))
         }
         targets.sort { $0.url.standardizedFileURL.pathComponents.count < $1.url.standardizedFileURL.pathComponents.count }
         var candidatePaths = Set(targets.map { $0.url.standardizedFileURL.path })
@@ -78,7 +78,7 @@ struct SessionRestorePlan: Identifiable, Sendable {
                       current.isDirectory, !current.isSymbolicLink, expected.identityKey == current.identityKey, expected.mode == current.mode else { return true }
                 return false
             }
-            if blocking { candidatePaths.remove(path); omitted.append(.init(url: target.url, reason: "المجلد الأب مش متاح للاسترجاع الجماعي لمساره الأصلي؛ راجع مساره الأول.")) }
+            if blocking { candidatePaths.remove(path); omitted.append(.init(url: target.url, reason: AppLanguage.text("المجلد الأب مش متاح للاسترجاع الجماعي لمساره الأصلي؛ راجع مساره الأول.", "Parent folder is unavailable for batch restoration to its original path. Review its location first."))) }
             return !blocking
         }
         targets.sort {
@@ -98,12 +98,12 @@ struct SessionRestoreOutcome: Identifiable, Sendable {
     let message: String
     var title: String {
         switch state {
-        case .restored: "اترجع"
-        case .failed: "مترجعش"
-        case .uncertain: "النتيجة محتاجة مراجعة؛ مفيش إعادة محاولة تلقائية"
-        case .needsIndividual: "محتاج استرجاع فردي بصلاحية المدير"
-        case .cancelled: "متجربش بسبب الإلغاء"
-        case .dependent: "متجربش لحماية مسار المجلد الأب"
+        case .restored: AppLanguage.text("اترجع", "Restored")
+        case .failed: AppLanguage.text("مترجعش", "Not restored")
+        case .uncertain: AppLanguage.text("النتيجة محتاجة مراجعة؛ مفيش إعادة محاولة تلقائية", "Outcome needs review. Automatic retry unavailable")
+        case .needsIndividual: AppLanguage.text("محتاج استرجاع فردي بصلاحية المدير", "Needs individual administrator restoration")
+        case .cancelled: AppLanguage.text("متجربش بسبب الإلغاء", "Not attempted after cancellation")
+        case .dependent: AppLanguage.text("متجربش لحماية مسار المجلد الأب", "Not attempted to protect parent-folder path")
         }
     }
 }
@@ -129,7 +129,7 @@ enum SessionRestoreExecutor {
             let cancelled = await shouldCancel() || Task.isCancelled
             if cancelled {
                 outcomes.append(.init(id: target.id, url: target.url, state: .cancelled, destination: nil,
-                                      message: "الإلغاء وقف بدء العنصر ده؛ مفيش محاولة استرجاع اتنفّذت له."))
+                                      message: AppLanguage.text("الإلغاء وقف بدء العنصر ده؛ مفيش محاولة استرجاع اتنفّذت له.", "Cancellation prevented starting this item. No restore attempt ran.")))
                 continue
             }
             let blockedParent = plan.targets.first { parent in
@@ -142,7 +142,7 @@ enum SessionRestoreExecutor {
             }
             if blockedParent != nil {
                 outcomes.append(.init(id: target.id, url: target.url, state: .dependent, destination: nil,
-                                      message: "المجلد الأب مترجعش لمساره الأصلي بشكل مؤكد؛ راجع وجهته قبل استرجاع ملفات جواه."))
+                                      message: AppLanguage.text("المجلد الأب مترجعش لمساره الأصلي بشكل مؤكد؛ راجع وجهته قبل استرجاع ملفات جواه.", "Parent folder was not verified at its original path. Review its destination before restoring children.")))
                 continue
             }
             await progress(outcomes.count, plan.targets.count, target.url.lastPathComponent)

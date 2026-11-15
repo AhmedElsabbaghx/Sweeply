@@ -12,23 +12,23 @@ struct HostsComparisonView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("مراجعة تغييرات الاتصال").font(.title2.bold())
-            Text("اختار نسختين محفوظتين من ملف أسماء المضيفين، واحدة قبل تثبيت \(appName) وواحدة بعده. المقارنة بتعرض فرق السطور، ومين عمل التغيير محتاج دليل مستقل. المراجعة للقراءة فقط.")
+            Text(AppLanguage.text("مراجعة تغييرات الاتصال", "Review connectivity changes")).font(.title2.bold())
+            Text(AppLanguage.text("اختار نسختين محفوظتين من ملف أسماء المضيفين، واحدة قبل تثبيت \(appName) وواحدة بعده. المقارنة بتعرض فرق السطور، ومين عمل التغيير محتاج دليل مستقل. المراجعة للقراءة فقط.", "Choose two saved hosts files, one from before installing \(appName) and one from after. The comparison shows changed lines. Identifying who made the changes requires separate evidence. This review is read-only."))
                 .foregroundStyle(.secondary)
-            snapshotButton("اختار نسخة قبل التثبيت", selection: $before)
-            snapshotButton("اختار نسخة بعد التثبيت", selection: $after)
+            snapshotButton(AppLanguage.text("اختار نسخة قبل التثبيت", "Choose before-installation copy"), selection: $before)
+            snapshotButton(AppLanguage.text("اختار نسخة بعد التثبيت", "Choose after-installation copy"), selection: $after)
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.warningText)
             }
             if let report {
                 if report.added.count == 0 && report.removed.count == 0 {
-                    Text("مفيش سطور اتضافت أو اتشالت بين النسختين.")
+                    Text(AppLanguage.text("مفيش سطور اتضافت أو اتشالت بين النسختين.", "No lines were added or removed between these copies."))
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
-                            changes("سطور اتضافت في النسخة الأحدث", report.added)
-                            changes("سطور اتشالت في النسخة الأحدث", report.removed)
+                            changes(AppLanguage.text("سطور اتضافت في النسخة الأحدث", "Lines added in the newer copy"), report.added)
+                            changes(AppLanguage.text("سطور اتشالت في النسخة الأحدث", "Lines removed in the newer copy"), report.removed)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -36,23 +36,24 @@ struct HostsComparisonView: View {
                 }
             }
             HStack {
-                Button("اقفل") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(AppLanguage.text("اقفل", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 if comparing { ProgressView().controlSize(.small) }
-                Button("قارن النسختين", action: compare)
+                Button(AppLanguage.text("قارن النسختين", "Compare copies"), action: compare)
                     .keyboardShortcut(.defaultAction)
                     .disabled(comparing || before == nil || after == nil || before == after)
             }
         }
         .padding(24)
         .frame(width: 540)
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, AppLanguage.layoutDirection)
     }
 
     private func snapshotButton(_ title: String, selection: Binding<URL?>) -> some View {
         HStack {
             Button(title) {
                 let panel = NSOpenPanel()
+                panel.prompt = AppLanguage.text("اختار", "Choose")
                 panel.canChooseDirectories = false
                 panel.resolvesAliases = false
                 if panel.runModal() == .OK, let url = panel.url {
@@ -84,7 +85,7 @@ struct HostsComparisonView: View {
                         .environment(\.layoutDirection, .leftToRight)
                 }
                 if changes.count > changes.preview.count {
-                    Text("معروض أول \(changes.preview.count) سطر من المجموعة.")
+                    Text(AppLanguage.text("معروض أول \(changes.preview.count) سطر من المجموعة.", "Showing the first \(changes.preview.count) lines in this group."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -103,11 +104,11 @@ struct HostsComparisonView: View {
                     try HostsComparison.compare(before: before, after: after)
                 }.value
             } catch HostsComparison.ReadError.tooLarge {
-                errorMessage = "حجم إحدى النسختين أكبر من الحد المسموح للمقارنة (٦٤ كيلوبايت)."
+                errorMessage = AppLanguage.text("حجم إحدى النسختين أكبر من الحد المسموح للمقارنة (٦٤ كيلوبايت).", "A copy exceeds the comparison limit of 64 KB.")
             } catch HostsComparison.ReadError.invalidText {
-                errorMessage = "إحدى النسختين فيها بيانات غير نصية أو ترميز غير مدعوم."
+                errorMessage = AppLanguage.text("إحدى النسختين فيها بيانات غير نصية أو ترميز غير مدعوم.", "A copy contains non-text data or an unsupported encoding.")
             } catch {
-                errorMessage = "مقدرناش نقرا إحدى النسختين. اختار ملفًا عاديًا وثابتًا وجرّب تاني."
+                errorMessage = AppLanguage.text("مقدرناش نقرا إحدى النسختين. اختار ملفًا عاديًا وثابتًا وجرّب تاني.", "Could not read a copy. Choose a stable regular file and try again.")
             }
         }
     }

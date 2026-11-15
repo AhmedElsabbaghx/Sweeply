@@ -337,7 +337,7 @@ enum RunawayOutcome: String, Codable, Sendable {
     var title: String {
         switch self {
         case .calm: RunawayText.t("اتقفلت ورجعت هادية", "Stopped and came back calm")
-        case .gone: RunawayText.t("اتقفلت ولسه ما رجعتش", "Stopped; not running again yet")
+        case .gone: RunawayText.t("مش شغالة وقت آخر تحقق", "Not running at the last check")
         case .stillBusy: RunawayText.t("اتقفلت ورجعت مشغولة تاني", "Stopped but came back busy")
         case .didNotExit: RunawayText.t("ما استجابتش لطلب الإيقاف", "Did not respond to the stop request")
         case .refused: RunawayText.t("ما اتقفلتش للأمان", "Not stopped, for safety")
@@ -714,8 +714,8 @@ struct RunawayCopy: Sendable, Equatable, ExpressibleByStringLiteral {
 
 enum RunawayText {
     /// Shared by the status card and the process-stop controls.
-    static let languageKey = "runawayLanguage"
-    static var english: Bool { UserDefaults.standard.string(forKey: languageKey) == "en" }
+    static let languageKey = AppLanguage.preferenceKey
+    static var english: Bool { AppLanguage.english }
 
     static func t(_ arabic: String, _ english: String) -> String { Self.english ? english : arabic }
 

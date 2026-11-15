@@ -22,12 +22,12 @@ struct SmartScanView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("مساحتك").foregroundStyle(.primary)
-                            Text("بوضوح").foregroundStyle(.primary.opacity(0.5))
+                            Text(AppLanguage.text("مساحتك", "Your space")).foregroundStyle(.primary)
+                            Text(AppLanguage.text("بوضوح", "at a glance")).foregroundStyle(.primary.opacity(0.5))
                         }
                         .font(.system(size: 36, weight: .semibold))
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("مساحتك بوضوح")
+                        .accessibilityLabel(AppLanguage.text("مساحتك بوضوح", "Your space at a glance"))
                         .accessibilityAddTraits(.isHeader)
                         Spacer()
                         ScanEvidencePill(evidence: evidence)
@@ -40,11 +40,11 @@ struct SmartScanView: View {
                     VStack(spacing: 8) {
                         SummaryCard(pane: .junk,
                                     value: evidence.showsMeasuredBytes && model.junkScanned ? model.junkTotal.bytes : nil,
-                                    caption: evidence.showsMeasuredBytes ? evidence.measurementLabel : "الكاش والسجلات وملفات التثبيت، مع سبب كل عنصر") { model.pane = .junk }
-                        SummaryCard(pane: .large, caption: "حدّد الحجم والعمر؛ الاختيار بإيدك") { model.pane = .large }
-                        SummaryCard(pane: .spaceLens, caption: "استكشف أحجام المجلدات خطوة بخطوة") { model.pane = .spaceLens }
-                        SummaryCard(pane: .uninstaller, caption: "التطبيق وبياناته، بحدود ملكية واضحة") { model.pane = .uninstaller }
-                        SummaryCard(pane: .advisor, caption: "يربط هدفك بالبيانات المتاحة، ويقولك إيه اللي لسه محتاج قياس") { model.pane = .advisor }
+                                    caption: evidence.showsMeasuredBytes ? evidence.measurementLabel : AppLanguage.text("الكاش والسجلات وملفات التثبيت، مع سبب كل عنصر", "Cache, logs, and installers, with a reason for each item")) { model.pane = .junk }
+                        SummaryCard(pane: .large, caption: AppLanguage.text("حدّد الحجم والعمر؛ الاختيار بإيدك", "Choose size and age. Selection is yours.")) { model.pane = .large }
+                        SummaryCard(pane: .spaceLens, caption: AppLanguage.text("استكشف أحجام المجلدات خطوة بخطوة", "Explore folder sizes one level at a time")) { model.pane = .spaceLens }
+                        SummaryCard(pane: .uninstaller, caption: AppLanguage.text("التطبيق وبياناته، بحدود ملكية واضحة", "An app and its data, with clear ownership limits")) { model.pane = .uninstaller }
+                        SummaryCard(pane: .advisor, caption: AppLanguage.text("يربط هدفك بالبيانات المتاحة، ويقولك إيه اللي لسه محتاج قياس", "Connects your goal to available evidence and identifies what still needs measuring")) { model.pane = .advisor }
                     }
                     .overlay(alignment: .leading) {
                         Rectangle()
@@ -97,24 +97,24 @@ struct SmartScanView: View {
 
     private var heroText: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(evidence.message).font(.callout).foregroundStyle(Theme.secondaryText)
+            Text(AppLanguage.localized(evidence.message)).font(.callout).foregroundStyle(Theme.secondaryText)
             HStack(spacing: 12) {
                 Button {
                     Task { await model.scanJunk(); refreshDisk() }
                 } label: {
-                    Label(model.isScanningJunk ? "الفحص شغّال" : (model.junkScanned ? "افحص من جديد" : "ابدأ الفحص"),
+                    Label(model.isScanningJunk ? AppLanguage.text("الفحص شغّال", "Scanning") : (model.junkScanned ? AppLanguage.text("افحص من جديد", "Scan again") : AppLanguage.text("ابدأ الفحص", "Start scan")),
                           systemImage: "magnifyingglass")
                 }
                 .buttonStyle(BrandButtonStyle()).disabled(model.isScanningJunk)
-                Button("راجع الملفات") { model.pane = .junk }.buttonStyle(GlassButtonStyle())
+                Button(AppLanguage.text("راجع الملفات", "Review files")) { model.pane = .junk }.buttonStyle(GlassButtonStyle())
             }
-            Text("النقل للسلة مش بيفرّغ مساحة القرص؛ المساحة بتفضل مستخدمة لحد حذف العنصر من السلة.")
+            Text(AppLanguage.text("النقل للسلة مش بيفرّغ مساحة القرص؛ المساحة بتفضل مستخدمة لحد حذف العنصر من السلة.", "Moving to Trash does not free disk space. Space remains used until items are deleted from Trash."))
                 .font(.caption).foregroundStyle(Theme.secondaryText)
             HStack(spacing: 6) {
-                Text("قراءة مساحة القرص:").font(.caption2)
-                Text(diskReadAt, format: .dateTime.hour().minute()).font(.caption2).monospacedDigit()
+                Text(AppLanguage.text("قراءة مساحة القرص:", "Disk capacity reading:")).font(.caption2)
+                Text(diskReadAt, format: .dateTime.hour().minute().locale(AppLanguage.locale)).font(.caption2).monospacedDigit()
                 Button { refreshDisk() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).accessibilityLabel("حدّث قراءة مساحة القرص")
+                    .buttonStyle(.borderless).accessibilityLabel(AppLanguage.text("حدّث قراءة مساحة القرص", "Refresh disk capacity"))
             }.foregroundStyle(Theme.secondaryText)
         }
     }
@@ -136,7 +136,7 @@ private struct SummaryCard: View {
                 IconTile(symbol: pane.symbol, tint: Theme.accent, size: 42).accessibilityHidden(true)
                     .scaleEffect(hovered && !reduceMotion ? 1.09 : 1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(pane.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                    Text(AppLanguage.localized(pane.title)).font(.body.weight(.semibold)).foregroundStyle(.primary)
                     Text(caption).font(.callout).foregroundStyle(Theme.secondaryText).lineLimit(2)
                 }
                 Spacer(minLength: 8)
@@ -182,26 +182,26 @@ struct JunkView: View {
                 Button {
                     Task { await model.scanJunk() }
                 } label: {
-                    Label(model.junkScanned ? "افحص تاني" : "افحص", systemImage: "magnifyingglass")
+                    Label(model.junkScanned ? AppLanguage.text("افحص تاني", "Scan again") : AppLanguage.text("افحص", "Scan"), systemImage: "magnifyingglass")
                 }
                 .buttonStyle(BrandButtonStyle()).disabled(model.isScanningJunk)
             }
             HStack(spacing: 12) {
                 ScanEvidencePill(evidence: evidence)
-                Text(evidence == .nothingFound ? "مفيش حاجة تتراجع في النتيجة دي." : "راجع الأسباب والاختيارات. النقل للسلة خطوة مستقلة.")
+                Text(evidence == .nothingFound ? AppLanguage.text("مفيش حاجة تتراجع في النتيجة دي.", "Nothing to review in this result.") : AppLanguage.text("راجع الأسباب والاختيارات. النقل للسلة خطوة مستقلة.", "Review reasons and selections. Moving to Trash is a separate step."))
                     .font(.caption).foregroundStyle(Theme.secondaryText)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 24).padding(.bottom, 12)
             ScanExclusionsView()
             ScanStatusView(scan: model.junkScan)
             if model.isScanningJunk {
-                ScanningView(text: "بنراجع الملفات في الأماكن المحددة…", count: model.junkScan.progress.inspected)
+                ScanningView(text: AppLanguage.text("بنراجع الملفات في الأماكن المحددة…", "Inspecting files in selected locations…"), count: model.junkScan.progress.inspected)
             } else if !model.junkScanned {
-                EmptyStateView(symbol: "doc.text.magnifyingglass", title: "خلّينا نشوف الموجود الأول",
-                               message: "ابدأ الفحص لعرض الكاش والسجلات وملفات التثبيت مع أسبابها، وبعدها راجع الاختيار قبل أي نقل.")
+                EmptyStateView(symbol: "doc.text.magnifyingglass", title: AppLanguage.text("خلّينا نشوف الموجود الأول", "See what is there first"),
+                               message: AppLanguage.text("ابدأ الفحص لعرض الكاش والسجلات وملفات التثبيت مع أسبابها، وبعدها راجع الاختيار قبل أي نقل.", "Scan to list cache, logs, and installers with their reasons. Review selections before any move."))
             } else if model.junkGroups.isEmpty {
-                EmptyStateView(symbol: "doc.text.magnifyingglass", title: "مفيش عناصر في النتيجة دي",
-                               message: evidence == .partial ? "فيه أماكن مقدرناش نقراها. راجع تفاصيل الفحص؛ النتيجة مش إجمالي الجهاز." : "الفحص ملقاش عناصر تنظيف في الأماكن اللي اتقرت. ده مش تقييم شامل لحالة الجهاز.")
+                EmptyStateView(symbol: "doc.text.magnifyingglass", title: AppLanguage.text("مفيش عناصر في النتيجة دي", "No items in this result"),
+                               message: evidence == .partial ? AppLanguage.text("فيه أماكن مقدرناش نقراها. راجع تفاصيل الفحص؛ النتيجة مش إجمالي الجهاز.", "Some locations could not be read. Review scan details. Results do not cover the entire Mac.") : AppLanguage.text("الفحص ملقاش عناصر تنظيف في الأماكن اللي اتقرت. ده مش تقييم شامل لحالة الجهاز.", "No cleanup items found in readable locations. This is not a complete assessment of your Mac."))
             } else {
                 GroupedChecklist(groups: model.junkGroups, selected: $model.junkSelected,
                                  selectionEnabled: evidence.hasCurrentResult)
@@ -235,21 +235,21 @@ struct LargeFilesView: View {
     private var reviewLocked: Bool { scanning || scanJob.isRestored || scanJob.scopeChanged }
 
     private let sizes = [50, 100, 500, 1000]
-    private let ages = [(0, "أي وقت"), (90, "أقدم من 3 شهور"), (180, "أقدم من 6 شهور"), (365, "أقدم من سنة"), (730, "أقدم من سنتين")]
+    private let ages = [(0, AppLanguage.text("أي وقت", "Any time")), (90, AppLanguage.text("أقدم من 3 شهور", "Older than 3 months")), (180, AppLanguage.text("أقدم من 6 شهور", "Older than 6 months")), (365, AppLanguage.text("أقدم من سنة", "Older than a year")), (730, AppLanguage.text("أقدم من سنتين", "Older than 2 years"))]
 
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .large) {
-                Button { Task { await scan() } } label: { Label("افحص", systemImage: "magnifyingglass") }
+                Button { Task { await scan() } } label: { Label(AppLanguage.text("افحص", "Scan"), systemImage: "magnifyingglass") }
                     .buttonStyle(BrandButtonStyle())
                     .disabled(scanning)
             }
             HStack(spacing: 16) {
-                Picker("الحجم", selection: $minMB) {
+                Picker(AppLanguage.text("الحجم", "Size"), selection: $minMB) {
                     ForEach(sizes, id: \.self) { Text($0 >= 1000 ? "+\($0 / 1000) GB" : "+\($0) MB").tag($0) }
                 }
                 .frame(width: 150).disabled(scanning)
-                Picker("آخر استخدام", selection: $age) {
+                Picker(AppLanguage.text("آخر استخدام", "Last used"), selection: $age) {
                     ForEach(ages, id: \.0) { Text($0.1).tag($0.0) }
                 }
                 .frame(width: 230).disabled(scanning)
@@ -258,12 +258,12 @@ struct LargeFilesView: View {
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
             if scanning {
-                ScanningView(text: "بلف على Desktop و Documents و Downloads و Movies و Music و Pictures…", count: scanJob.progress.inspected)
+                ScanningView(text: AppLanguage.text("بلف على Desktop و Documents و Downloads و Movies و Music و Pictures…", "Scanning Desktop, Documents, Downloads, Movies, Music, and Pictures…"), count: scanJob.progress.inspected)
             } else if !scanned {
-                EmptyStateView(symbol: "externaldrive", title: "دوّر على اللي واكل المساحة",
-                               message: "اختار الحجم والعمر ودوس افحص. مفيش حاجة بتتعلّم لوحدها هنا، انت اللي بتختار.")
+                EmptyStateView(symbol: "externaldrive", title: AppLanguage.text("دوّر على اللي واكل المساحة", "Find what is taking space"),
+                               message: AppLanguage.text("اختار الحجم والعمر ودوس افحص. مفيش حاجة بتتعلّم لوحدها هنا، انت اللي بتختار.", "Choose size and age, then scan. Nothing is selected automatically."))
             } else if items.isEmpty {
-                EmptyStateView(symbol: "checkmark.seal", title: "مفيش نتائج بالمواصفات دي", message: scanJob.report?.outcome == .partial ? "الفحص جزئي. راجع تفاصيل القراءة قبل تغيير الفلاتر." : "ده اللي ظهر في نطاق الفحص الحالي. جرّب حجم أصغر أو عمر أقل.")
+                EmptyStateView(symbol: "checkmark.seal", title: AppLanguage.text("مفيش نتائج بالمواصفات دي", "No results matching these filters"), message: scanJob.report?.outcome == .partial ? AppLanguage.text("الفحص جزئي. راجع تفاصيل القراءة قبل تغيير الفلاتر.", "Partial scan. Review reading details before changing filters.") : AppLanguage.text("ده اللي ظهر في نطاق الفحص الحالي. جرّب حجم أصغر أو عمر أقل.", "These are the results within the current scope. Try a smaller size or shorter age."))
             } else {
                 ItemChecklist(items: items, selected: $selected, selectionEnabled: !reviewLocked)
             }
@@ -310,10 +310,10 @@ struct DuplicatesView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .duplicates) {
-                Button { addFolder() } label: { Label("ضيف فولدر", systemImage: "folder.badge.plus") }
+                Button { addFolder() } label: { Label(AppLanguage.text("ضيف فولدر", "Add folder"), systemImage: "folder.badge.plus") }
                     .buttonStyle(GlassButtonStyle())
                     .disabled(scanning)
-                Button { Task { await scan() } } label: { Label("افحص", systemImage: "magnifyingglass") }
+                Button { Task { await scan() } } label: { Label(AppLanguage.text("افحص", "Scan"), systemImage: "magnifyingglass") }
                     .buttonStyle(BrandButtonStyle())
                     .disabled(scanning || roots.isEmpty)
             }
@@ -325,7 +325,7 @@ struct DuplicatesView: View {
                             Text(root.lastPathComponent)
                             Button { roots.removeAll { $0 == root } } label: { Image(systemName: "xmark.circle.fill") }
                                 .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(scanning)
-                                .accessibilityLabel("شيل مجلد \(root.lastPathComponent) من الفحص")
+                                .accessibilityLabel(AppLanguage.text("شيل مجلد \(root.lastPathComponent) من الفحص", "Remove folder \(root.lastPathComponent) from the scan"))
                         }
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Theme.glassFill, in: Capsule())
@@ -338,12 +338,12 @@ struct DuplicatesView: View {
             ScanExclusionsView()
             ScanStatusView(scan: scanJob)
             if scanning {
-                ScanningView(text: "بقارن الملفات بالحجم وبعدين بالـ SHA-256…", count: scanJob.progress.inspected)
+                ScanningView(text: AppLanguage.text("بقارن الملفات بالحجم وبعدين بالـ SHA-256…", "Comparing file sizes, then SHA-256 contents…"), count: scanJob.progress.inspected)
             } else if !scanned {
-                EmptyStateView(symbol: "square.on.square", title: "لاقي النسخ المكررة",
-                               message: "بنقارن محتوى الملفات نفسه مش الأسماء بس. أقدم نسخة في كل مجموعة بتفضل، ومينفعش تشيل كل النسخ.")
+                EmptyStateView(symbol: "square.on.square", title: AppLanguage.text("لاقي النسخ المكررة", "Find duplicate copies"),
+                               message: AppLanguage.text("بنقارن محتوى الملفات نفسه مش الأسماء بس. أقدم نسخة في كل مجموعة بتفضل، ومينفعش تشيل كل النسخ.", "File contents are compared, not just names. The oldest copy in each group is preserved. At least one copy must remain."))
             } else if groups.isEmpty {
-                EmptyStateView(symbol: "checkmark.seal", title: "ملقيناش تكرار في الفحص الحالي", message: scanJob.report?.outcome == .partial ? "الفحص جزئي. فيه أماكن أو ملفات مقدرناش نقراها." : "النتيجة تخص المجلدات والملفات اللي اتفحصت بس.")
+                EmptyStateView(symbol: "checkmark.seal", title: AppLanguage.text("ملقيناش تكرار في الفحص الحالي", "No duplicates found in this scan"), message: scanJob.report?.outcome == .partial ? AppLanguage.text("الفحص جزئي. فيه أماكن أو ملفات مقدرناش نقراها.", "Partial scan. Some locations or files could not be read.") : AppLanguage.text("النتيجة تخص المجلدات والملفات اللي اتفحصت بس.", "Results cover only the scanned folders and files."))
             } else {
                 GroupedChecklist(groups: groups, selected: $selected, expandedByDefault: true, selectionEnabled: !reviewLocked)
             }
@@ -368,11 +368,12 @@ struct DuplicatesView: View {
     private func validate() -> String? {
         let offending = groups.filter { g in g.items.allSatisfy { selected.contains($0.id) } }
         guard let first = offending.first else { return nil }
-        return "اخترت كل نسخ \"\(first.title)\". لازم تسيب نسخة واحدة على الأقل في كل مجموعة."
+        return AppLanguage.text("اخترت كل نسخ \"\(first.title)\". لازم تسيب نسخة واحدة على الأقل في كل مجموعة.", "Every copy of \"\(first.title)\" is selected. Keep at least one copy in each group.")
     }
 
     private func addFolder() {
         let panel = NSOpenPanel()
+        panel.prompt = AppLanguage.text("اختار", "Choose")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
@@ -404,7 +405,7 @@ struct TrashView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .trash) {
-                Button { Task { await model.refreshTrash() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(model.trashScan.isRunning)
+                Button { Task { await model.refreshTrash() } } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }.disabled(model.trashScan.isRunning)
             }
             ScanStatusView(scan: model.trashScan)
             VStack(spacing: 18) {
@@ -415,15 +416,15 @@ struct TrashView: View {
                 if model.trashScan.isRunning {
                     ProgressView()
                 } else if model.trashScan.report?.outcome == .cancelled {
-                    Text("قياس حجم السلة اتلغى؛ تقدر تعيده من تحديث.")
+                    Text(AppLanguage.text("قياس حجم السلة اتلغى؛ تقدر تعيده من تحديث.", "Trash measurement cancelled. Use Refresh to try again."))
                 } else if let size = model.trashSize {
                     Text(size.bytes).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                    Text("حجم سلة المهملات دلوقتي").foregroundStyle(.secondary)
+                    Text(AppLanguage.text("حجم سلة المهملات دلوقتي", "Current Trash size")).foregroundStyle(.secondary)
                 } else if model.trashChecked {
-                    Text("مش قادر أقرا حجم السلة").font(.title3.bold())
-                    Text("macOS بيحمي السلة. علشان نعرض حجمها، ادّي Sweeply صلاحية Full Disk Access من System Settings ← Privacy & Security. التفريغ بيشتغل من غيرها.")
+                    Text(AppLanguage.text("مش قادر أقرا حجم السلة", "Could not read Trash size")).font(.title3.bold())
+                    Text(AppLanguage.text("macOS بيحمي السلة. علشان نعرض حجمها، ادّي Sweeply صلاحية Full Disk Access من System Settings ← Privacy & Security. التفريغ بيشتغل من غيرها.", "macOS protects Trash. To display its size, grant Sweeply Full Disk Access in System Settings, then Privacy & Security. Emptying Trash works without it."))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 460)
-                    Button("افتح إعدادات الخصوصية") {
+                    Button(AppLanguage.text("افتح إعدادات الخصوصية", "Open privacy settings")) {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                             NSWorkspace.shared.open(url)
                         }
@@ -432,8 +433,8 @@ struct TrashView: View {
                     ProgressView()
                 }
                 HStack(spacing: 12) {
-                    Button { TrashService.revealTrash() } label: { Label("افتح السلة في Finder", systemImage: "folder") }
-                    Button(role: .destructive) { confirmEmpty = true } label: { Label("فضّي السلة", systemImage: "trash.slash") }
+                    Button { TrashService.revealTrash() } label: { Label(AppLanguage.text("افتح السلة في Finder", "Open Trash in Finder"), systemImage: "folder") }
+                    Button(role: .destructive) { confirmEmpty = true } label: { Label(AppLanguage.text("فضّي السلة", "Empty Trash"), systemImage: "trash.slash") }
                         .buttonStyle(BrandButtonStyle())
                         .disabled(model.trashSize == 0)
                 }
@@ -446,17 +447,17 @@ struct TrashView: View {
             if phase == .active && !model.trashScan.isRunning { Task { await model.refreshTrash() } }
         }
         .onDisappear { model.trashScan.cancel() }
-        .alert("تفضّي السلة نهائيًا؟", isPresented: $confirmEmpty) {
-            Button("فضّيها نهائيًا", role: .destructive) {
+        .alert(AppLanguage.text("تفضّي السلة نهائيًا؟", "Permanently empty Trash?"), isPresented: $confirmEmpty) {
+            Button(AppLanguage.text("فضّيها نهائيًا", "Empty permanently"), role: .destructive) {
                 errorText = TrashService.emptyTrash()
                 Task { await model.refreshTrash() }
             }
-            Button("إلغاء", role: .cancel) {}
+            Button(AppLanguage.text("إلغاء", "Cancel"), role: .cancel) {}
         } message: {
-            Text("دي الخطوة الوحيدة في Sweeply اللي بتمسح نهائي. أي حاجة في السلة مش هترجع تاني.")
+            Text(AppLanguage.text("دي الخطوة الوحيدة في Sweeply اللي بتمسح نهائي. أي حاجة في السلة مش هترجع تاني.", "This is Sweeply's permanent-deletion step. Items deleted from Trash cannot be restored."))
         }
-        .alert("حصلت مشكلة", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-            Button("تمام", role: .cancel) {}
+        .alert(AppLanguage.text("حصلت مشكلة", "A problem occurred"), isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+            Button(AppLanguage.text("تمام", "OK"), role: .cancel) {}
         } message: {
             Text(errorText ?? "")
         }

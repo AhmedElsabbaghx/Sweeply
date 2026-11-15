@@ -10,9 +10,9 @@ struct ScanIssue: Identifiable, Sendable, Codable {
 
     var title: String {
         switch kind {
-        case .permission: "محتاج إذن للقراءة"
-        case .missing: "المسار مش موجود"
-        case .io: "تعذرت قراءة العنصر"
+        case .permission: AppLanguage.text("محتاج إذن للقراءة", "Read permission needed")
+        case .missing: AppLanguage.text("المسار مش موجود", "Path missing")
+        case .io: AppLanguage.text("تعذرت قراءة العنصر", "Could not read item")
         }
     }
 }
@@ -30,7 +30,7 @@ struct ScanCoverageScope: Sendable, Codable {
 }
 
 struct ScanProgress: Sendable, Codable {
-    var phase = "بجهّز الفحص…"
+    var phase = AppLanguage.text("بجهّز الفحص…", "Preparing scan…")
     var inspected = 0
     var issueCount = 0
     var issues: [ScanIssue] = []

@@ -46,13 +46,13 @@ struct JournalEntry: Identifiable, Codable, Sendable {
 
     var statusTitle: String {
         switch status {
-        case .planned: "العملية محتاجة مراجعة — قد تكون اتقطعت"
-        case .moved: "اتنقل للسلة"
-        case .failed: "متنقلش"
-        case .restoring: "الاسترجاع محتاج مراجعة — قد يكون اتقطع"
-        case .restored: "اترجع"
-        case .untracked: "اتنقل؛ الاسترجاع التلقائي غير متاح"
-        case .serviceStopped: "الخدمة وقفت واتلغى تسجيلها؛ ده مش نقل ملف"
+        case .planned: AppLanguage.text("العملية محتاجة مراجعة — قد تكون اتقطعت", "Review required — operation may have been interrupted")
+        case .moved: AppLanguage.text("اتنقل للسلة", "Moved to Trash")
+        case .failed: AppLanguage.text("متنقلش", "Not moved")
+        case .restoring: AppLanguage.text("الاسترجاع محتاج مراجعة — قد يكون اتقطع", "Review restore — it may have been interrupted")
+        case .restored: AppLanguage.text("اترجع", "Restored")
+        case .untracked: AppLanguage.text("اتنقل؛ الاسترجاع التلقائي غير متاح", "Moved; automatic recovery unavailable")
+        case .serviceStopped: AppLanguage.text("الخدمة وقفت واتلغى تسجيلها؛ ده مش نقل ملف", "Service stopped and unregistered. No file was moved by this event.")
         }
     }
 }
@@ -65,10 +65,10 @@ enum JournalTrashPresence: Equatable {
     var blocksDirectRestore: Bool { self == .missing || self == .changed }
     var message: String {
         switch self {
-        case .matching: "موجود في مكانه المسجل بالسلة؛ هنراجع هويته تاني قبل الاسترجاع."
-        case .missing: "مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف خارج سويبلي. واقعة النقل محفوظة في السجل."
-        case .changed: "العنصر في مسار السلة اتغيّر؛ استرجاعه مقفول لحماية ملفاتك."
-        case .unreadable: "مش قادرين نتحقق من وجود العنصر في السلة بسبب الوصول؛ ده مش دليل إنه اتحذف."
+        case .matching: AppLanguage.text("موجود في مكانه المسجل بالسلة؛ هنراجع هويته تاني قبل الاسترجاع.", "Present at the recorded Trash location. Identity is checked again before restoration.")
+        case .missing: AppLanguage.text("مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف خارج سويبلي. واقعة النقل محفوظة في السجل.", "Absent from its recorded Trash path. It may have been moved or deleted outside Sweeply. The transfer event is retained.")
+        case .changed: AppLanguage.text("العنصر في مسار السلة اتغيّر؛ استرجاعه مقفول لحماية ملفاتك.", "Item at the Trash path changed. Restoration is blocked to protect your files.")
+        case .unreadable: AppLanguage.text("مش قادرين نتحقق من وجود العنصر في السلة بسبب الوصول؛ ده مش دليل إنه اتحذف.", "Trash presence could not be verified due to access restrictions. This does not prove deletion.")
         }
     }
 
@@ -125,10 +125,10 @@ struct CleanupSessionSummary: Identifiable {
             || entries.contains { $0.status == .planned || $0.status == .restoring || $0.status == .untracked }
     }
     var title: String {
-        if needsReview { return "عملية محتاجة مراجعة" }
-        if count(.failed) > 0 || count(.needsAdministrator) > 0 || count(.skipped) > 0 { return "نتيجة جزئية للعملية" }
-        if count(.moved) > 0 { return "نقل للسلة ضمن العناصر المسجلة" }
-        return "مفيش نقل ملفات مؤكد"
+        if needsReview { return AppLanguage.text("عملية محتاجة مراجعة", "Operation needs review") }
+        if count(.failed) > 0 || count(.needsAdministrator) > 0 || count(.skipped) > 0 { return AppLanguage.text("نتيجة جزئية للعملية", "Partial operation result") }
+        if count(.moved) > 0 { return AppLanguage.text("نقل للسلة ضمن العناصر المسجلة", "Moved to Trash within recorded items") }
+        return AppLanguage.text("مفيش نقل ملفات مؤكد", "No confirmed file move")
     }
     var unjournaledItems: [CleanupSessionItem] {
         let paths = Set(entries.filter { !$0.isServiceAction }.map { $0.originalURL.standardizedFileURL.path })
@@ -193,7 +193,7 @@ struct JournalError: LocalizedError {
 }
 
 struct UncertainAdminRestore: LocalizedError {
-    var errorDescription: String? { "نتيجة الاسترجاع غير مؤكدة؛ راجع السجل والمسارين قبل إعادة المحاولة." }
+    var errorDescription: String? { AppLanguage.text("نتيجة الاسترجاع غير مؤكدة؛ راجع السجل والمسارين قبل إعادة المحاولة.", "Restore outcome uncertain. Review History and both paths before retrying.") }
 }
 
 struct RestoreResult: Sendable {
@@ -201,7 +201,7 @@ struct RestoreResult: Sendable {
     let warning: String?
 
     var message: String {
-        "اترجع العنصر باسم: " + destination.lastPathComponent
+        AppLanguage.text("اترجع العنصر باسم: ", "Restored as: ") + destination.lastPathComponent
             + (warning.map { "\n\n" + $0 } ?? "")
     }
 }
@@ -226,7 +226,7 @@ final class OperationJournal: @unchecked Sendable {
 
     func beginSession(_ items: [CleanItem], id: UUID) throws {
         try locked {
-            guard try !Self.exists(sessionFile(id)) else { throw JournalError(text: "ملخص العملية موجود بالفعل؛ مش هنستبدله.") }
+            guard try !Self.exists(sessionFile(id)) else { throw JournalError(text: AppLanguage.text("ملخص العملية موجود بالفعل؛ مش هنستبدله.", "Operation summary already exists. It will not be replaced.")) }
             let normalized = Set(FileActionValidator.normalized(items).map { $0.url.standardizedFileURL.path })
             var seen = Set<String>()
             let selected = items.compactMap { item -> CleanupSessionItem? in
@@ -234,7 +234,7 @@ final class OperationJournal: @unchecked Sendable {
                 guard seen.insert(path).inserted else { return nil }
                 let included = normalized.contains(path)
                 return .init(url: item.url, size: max(0, item.size), outcome: included ? .unresolved : .skipped,
-                             reason: included ? nil : "داخل عنصر أب محدد؛ مش هننقله مرتين.")
+                             reason: included ? nil : AppLanguage.text("داخل عنصر أب محدد؛ مش هننقله مرتين.", "Inside a selected parent item. It will not be moved twice."))
             }
             let now = Date()
             try saveSession(.init(schemaVersion: 1, id: id, createdAt: now, updatedAt: now,
@@ -253,9 +253,9 @@ final class OperationJournal: @unchecked Sendable {
                 let path = record.items[index].id
                 if let reason = uncertainty[path] { record.items[index].outcome = .uncertain; record.items[index].reason = reason }
                 else if moved.contains(path) { record.items[index].outcome = .moved; record.items[index].reason = nil }
-                else if needsAdmin.contains(path) { record.items[index].outcome = .needsAdministrator; record.items[index].reason = "النقل محتاج صلاحية المدير؛ لسه متنقلش." }
+                else if needsAdmin.contains(path) { record.items[index].outcome = .needsAdministrator; record.items[index].reason = AppLanguage.text("النقل محتاج صلاحية المدير؛ لسه متنقلش.", "Administrator authorization needed. Item has not moved.") }
                 else if let reason = failures[path] { record.items[index].outcome = .failed; record.items[index].reason = reason }
-                else { record.items[index].outcome = .unresolved; record.items[index].reason = "مفيش نتيجة مسجلة للعنصر؛ راجع مكانه قبل أي محاولة تانية." }
+                else { record.items[index].outcome = .unresolved; record.items[index].reason = AppLanguage.text("مفيش نتيجة مسجلة للعنصر؛ راجع مكانه قبل أي محاولة تانية.", "No outcome recorded for this item. Review its location before another attempt.") }
             }
             record.finished = true; record.updatedAt = Date(); record.warnings = result.warnings
             try saveSession(record)
@@ -275,7 +275,7 @@ final class OperationJournal: @unchecked Sendable {
             var record = try readSession(id)
             for index in record.items.indices where record.items[index].outcome == .needsAdministrator {
                 record.items[index].outcome = .skipped
-                record.items[index].reason = "اتخطّى بطلبك؛ طلب صلاحية المدير ما اتنفّذش."
+                record.items[index].reason = AppLanguage.text("اتخطّى بطلبك؛ طلب صلاحية المدير ما اتنفّذش.", "Skipped at your request. Administrator authorization was not requested.")
             }
             record.updatedAt = Date()
             try saveSession(record)
@@ -288,7 +288,7 @@ final class OperationJournal: @unchecked Sendable {
     private func readSession(_ id: UUID) throws -> CleanupSessionRecord {
         let record = try JSONDecoder().decode(CleanupSessionRecord.self, from: Data(contentsOf: sessionFile(id)))
         guard record.schemaVersion == 1, record.id == id, Set(record.items.map(\.id)).count == record.items.count else {
-            throw JournalError(text: "ملخص العملية غير مقروء؛ السجلات الأصلية محفوظة.")
+            throw JournalError(text: AppLanguage.text("ملخص العملية غير مقروء؛ السجلات الأصلية محفوظة.", "Operation summary unreadable. Original records are preserved."))
         }
         return record
     }
@@ -317,11 +317,11 @@ final class OperationJournal: @unchecked Sendable {
             let observed = destination.flatMap { try? FileSnapshot.read($0) }
             // Never offer restore for an unrelated file that replaced the returned destination.
             if let observed, entry.originalSnapshot?.matchesTrashSnapshot(observed) != true {
-                throw JournalError(text: "هوية وجهة السلة مختلفة عن العنصر المراجع؛ الاسترجاع التلقائي متوقف.")
+                throw JournalError(text: AppLanguage.text("هوية وجهة السلة مختلفة عن العنصر المراجع؛ الاسترجاع التلقائي متوقف.", "Trash destination identity differs from the reviewed item. Automatic restoration is blocked."))
             }
             entry.trashSnapshot = observed
             entry.status = entry.trashSnapshot == nil ? .untracked : .moved
-            if entry.trashSnapshot == nil { entry.message = "اتنقل للسلة، لكن مقدرناش نحفظ وجهة مؤكدة للاسترجاع." }
+            if entry.trashSnapshot == nil { entry.message = AppLanguage.text("اتنقل للسلة، لكن مقدرناش نحفظ وجهة مؤكدة للاسترجاع.", "Moved to Trash, but a confirmed recovery destination could not be saved.") }
         }
     }
 
@@ -340,7 +340,7 @@ final class OperationJournal: @unchecked Sendable {
         let id = try plan(item, batchID: batchID)
         try update(id) { entry in
             entry.serviceAction = true
-            entry.message = "إيقاف خدمة: " + service.label + "؛ الاسترجاع للسلة بيرجّع الملف فقط، مش تسجيل الخدمة."
+            entry.message = AppLanguage.text("إيقاف خدمة: ", "Service stop: ") + service.label + AppLanguage.text("؛ الاسترجاع للسلة بيرجّع الملف فقط، مش تسجيل الخدمة.", "; file restoration does not register the service.")
         }
         return id
     }
@@ -361,7 +361,7 @@ final class OperationJournal: @unchecked Sendable {
             var unreadable = 0
             for file in files where file.pathExtension == "json" {
                 do {
-                    guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { throw JournalError(text: "اسم سجل غير معروف") }
+                    guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { throw JournalError(text: AppLanguage.text("اسم سجل غير معروف", "Unrecognized record name")) }
                     entries.append(try read(id))
                 } catch { unreadable += 1 }
             }
@@ -370,7 +370,7 @@ final class OperationJournal: @unchecked Sendable {
             do {
                 for file in try FS.fm.contentsOfDirectory(at: sessionDirectory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) where file.pathExtension == "json" {
                     do {
-                        guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { throw JournalError(text: "اسم ملخص غير معروف") }
+                        guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { throw JournalError(text: AppLanguage.text("اسم ملخص غير معروف", "Unrecognized summary name")) }
                         sessions.append(try readSession(id))
                     } catch { unreadable += 1 }
                 }
@@ -389,16 +389,16 @@ final class OperationJournal: @unchecked Sendable {
             _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
             let prepared = folder.appendingPathComponent(trash.lastPathComponent)
             guard entry.serviceRecoveryURL.map({ $0.isFileURL && $0.path == prepared.path }) ?? true else {
-                throw JournalError(text: "مسار الاسترجاع المسجل غير مطابق لمجلد الخدمة.")
+                throw JournalError(text: AppLanguage.text("مسار الاسترجاع المسجل غير مطابق لمجلد الخدمة.", "Recorded restore path does not match the service folder."))
             }
             guard try Self.exists(prepared) else { return false }
             guard try !Self.exists(trash) else {
-                throw JournalError(text: "فيه عنصر في مسار السلة كمان؛ راجع المسارين قبل الاسترجاع.")
+                throw JournalError(text: AppLanguage.text("فيه عنصر في مسار السلة كمان؛ راجع المسارين قبل الاسترجاع.", "An item also exists at the Trash path. Review both locations before restoring."))
             }
             guard snapshot.matchesTrashItem(prepared),
                   let digest = entry.serviceContentDigest,
                   try SystemServiceCapability.contentDigest(CleanItem(url: prepared, size: entry.size, snapshot: snapshot)) == digest else {
-                throw JournalError(text: "مجلد الاسترجاع فيه ملف مختلف عن الملف المسجّل. راجعه في فايندر.")
+                throw JournalError(text: AppLanguage.text("مجلد الاسترجاع فيه ملف مختلف عن الملف المسجّل. راجعه في فايندر.", "Recovery folder contains a different file from the recorded one. Review it in Finder."))
             }
             return true
         }
@@ -409,7 +409,7 @@ final class OperationJournal: @unchecked Sendable {
             var entry = try read(id)
             guard entry.serviceContentDigest != nil,
                   let file = entry.verifiedServiceTrashURL(in: FS.home.appendingPathComponent(".Trash")) else {
-                throw JournalError(text: "ملف الخدمة غير متاح للتجهيز من السجل.")
+                throw JournalError(text: AppLanguage.text("ملف الخدمة غير متاح للتجهيز من السجل.", "Service file unavailable for recovery preparation from this record."))
             }
             let folder = SystemServiceCapability.recoveryFolder(home: FS.home, id: id)
             var ancestor = folder
@@ -417,7 +417,7 @@ final class OperationJournal: @unchecked Sendable {
                 if try Self.exists(ancestor) {
                     guard ancestor.path == ancestor.resolvingSymlinksInPath().path,
                           (try? FileSnapshot.read(ancestor))?.isDirectory == true else {
-                        throw JournalError(text: "مسار مجلد الاسترجاع اتغيّر.")
+                        throw JournalError(text: AppLanguage.text("مسار مجلد الاسترجاع اتغيّر.", "Recovery folder path changed."))
                     }
                 }
                 ancestor.deleteLastPathComponent()
@@ -425,7 +425,7 @@ final class OperationJournal: @unchecked Sendable {
             try FS.fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
             guard try !Self.exists(folder.appendingPathComponent(file.lastPathComponent)) else {
-                throw JournalError(text: "فيه ملف بالاسم ده في مجلد الاسترجاع. راجعه قبل أي نقل.")
+                throw JournalError(text: AppLanguage.text("فيه ملف بالاسم ده في مجلد الاسترجاع. راجعه قبل أي نقل.", "A file with this name exists in the recovery folder. Review it before moving anything."))
             }
             entry.serviceRecoveryURL = folder.appendingPathComponent(file.lastPathComponent)
             entry.updatedAt = Date()
@@ -457,15 +457,15 @@ final class OperationJournal: @unchecked Sendable {
         try locked {
             var entry = try read(id)
             if let reviewed, !reviewed.matches(entry) {
-                throw JournalError(text: "سجل العنصر اتغير بعد مراجعة الجلسة؛ راجعه من جديد قبل الاسترجاع.")
+                throw JournalError(text: AppLanguage.text("سجل العنصر اتغير بعد مراجعة الجلسة؛ راجعه من جديد قبل الاسترجاع.", "The item record changed after session review. Review again before restoring."))
             }
-            guard entry.originalURL.isFileURL else { throw JournalError(text: "مسار الاسترجاع غير مدعوم.") }
+            guard entry.originalURL.isFileURL else { throw JournalError(text: AppLanguage.text("مسار الاسترجاع غير مدعوم.", "Unsupported recovery path.")) }
             guard entry.canRestore, let trash = entry.trashURL, let snapshot = entry.trashSnapshot else {
-                throw JournalError(text: "السجل ده مفيهوش عنصر مؤكَّد قابل للاسترجاع.")
+                throw JournalError(text: AppLanguage.text("السجل ده مفيهوش عنصر مؤكَّد قابل للاسترجاع.", "This record has no confirmed restorable item."))
             }
             guard trash.isFileURL, trashRoot.isFileURL, trash.standardizedFileURL.resolvingSymlinksInPath() != trashRoot.standardizedFileURL.resolvingSymlinksInPath(),
                   FileActionValidator.covers(trashRoot, trash), !snapshot.isSymbolicLink else {
-                throw JournalError(text: "مسار عنصر السلة غير صالح للاسترجاع.")
+                throw JournalError(text: AppLanguage.text("مسار عنصر السلة غير صالح للاسترجاع.", "Invalid Trash item path for restoration."))
             }
             let source: URL
             let recoveryFolder: URL?
@@ -473,7 +473,7 @@ final class OperationJournal: @unchecked Sendable {
                 guard move != nil, entry.isSystemServiceMove, entry.serviceContentDigest != nil,
                       trash.deletingLastPathComponent().standardizedFileURL.path == trashRoot.standardizedFileURL.path,
                       try !Self.exists(trash) else {
-                    throw JournalError(text: "انقل نفس ملف الخدمة من السلة لمجلد الاسترجاع الأول.")
+                    throw JournalError(text: AppLanguage.text("انقل نفس ملف الخدمة من السلة لمجلد الاسترجاع الأول.", "Move the original service file from Trash to the recovery folder first."))
                 }
                 let folder = SystemServiceCapability.recoveryFolder(home: FS.home, id: id)
                 _ = try SystemServiceCapability.recoveryFolderSnapshot(folder, home: FS.home, uid: getuid())
@@ -485,8 +485,8 @@ final class OperationJournal: @unchecked Sendable {
             }
             guard snapshot.matchesTrashItem(source) else {
                 throw JournalError(text: fromServiceRecovery
-                    ? "مجلد الاسترجاع مفيهوش نفس الملف المسجل. انقل الملف نفسه من فايندر."
-                    : "عنصر السلة اختفى أو اتغير، أو السلة اتفضت. مقدرناش نسترجعه تلقائيًا.")
+                    ? AppLanguage.text("مجلد الاسترجاع مفيهوش نفس الملف المسجل. انقل الملف نفسه من فايندر.", "The recovery folder does not contain the recorded original. Move the same file through Finder.")
+                    : AppLanguage.text("عنصر السلة اختفى أو اتغير، أو السلة اتفضت. مقدرناش نسترجعه تلقائيًا.", "Trash item disappeared, changed, or was deleted. Automatic restoration failed."))
             }
             func restorationPolicy(_ destination: URL) -> String? {
                 if let proof = entry.originalUninstallProof, proof.match == .service {
@@ -500,7 +500,7 @@ final class OperationJournal: @unchecked Sendable {
             guard parent == parent.resolvingSymlinksInPath(),
                   let parentSnapshot = try? FileSnapshot.read(parent),
                   parentSnapshot.mode & UInt16(S_IFMT) == UInt16(S_IFDIR) else {
-                throw JournalError(text: "الفولدر الأصلي مش متاح أو مساره اتغير. راجع المسار قبل الاسترجاع.")
+                throw JournalError(text: AppLanguage.text("الفولدر الأصلي مش متاح أو مساره اتغير. راجع المسار قبل الاسترجاع.", "Original folder is unavailable or its path changed. Review the path before restoring."))
             }
             var destination = entry.originalURL
             var suffix = 1
@@ -510,20 +510,20 @@ final class OperationJournal: @unchecked Sendable {
                 let name = stem + " (restored \(suffix))" + (ext.isEmpty ? "" : "." + ext)
                 destination = parent.appendingPathComponent(name)
                 suffix += 1
-                guard suffix < 10_000 else { throw JournalError(text: "مقدرناش نختار اسم جديد للاسترجاع.") }
+                guard suffix < 10_000 else { throw JournalError(text: AppLanguage.text("مقدرناش نختار اسم جديد للاسترجاع.", "Could not choose an unused restore name.")) }
             }
             let expectedTrashRoot = trashRoot.standardizedFileURL.resolvingSymlinksInPath()
             func validateRestorePaths() throws {
                 guard trashRoot.standardizedFileURL.resolvingSymlinksInPath() == expectedTrashRoot,
                       FileActionValidator.covers(trashRoot, trash), snapshot.matchesTrashItem(source) else {
-                    throw JournalError(text: "عنصر السلة أو مساره اتغير أثناء المراجعة.")
+                    throw JournalError(text: AppLanguage.text("عنصر السلة أو مساره اتغير أثناء المراجعة.", "Trash item or path changed during review."))
                 }
                 if let recoveryFolder {
                     _ = try SystemServiceCapability.recoveryFolderSnapshot(recoveryFolder, home: FS.home, uid: getuid())
-                    guard try !Self.exists(trash) else { throw JournalError(text: "ظهر ملف في مكان السلة المسجل. راجع المسارين.") }
+                    guard try !Self.exists(trash) else { throw JournalError(text: AppLanguage.text("ظهر ملف في مكان السلة المسجل. راجع المسارين.", "A file appeared at the recorded Trash location. Review both paths.")) }
                 }
                 if ExclusionPolicy.current.blocksAction(trash) || ExclusionPolicy.current.blocksAction(source) {
-                    throw JournalError(text: "عنصر السلة مستثنى؛ الاسترجاع متوقف لحماية الاستثناء.")
+                    throw JournalError(text: AppLanguage.text("عنصر السلة مستثنى؛ الاسترجاع متوقف لحماية الاستثناء.", "Trash item excluded. Restoration is blocked to preserve the exclusion."))
                 }
                 if let reason = restorationPolicy(entry.originalURL) { throw JournalError(text: reason) }
                 // The conflict name can have its own exclusion, independently of the original name.
@@ -531,14 +531,14 @@ final class OperationJournal: @unchecked Sendable {
                 guard parent == parent.resolvingSymlinksInPath(),
                       let currentParent = try? FileSnapshot.read(parent), currentParent.isDirectory,
                       currentParent.identityKey == parentSnapshot.identityKey, currentParent.mode == parentSnapshot.mode else {
-                    throw JournalError(text: "الفولدر الأصلي اتغير أثناء المراجعة؛ الاسترجاع متوقف.")
+                    throw JournalError(text: AppLanguage.text("الفولدر الأصلي اتغير أثناء المراجعة؛ الاسترجاع متوقف.", "Original folder changed during review. Restoration is blocked."))
                 }
             }
             try validateRestorePaths()
             entry.status = .restoring; entry.updatedAt = Date()
             entry.restoreSourceURL = source
             entry.restoreDestinationURL = destination
-            entry.message = fromServiceRecovery ? "مكان ملف الخدمة قبل طلب الصلاحية " + source.path : nil
+            entry.message = fromServiceRecovery ? AppLanguage.text("مكان ملف الخدمة قبل طلب الصلاحية ", "Service-file location before authorization ") + source.path : nil
             try save(entry)
             do {
                 // Recheck immediately before the OS operation. moveItem never overwrites a conflict.
@@ -555,7 +555,7 @@ final class OperationJournal: @unchecked Sendable {
                 // A mover can fail after it acted. Only an unchanged source proves refusal.
                 guard snapshot.matchesTrashItem(source) else { throw UncertainAdminRestore() }
                 entry.status = .moved
-                entry.message = error.localizedDescription + (fromServiceRecovery ? "\nمسار الاسترجاع " + source.path : "")
+                entry.message = error.localizedDescription + (fromServiceRecovery ? AppLanguage.text("\nمسار الاسترجاع ", "\nRestore destination ") + source.path : "")
                 entry.updatedAt = Date()
                 try? save(entry)
                 throw error
@@ -566,7 +566,7 @@ final class OperationJournal: @unchecked Sendable {
                 // Do not move it back or report an OS restore failure. The durable restoring
                 // checkpoint remains uncertain and cannot automatically retry the completed move.
                 return RestoreResult(destination: destination, warning:
-                    "العنصر اترجع فعلًا، لكن تحديث سجل الاسترجاع فشل. راجع المسار ده قبل أي محاولة تانية: "
+                    AppLanguage.text("العنصر اترجع فعلًا، لكن تحديث سجل الاسترجاع فشل. راجع المسار ده قبل أي محاولة تانية: ", "The item was restored, but its journal update failed. Review this path before another attempt: ")
                     + destination.path + "\n" + error.localizedDescription)
             }
             return RestoreResult(destination: destination, warning: nil)
@@ -594,8 +594,8 @@ final class OperationJournal: @unchecked Sendable {
             }
             guard item.snapshot?.matchesTrashItem(source) == true else { throw UncertainAdminRestore() }
             let fallback = fromServiceRecovery
-                ? "الاسترجاع متنفذش؛ الملف لسه في مجلد الاسترجاع."
-                : "الاسترجاع متنفذش؛ العنصر لسه في السلة."
+                ? AppLanguage.text("الاسترجاع متنفذش؛ الملف لسه في مجلد الاسترجاع.", "Restoration did not run. The file remains in the recovery folder.")
+                : AppLanguage.text("الاسترجاع متنفذش؛ العنصر لسه في السلة.", "Restoration did not run. The item remains in Trash.")
             throw JournalError(text: reply.error ?? fallback)
         })
     }
@@ -605,7 +605,7 @@ final class OperationJournal: @unchecked Sendable {
     }
     private func read(_ id: UUID) throws -> JournalEntry {
         let entry = try JSONDecoder().decode(JournalEntry.self, from: Data(contentsOf: file(id)))
-        guard entry.schemaVersion == 1, entry.id == id else { throw JournalError(text: "صيغة سجل غير مدعومة؛ السجل محفوظ للمراجعة.") }
+        guard entry.schemaVersion == 1, entry.id == id else { throw JournalError(text: AppLanguage.text("صيغة سجل غير مدعومة؛ السجل محفوظ للمراجعة.", "Unsupported record format. The record is preserved for review.")) }
         return entry
     }
     private func save(_ entry: JournalEntry) throws {

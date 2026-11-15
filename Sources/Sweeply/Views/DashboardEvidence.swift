@@ -19,15 +19,15 @@ enum DashboardEvidence: Equatable {
     }
     var title: String {
         switch self {
-        case .initial: "جاهز للفحص"
-        case .scanning: "الفحص شغّال"
-        case .stopping: "بنوقف بأمان"
-        case .historical: "نتيجة محفوظة"
-        case .scopeChanged: "النطاق اتغيّر"
-        case .partial: "نتيجة جزئية"
-        case .completed: "جاهز للمراجعة"
-        case .nothingFound: "مفيش عناصر للمراجعة"
-        case .cancelled: "الفحص اتلغى"
+        case .initial: AppLanguage.text("جاهز للفحص", "Ready to scan")
+        case .scanning: AppLanguage.text("الفحص شغّال", "Scanning")
+        case .stopping: AppLanguage.text("بنوقف بأمان", "Stopping safely")
+        case .historical: AppLanguage.text("نتيجة محفوظة", "Saved result")
+        case .scopeChanged: AppLanguage.text("النطاق اتغيّر", "Scope changed")
+        case .partial: AppLanguage.text("نتيجة جزئية", "Partial result")
+        case .completed: AppLanguage.text("جاهز للمراجعة", "Ready to review")
+        case .nothingFound: AppLanguage.text("مفيش عناصر للمراجعة", "No items to review")
+        case .cancelled: AppLanguage.text("الفحص اتلغى", "Scan cancelled")
         }
     }
     var symbol: String {
@@ -45,22 +45,22 @@ enum DashboardEvidence: Equatable {
     var showsMeasuredBytes: Bool { hasCurrentResult || self == .nothingFound || self == .historical || self == .scopeChanged }
     var measurementLabel: String {
         switch self {
-        case .historical, .scopeChanged: "حجم في النتيجة السابقة"
-        case .partial: "حجم اللي قدرنا نقراه"
-        default: "مقاس خلال الفحص"
+        case .historical, .scopeChanged: AppLanguage.text("حجم في النتيجة السابقة", "Size in previous result")
+        case .partial: AppLanguage.text("حجم اللي قدرنا نقراه", "Size of readable items")
+        default: AppLanguage.text("مقاس خلال الفحص", "Measured during scan")
         }
     }
     var message: String {
         switch self {
-        case .initial: "نراجع الكاش والسجلات وملفات التثبيت. إنت بتراجع الاختيار قبل أي نقل للسلة."
-        case .scanning: "بنقرأ الملفات في النطاق المحدد. تقدم الفحص بعدد العناصر، من غير نسبة اكتمال تقديرية."
-        case .stopping: "مستنيين القراءة الحالية ترجع؛ مفيش ملفات بتتنقل أثناء الفحص."
-        case .historical: "الاختيار مقفول في النتيجة المحفوظة؛ الملفات ممكن تكون اتغيّرت. افحص من جديد، وبعد ما يخلص راجع العناصر المتاحة واختار بنفسك."
-        case .scopeChanged: "الاستثناءات اتغيّرت. افحص تاني قبل مراجعة أي نقل."
-        case .partial: "النتيجة بتغطي اللي اتقرا بس. راجع الأماكن غير المقروءة قبل الاختيار."
-        case .completed: "الفحص خلص في الأماكن المحددة. راجع الأسباب والاختيارات قبل ما تقرر."
-        case .nothingFound: "الفحص ملقاش عناصر تنظيف في الأماكن المحددة. ده مش تقييم شامل لحالة الجهاز."
-        case .cancelled: "النتيجة غير المكتملة مش متاحة للتنظيف. تقدر تبدأ من جديد."
+        case .initial: AppLanguage.text("نراجع الكاش والسجلات وملفات التثبيت. إنت بتراجع الاختيار قبل أي نقل للسلة.", "Review cache, logs, and installers. Confirm your choices before any move to Trash.")
+        case .scanning: AppLanguage.text("بنقرأ الملفات في النطاق المحدد. تقدم الفحص بعدد العناصر، من غير نسبة اكتمال تقديرية.", "Reading files within the selected scope. Progress shows inspected items without an estimated completion percentage.")
+        case .stopping: AppLanguage.text("مستنيين القراءة الحالية ترجع؛ مفيش ملفات بتتنقل أثناء الفحص.", "Waiting for the current read to return. No files are moved while scanning.")
+        case .historical: AppLanguage.text("الاختيار مقفول في النتيجة المحفوظة؛ الملفات ممكن تكون اتغيّرت. افحص من جديد، وبعد ما يخلص راجع العناصر المتاحة واختار بنفسك.", "Selection is locked in saved results because files may have changed. Scan again, review available items, and make your choices.")
+        case .scopeChanged: AppLanguage.text("الاستثناءات اتغيّرت. افحص تاني قبل مراجعة أي نقل.", "Exclusions changed. Scan again before reviewing a move.")
+        case .partial: AppLanguage.text("النتيجة بتغطي اللي اتقرا بس. راجع الأماكن غير المقروءة قبل الاختيار.", "Results cover only readable locations. Review reading gaps before selecting.")
+        case .completed: AppLanguage.text("الفحص خلص في الأماكن المحددة. راجع الأسباب والاختيارات قبل ما تقرر.", "Scan complete within selected locations. Review reasons and selections before deciding.")
+        case .nothingFound: AppLanguage.text("الفحص ملقاش عناصر تنظيف في الأماكن المحددة. ده مش تقييم شامل لحالة الجهاز.", "No cleanup items found within selected locations. This is not a full assessment of your Mac.")
+        case .cancelled: AppLanguage.text("النتيجة غير المكتملة مش متاحة للتنظيف. تقدر تبدأ من جديد.", "Incomplete results cannot be used for cleanup. You can start again.")
         }
     }
 }

@@ -5,5 +5,5 @@ export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.s
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/check-module-cache"
 mkdir -p .build/checks
 sources=(${(f)"$(sed -n 's/^ *\(Sources\/Sweeply\/Core\/.*\) \\$/\1/p' test.sh | tr ' ' '\n')"})
-swiftc -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" $sources Tests/AdminTrashChecks/main.swift -o .build/checks/admin-trash-checks
+swiftc Sources/Sweeply/Core/AppLanguage.swift -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" $sources Tests/AdminTrashChecks/main.swift -o .build/checks/admin-trash-checks
 .build/checks/admin-trash-checks

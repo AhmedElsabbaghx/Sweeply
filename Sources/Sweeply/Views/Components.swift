@@ -68,7 +68,7 @@ struct PaneHeader<Trailing: View>: View {
             IconTile(symbol: pane.symbol, tint: Theme.accent, size: 46)
             VStack(alignment: .leading, spacing: 3) {
                 titleText
-                Text(pane.subtitle).font(.callout).foregroundStyle(Theme.secondaryText)
+                Text(AppLanguage.localized(pane.subtitle)).font(.callout).foregroundStyle(Theme.secondaryText)
             }
             Spacer()
             trailing
@@ -132,8 +132,8 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 16) {
             IconTile(symbol: symbol, tint: Theme.accent, size: 68).accessibilityHidden(true)
-            Text(title).font(.system(size: 20, weight: .semibold))
-            Text(message).font(.callout).foregroundStyle(Theme.secondaryText)
+            Text(AppLanguage.localized(title)).font(.system(size: 20, weight: .semibold))
+            Text(AppLanguage.localized(message)).font(.callout).foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center).frame(maxWidth: 420)
         }
         .padding(32)
@@ -151,8 +151,8 @@ struct ScanningView: View {
                 ScanCapsule(count: count, width: 340)
                 ScanCapsule(count: count, width: 240)
             }
-            Text(text).font(.callout).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center).frame(maxWidth: 380)
-            Text("فحص فقط؛ انت بتراجع وتختار قبل أي نقل.").font(.caption).foregroundStyle(Theme.secondaryText)
+            Text(AppLanguage.localized(text)).font(.callout).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center).frame(maxWidth: 380)
+            Text(AppLanguage.text("فحص فقط؛ انت بتراجع وتختار قبل أي نقل.", "Scan only. Review and select before any move.")).font(.caption).foregroundStyle(Theme.secondaryText)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -178,7 +178,7 @@ struct ItemRow: View {
             if showCheckbox {
                 Toggle("", isOn: $isOn).toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
-                    .accessibilityLabel(isOn ? "شيل \(item.name) من مراجعة النقل للسلة" : "ضيف \(item.name) لمراجعة النقل للسلة")
+                    .accessibilityLabel(isOn ? AppLanguage.text("شيل \(item.name) من مراجعة النقل للسلة", "Remove \(item.name) from Trash review") : AppLanguage.text("ضيف \(item.name) لمراجعة النقل للسلة", "Add \(item.name) to Trash review"))
             }
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().frame(width: 24, height: 24)
@@ -186,18 +186,18 @@ struct ItemRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name)
                 let location = item.detail ?? item.url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~")
-                Text(location)
+                Text(location.looksLikePath ? location : AppLanguage.localized(location))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    .environment(\.layoutDirection, location.looksLikePath ? .leftToRight : .rightToLeft)
+                    .environment(\.layoutDirection, location.looksLikePath ? .leftToRight : AppLanguage.layoutDirection)
             }
             Spacer()
             // Always available, so a truncated name stays readable without a pointer and while selection is locked.
             Button(action: showDetails) { Image(systemName: "info.circle") }
                 .buttonStyle(.borderless)
-                .help("اقرأ التفاصيل كاملة")
-                .accessibilityLabel("تفاصيل " + item.name)
+                .help(AppLanguage.text("اقرأ التفاصيل كاملة", "Read full details"))
+                .accessibilityLabel(AppLanguage.text("تفاصيل ", "Details ") + item.name)
             if let date = item.modified {
-                Text(date, format: .dateTime.year().month().day()).font(.caption).foregroundStyle(.secondary)
+                Text(date, format: .dateTime.year().month().day().locale(AppLanguage.locale)).font(.caption).foregroundStyle(.secondary)
                     .frame(minWidth: 88, alignment: .trailing)
             }
             Text(item.size.bytes).monospacedDigit().frame(minWidth: 72, alignment: .trailing)
@@ -207,8 +207,8 @@ struct ItemRow: View {
                 Image(systemName: "magnifyingglass")
             }
             .buttonStyle(.borderless)
-            .help("اعرضه في Finder")
-            .accessibilityLabel("اعرض \(item.name) في Finder")
+            .help(AppLanguage.text("اعرضه في Finder", "Show in Finder"))
+            .accessibilityLabel(AppLanguage.text("اعرض \(item.name) في Finder", "Show \(item.name) in Finder"))
         }
         .padding(.vertical, 6)
     }
@@ -222,20 +222,20 @@ struct ItemDetailSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("تفاصيل العنصر").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(AppLanguage.text("تفاصيل العنصر", "Item details")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("تم") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(AppLanguage.text("تم", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Divider()
             KeyboardScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(item.name).font(.headline).textSelection(.enabled)
                     if let detail = item.detail, !detail.isEmpty {
-                        Text(detail).textSelection(.enabled)
-                            .environment(\.layoutDirection, detail.looksLikePath ? .leftToRight : .rightToLeft)
+                        Text(AppLanguage.localized(detail)).textSelection(.enabled)
+                            .environment(\.layoutDirection, detail.looksLikePath ? .leftToRight : AppLanguage.layoutDirection)
                     }
                     Divider()
-                    Text("المسار").font(.caption).foregroundStyle(.secondary)
+                    Text(AppLanguage.text("المسار", "Path")).font(.caption).foregroundStyle(.secondary)
                     Text(item.url.path).font(.caption).foregroundStyle(.secondary)
                         .environment(\.layoutDirection, .leftToRight)
                         .textSelection(.enabled)
@@ -247,7 +247,7 @@ struct ItemDetailSheet: View {
         .padding(24)
         .frame(width: 560, height: 360)
         .glassSheet()
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, AppLanguage.layoutDirection)
     }
 }
 
@@ -449,15 +449,15 @@ private struct GroupSection: View {
                     .toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
                     .accessibilityLabel(group.items.allSatisfy { selected.contains($0.id) }
-                        ? "شيل اختيار عناصر \(group.title)" : "اختار كل عناصر \(group.title)")
+                        ? AppLanguage.text("شيل اختيار عناصر \(group.title)", "Deselect all \(group.title) items") : AppLanguage.text("اختار كل عناصر \(group.title)", "Select all \(group.title) items"))
                 Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(group.title).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
-                    Text(group.subtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).help(group.subtitle)
+                    Text(AppLanguage.localized(group.title)).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
+                    Text(AppLanguage.localized(group.subtitle)).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).help(group.subtitle)
                 }
                 Spacer()
                 let picked = group.items.filter { selected.contains($0.id) }.totalSize
-                Text("\(picked.bytes) من \(group.total.bytes)").font(.caption).monospacedDigit()
+                Text(AppLanguage.text("\(picked.bytes) من \(group.total.bytes)", "\(picked.bytes) of \(group.total.bytes)")).font(.caption).monospacedDigit()
                     .foregroundStyle(Theme.secondaryText).lineLimit(1).layoutPriority(1)
             }
             .padding(.vertical, 8).padding(.horizontal, 12)
@@ -541,38 +541,38 @@ struct TrashActionBar: View {
             ConfirmTrashSheet(items: review.map { FileActionValidator.normalized($0.items) } ?? reviewedItems) {
                 run(review)
             }
-                .environment(\.layoutDirection, .rightToLeft)
+                .environment(\.layoutDirection, AppLanguage.layoutDirection)
         }
-        .alert("مينفعش نكمّل", isPresented: Binding(get: { blockMessage != nil }, set: { if !$0 { blockMessage = nil } })) {
-            Button("تمام", role: .cancel) {}
+        .alert(AppLanguage.text("مينفعش نكمّل", "Cannot continue"), isPresented: Binding(get: { blockMessage != nil }, set: { if !$0 { blockMessage = nil } })) {
+            Button(AppLanguage.text("تمام", "OK"), role: .cancel) {}
         } message: {
             Text(blockMessage ?? "")
         }
-        .alert(result.map { TrashResultPresentation.title(for: $0) } ?? "نتيجة النقل", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
+        .alert(result.map { TrashResultPresentation.title(for: $0) } ?? AppLanguage.text("نتيجة النقل", "Move result"), isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
             if let pending = result, !pending.needsAdmin.isEmpty {
-                Button("اطلب صلاحية المدير وانقل للسلة") { runAsAdmin(pending) }
-                Button("لأ، سيبهم", role: .cancel) {
+                Button(AppLanguage.text("اطلب صلاحية المدير وانقل للسلة", "Request administrator access and move to Trash")) { runAsAdmin(pending) }
+                Button(AppLanguage.text("لأ، سيبهم", "Leave them"), role: .cancel) {
                     if let id = actionBatchID {
                         Task {
                             do { try await Task.detached { try OperationJournal.shared.declineSessionAdministrator(id) }.value }
-                            catch { blockMessage = "تعذر تحديث تخطي طلب المدير في السجل؛ الملفات متنقلتش بالطلب ده." }
+                            catch { blockMessage = AppLanguage.text("تعذر تحديث تخطي طلب المدير في السجل؛ الملفات متنقلتش بالطلب ده.", "Could not record the skipped administrator request. No files were moved by that request.") }
                         }
                     }
                     onAdminDeclined?(pending)
                 }
             } else {
-                Button("افتح سجل العملية") { appModel.pane = .history }
-                Button("تمام", role: .cancel) {}
+                Button(AppLanguage.text("افتح سجل العملية", "Open operation log")) { appModel.pane = .history }
+                Button(AppLanguage.text("تمام", "OK"), role: .cancel) {}
             }
         } message: {
-            Text(resultMessage)
+            Text(AppLanguage.localized(resultMessage))
         }
         .environment(\.isEnabled, true)
     }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(reviewedItems.count) عنصر للمراجعة").font(.caption).foregroundStyle(.secondary)
+            Text(AppLanguage.text("\(reviewedItems.count) عنصر للمراجعة", "\(reviewedItems.count) items to review")).font(.caption).foregroundStyle(.secondary)
             Text(reviewedItems.totalSize.bytes).font(.title3.bold()).monospacedDigit()
         }
     }
@@ -583,17 +583,17 @@ struct TrashActionBar: View {
             Button {
                 onSelectAll(!allPicked)
             } label: {
-                Label(allPicked ? "شيل الاختيار" : "اختار الكل",
+                Label(allPicked ? AppLanguage.text("شيل الاختيار", "Deselect") : AppLanguage.text("اختار الكل", "Select all"),
                       systemImage: allPicked ? "checklist.unchecked" : "checklist.checked")
             }
             .keyboardShortcut(selectAllShortcut ? KeyboardShortcut("a") : nil)
             .disabled(!reviewEnabled || selectableCount == 0 || working || uninstallTransfer?.isRunning == true)
-            .help((allPicked ? "شيل الاختيار" : "اختار الكل") + (selectAllShortcut ? " (⌘A)" : ""))
+            .help((allPicked ? AppLanguage.text("شيل الاختيار", "Deselect") : AppLanguage.text("اختار الكل", "Select all")) + (selectAllShortcut ? " (⌘A)" : ""))
         }
     }
 
     private var reversibleHint: some View {
-        Label("كل حاجة بتروح السلة وتقدر ترجعها", systemImage: "arrow.uturn.backward.circle")
+        Label(AppLanguage.text("كل حاجة بتروح السلة وتقدر ترجعها", "Items go to Trash with recovery available"), systemImage: "arrow.uturn.backward.circle")
             .font(.caption).foregroundStyle(.secondary)
     }
 
@@ -608,7 +608,7 @@ struct TrashActionBar: View {
                 showConfirm = true
             }
         } label: {
-            Label("راجع وانقل للسلة", systemImage: "trash")
+            Label(AppLanguage.text("راجع وانقل للسلة", "Review and move to Trash"), systemImage: "trash")
         }
         .buttonStyle(BrandButtonStyle())
         .disabled(!reviewEnabled || items.isEmpty || working || uninstallTransfer?.isRunning == true)
@@ -616,28 +616,28 @@ struct TrashActionBar: View {
 
     private var resultMessage: String {
         guard let r = result else { return "" }
-        var text = "اتنقل \(r.trashed.count) عنصر للسلة بحجم \(r.freed.bytes). المساحة بتتحرر بعد تفريغ السلة."
+        var text = AppLanguage.text("اتنقل \(r.trashed.count) عنصر للسلة بحجم \(r.freed.bytes). المساحة بتتحرر بعد تفريغ السلة.", "Moved \(r.trashed.count) items to Trash, totaling \(r.freed.bytes). Disk space is released after deleting items from Trash.")
         if !r.failed.isEmpty {
-            text += "\n\n\(r.failed.count) عنصر متنقلش:\n"
+            text += AppLanguage.text("\n\n\(r.failed.count) عنصر متنقلش:\n", "\n\n\(r.failed.count) items did not move:\n")
             text += r.failed.prefix(6).map { "• \($0.url.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
         }
         if !r.uncertain.isEmpty {
-            text += "\n\n\(r.uncertain.count) عنصر نتيجته غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة:\n"
+            text += AppLanguage.text("\n\n\(r.uncertain.count) عنصر نتيجته غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة:\n", "\n\n\(r.uncertain.count) items have uncertain outcomes. Review Trash and History before trying again:\n")
             text += r.uncertain.prefix(6).map { "• \($0.url.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
         }
         if !r.needsAdmin.isEmpty {
-            text += "\n\n\(r.needsAdmin.count) عنصر مفيش صلاحية كافية لنقله:\n"
+            text += AppLanguage.text("\n\n\(r.needsAdmin.count) عنصر مفيش صلاحية كافية لنقله:\n", "\n\n\(r.needsAdmin.count) items need additional permission to move:\n")
             text += r.needsAdmin.prefix(6).map { "• \($0.name)" }.joined(separator: "\n")
-            text += "\n\nللتطبيقات المملوكة للمدير وملفات خدمات الطرف الثالث المثبتة، تقدر تطلب صلاحية مؤقتة للإيقاف والنقل المحددين فقط. النظام هو اللي بيعرض نافذة التأكيد وكلمة السر؛ التطبيق مش بيشوفها، ومفيش خدمة دائمة. المسارات المحمية تفضل مرفوضة."
+            text += AppLanguage.text("\n\nللتطبيقات المملوكة للمدير وملفات خدمات الطرف الثالث المثبتة، تقدر تطلب صلاحية مؤقتة للإيقاف والنقل المحددين فقط. النظام هو اللي بيعرض نافذة التأكيد وكلمة السر؛ التطبيق مش بيشوفها، ومفيش خدمة دائمة. المسارات المحمية تفضل مرفوضة.", "\n\nFor administrator-owned apps and verified third-party service files, you can request temporary authorization for the specified stop and move only. macOS displays the password prompt. Sweeply never reads the password and installs no persistent service. Protected paths remain blocked.")
         }
         if !r.warnings.isEmpty { text += "\n\n" + r.warnings.joined(separator: "\n") }
-        text += "\n\nتقدر تراجع وجهة كل عنصر والاسترجاع المتاح من سجل التنظيف."
+        text += AppLanguage.text("\n\nتقدر تراجع وجهة كل عنصر والاسترجاع المتاح من سجل التنظيف.", "\n\nReview each item's destination and available recovery in Cleanup History.")
         return text
     }
 
     private func runAsAdmin(_ pending: TrashResult) {
         guard reviewEnabled, !working else {
-            blockMessage = "النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ."
+            blockMessage = AppLanguage.text("النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ.", "Results changed or need a new scan. Review them before execution.")
             return
         }
         guard uninstallTransfer?.begin() != false else { return }
@@ -651,21 +651,21 @@ struct TrashActionBar: View {
             // Let the current alert close before the system operation may show its own UI.
             try? await Task.sleep(for: .milliseconds(400))
             guard reviewEnabled, checkRetry?() == nil else {
-                blockMessage = "النتيجة اتغيرت؛ افحص وراجع العناصر تاني."
+                blockMessage = AppLanguage.text("النتيجة اتغيرت؛ افحص وراجع العناصر تاني.", "Results changed. Scan and review the items again.")
                 onAdminDeclined?(pending)
                 return
             }
             guard let id = actionBatchID else {
-                blockMessage = "ملخص العملية مش متاح؛ راجع السجل قبل أي طلب تاني."
+                blockMessage = AppLanguage.text("ملخص العملية مش متاح؛ راجع السجل قبل أي طلب تاني.", "Operation summary unavailable. Review History before another request.")
                 return
             }
             do { try await Task.detached { try OperationJournal.shared.resumeSession(id) }.value }
-            catch { blockMessage = "تعذر حفظ بداية إعادة المحاولة؛ مفيش إجراء جديد اتنفّذ."; return }
+            catch { blockMessage = AppLanguage.text("تعذر حفظ بداية إعادة المحاولة؛ مفيش إجراء جديد اتنفّذ.", "Could not save the retry checkpoint. No new action ran."); return }
             let r = await TrashService.moveToTrashAsAdministrator(pending.needsAdmin, batchID: id)
             var combined = pending.completingAdministratorRetry(with: r)
             let completed = combined
             do { try await Task.detached { try OperationJournal.shared.finishSession(id, result: completed) }.value }
-            catch { combined.warnings.append("تعذر تحديث ملخص العملية؛ راجع نتائج الملفات في السجل.") }
+            catch { combined.warnings.append(AppLanguage.text("تعذر تحديث ملخص العملية؛ راجع نتائج الملفات في السجل.", "Could not update the operation summary. Review per-file outcomes in History.")) }
             result = combined
             onDone(combined)
         }
@@ -673,7 +673,7 @@ struct TrashActionBar: View {
 
     private func run(_ review: UninstallReview?) {
         guard reviewEnabled, !working else {
-            blockMessage = "النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ."
+            blockMessage = AppLanguage.text("النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ.", "Results changed or need a new scan. Review them before execution.")
             return
         }
         let checkReview = review?.validate ?? validate
@@ -689,12 +689,12 @@ struct TrashActionBar: View {
                 do { try OperationJournal.shared.beginSession(snapshot, id: id) }
                 catch {
                     var refused = TrashResult()
-                    refused.failed = snapshot.map { ($0.url, "تعذر حفظ ملخص العملية؛ مفيش إجراء اتنفّذ: " + error.localizedDescription) }
+                    refused.failed = snapshot.map { ($0.url, AppLanguage.text("تعذر حفظ ملخص العملية؛ مفيش إجراء اتنفّذ: ", "Could not save the operation summary. No action ran: ") + error.localizedDescription) }
                     return refused
                 }
                 var result = TrashService.moveToTrash(snapshot, before: before, batchID: id)
                 do { try OperationJournal.shared.finishSession(id, result: result) }
-                catch { result.warnings.append("تعذر تحديث ملخص العملية؛ راجع نتائج الملفات في السجل.") }
+                catch { result.warnings.append(AppLanguage.text("تعذر تحديث ملخص العملية؛ راجع نتائج الملفات في السجل.", "Could not update the operation summary. Review per-file outcomes in History.")) }
                 return result
             }.value
             working = false
@@ -722,8 +722,8 @@ struct ConfirmTrashSheet: View {
             HStack(spacing: 12) {
                 IconTile(symbol: "trash", tint: Pane.trash.tint, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("راجع قبل ما ننقل للسلة").font(.title3.bold())
-                    Text("\(allowed.count) عنصر هيتنقلوا لسلة المهملات (\(allowed.totalSize.bytes)). مفيش حاجة هتتمسح نهائي، وتقدر ترجّع أي حاجة من السلة.")
+                    Text(AppLanguage.text("راجع قبل ما ننقل للسلة", "Review before moving to Trash")).font(.title3.bold())
+                    Text(AppLanguage.text("\(allowed.count) عنصر هيتنقلوا لسلة المهملات (\(allowed.totalSize.bytes)). مفيش حاجة هتتمسح نهائي، وتقدر ترجّع أي حاجة من السلة.", "\(allowed.count) items will move to Trash (\(allowed.totalSize.bytes)). Nothing is permanently deleted. You can restore items from Trash."))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -731,19 +731,19 @@ struct ConfirmTrashSheet: View {
             List {
                 let services = Array(Set(items.flatMap { $0.uninstallProof?.services ?? [] })).sorted { $0.plist.path < $1.plist.path }
                 if !services.isEmpty {
-                    Section("الخدمات قبل نقل الملفات") {
+                    Section(AppLanguage.text("الخدمات قبل نقل الملفات", "Services before file moves")) {
                         ForEach(services, id: \.plist) { service in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(service.label)
-                                Text(service.canStop ? (service.requiresAdministrator ? "إيقاف بصلاحية المدير من نافذة النظام، وبعده نقل العناصر المختارة فقط." : "إيقاف وإلغاء تسجيل؛ النقل متوقف لو فشل التحقق.") : service.refusal ?? "الإيقاف غير متاح؛ النقل متوقف.")
+                                Text(service.canStop ? (service.requiresAdministrator ? AppLanguage.text("إيقاف بصلاحية المدير من نافذة النظام، وبعده نقل العناصر المختارة فقط.", "Stop with administrator authorization through macOS, then move selected items only.") : AppLanguage.text("إيقاف وإلغاء تسجيل؛ النقل متوقف لو فشل التحقق.", "Stop and unregister. Moving is blocked if verification fails.")) : service.refusal ?? AppLanguage.text("الإيقاف غير متاح؛ النقل متوقف.", "Stopping is unavailable. Moving is blocked."))
                                     .font(.caption).foregroundStyle(Theme.warningText)
                                 Text(service.plist.path).font(.caption).environment(\.layoutDirection, .leftToRight)
                             }
                         }
-                        Text("استرجاع الملفات من السجل مش بيعيد تشغيل الخدمات أو تسجيلها تلقائيًا. النتيجة تخص العناصر المختارة فقط.")
+                        Text(AppLanguage.text("استرجاع الملفات من السجل مش بيعيد تشغيل الخدمات أو تسجيلها تلقائيًا. النتيجة تخص العناصر المختارة فقط.", "Restoring files from History does not automatically restart or register services. Results cover selected items only."))
                             .font(.caption)
                         if items.contains(where: { SystemServiceCapability.service($0) != nil }) {
-                            Text("استرجاع ملف خدمة المدير محتاج التطبيق الأصلي، وممكن يتوقف لو النظام منع قراءة الملف في السلة.")
+                            Text(AppLanguage.text("استرجاع ملف خدمة المدير محتاج التطبيق الأصلي، وممكن يتوقف لو النظام منع قراءة الملف في السلة.", "Restoring an administrator service file requires the original app and may be blocked if macOS prevents reading the file in Trash."))
                                 .font(.caption).foregroundStyle(Theme.warningText)
                         }
                     }
@@ -758,7 +758,7 @@ struct ConfirmTrashSheet: View {
                     .font(.callout)
                 }
                 if !blocked.isEmpty {
-                    Section("محمي — مش هيتلمس") {
+                    Section(AppLanguage.text("محمي — مش هيتلمس", "Protected — untouched")) {
                         ForEach(blocked) { item in
                             Label(item.url.path, systemImage: "lock.fill").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(item.url.path)
                         }
@@ -769,10 +769,10 @@ struct ConfirmTrashSheet: View {
             .frame(minHeight: 240)
             HStack {
                 Spacer()
-                Button("إلغاء", role: .cancel) { dismiss() }
+                Button(AppLanguage.text("إلغاء", "Cancel"), role: .cancel) { dismiss() }
                     .buttonStyle(GlassButtonStyle())
                     .keyboardShortcut(.cancelAction)
-                Button("انقل للسلة") {
+                Button(AppLanguage.text("انقل للسلة", "Move to Trash")) {
                     dismiss()
                     onConfirm()
                 }

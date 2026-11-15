@@ -94,38 +94,38 @@ struct PerformanceReport: Sendable {
     func isFresh(at now: Date) -> Bool { (0...300).contains(now.timeIntervalSince(capturedAt)) }
     var evidenceFacts: [String] {
         guard isSufficient else { return [] }
-        var facts = ["فترة القياس \(Int(duration.rounded())) ثانية، ومتوسط المعالج \(Int(((averageCPU ?? 0) * 100).rounded())) في المية."]
-        if let peak = peakCPU { facts.append("أعلى عينة للمعالج \(Int((peak * 100).rounded())) في المية؛ العينة الواحدة ممكن تكون قفزة مؤقتة.") }
-        if let pressure = worstPressure { facts.append("أعلى إشارة ضغط ذاكرة وصلت من النظام أثناء القياس: \(pressure.title).") }
-        if let growth = swapGrowth, growth > 0 { facts.append("مساحة التبديل المستخدمة زادت \(growth.bytes) خلال القياس؛ ده فرق حجم، مش معدل قراءة أو كتابة الديسك.") }
+        var facts = [AppLanguage.text("فترة القياس \(Int(duration.rounded())) ثانية، ومتوسط المعالج \(Int(((averageCPU ?? 0) * 100).rounded())) في المية.", "Measured \(Int(duration.rounded())) seconds. Average CPU \(Int(((averageCPU ?? 0) * 100).rounded())) percent.")]
+        if let peak = peakCPU { facts.append(AppLanguage.text("أعلى عينة للمعالج \(Int((peak * 100).rounded())) في المية؛ العينة الواحدة ممكن تكون قفزة مؤقتة.", "Peak CPU sample \(Int((peak * 100).rounded())) percent. One sample may be a temporary spike.")) }
+        if let pressure = worstPressure { facts.append(AppLanguage.text("أعلى إشارة ضغط ذاكرة وصلت من النظام أثناء القياس: \(pressure.title).", "Highest memory-pressure signal during measurement: \(pressure.title).")) }
+        if let growth = swapGrowth, growth > 0 { facts.append(AppLanguage.text("مساحة التبديل المستخدمة زادت \(growth.bytes) خلال القياس؛ ده فرق حجم، مش معدل قراءة أو كتابة الديسك.", "Used swap grew by \(growth.bytes) during measurement. This is a size difference, not a disk transfer rate.")) }
         for process in topProcesses {
             let name = String(process.name.filter { !$0.isNewline && !$0.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) }.prefix(48))
-            facts.append("من العمليات المقاسة: \(name)، بمتوسط \(Int((process.cpuCores * 100).rounded())) في المية من نواة واحدة. ده مؤشر للمراجعة، مش إثبات إنها سبب البطء.")
+            facts.append(AppLanguage.text("من العمليات المقاسة: \(name)، بمتوسط \(Int((process.cpuCores * 100).rounded())) في المية من نواة واحدة. ده مؤشر للمراجعة، مش إثبات إنها سبب البطء.", "Measured process: \(name), averaging \(Int((process.cpuCores * 100).rounded())) percent of one core. This is evidence to review, not proof of the slowdown's cause."))
         }
         return facts
     }
     var evidenceLimitations: [String] {
-        var limits = ["القياس عينة زمنية؛ مش اختبار شامل أو إثبات لسبب البطء، ومش بيمثل حمل كل نواة بشكل منفصل."]
-        if worstPressure == nil { limits.append("لم تصل إشارة ضغط ذاكرة حديثة؛ الحالة غير معروفة، ومش هنفترض إنها طبيعية.") }
+        var limits = [AppLanguage.text("القياس عينة زمنية؛ مش اختبار شامل أو إثبات لسبب البطء، ومش بيمثل حمل كل نواة بشكل منفصل.", "A measurement is a time sample, not a comprehensive test or proof of a cause. It does not separately represent every core's load.")]
+        if worstPressure == nil { limits.append(AppLanguage.text("لم تصل إشارة ضغط ذاكرة حديثة؛ الحالة غير معروفة، ومش هنفترض إنها طبيعية.", "No recent memory-pressure signal arrived. State is unknown and is not assumed normal.")) }
         if samples.contains(where: { $0.processReadFailures > 0 || $0.processesTruncated }) {
-            limits.append("قراءة العمليات جزئية؛ بعض العمليات انتهت أو رفض النظام قراءتها، ومفيش ترتيب شامل مضمون.")
+            limits.append(AppLanguage.text("قراءة العمليات جزئية؛ بعض العمليات انتهت أو رفض النظام قراءتها، ومفيش ترتيب شامل مضمون.", "Process readings are partial. Some processes exited or were unreadable. A complete ranking cannot be guaranteed."))
         }
-        if topProcesses.isEmpty { limits.append("مفيش عمليات ببيانات كفاية لإسناد استهلاك المعالج خلال معظم فترة القياس.") }
+        if topProcesses.isEmpty { limits.append(AppLanguage.text("مفيش عمليات ببيانات كفاية لإسناد استهلاك المعالج خلال معظم فترة القياس.", "No process has enough data to attribute CPU usage across most of the measurement.")) }
         return limits
     }
     var summary: String {
-        guard isSufficient else { return "العينات مش كفاية لتقييم الحمل؛ أعد القياس." }
+        guard isSufficient else { return AppLanguage.text("العينات مش كفاية لتقييم الحمل؛ أعد القياس.", "Insufficient samples to assess load. Measure again.") }
         var parts: [String] = []
-        if sustainedHighCPU { parts.append("حمل المعالج مرتفع خلال معظم فترة القياس؛ راجع العمليات أثناء ظهور البطء.") }
-        else if (peakCPU ?? 0) >= 0.8 { parts.append("ظهر ارتفاع مؤقت للمعالج، لكن العينات مش بتثبت حملًا مرتفعًا مستمرًا.") }
-        else { parts.append("لم يظهر حمل مرتفع مستمر على المعالج في الفترة المقاسة؛ ده ما ينفيش سبب تاني للبطء.") }
+        if sustainedHighCPU { parts.append(AppLanguage.text("حمل المعالج مرتفع خلال معظم فترة القياس؛ راجع العمليات أثناء ظهور البطء.", "CPU load stayed high through most of the measurement. Review processes while slowdown occurs.")) }
+        else if (peakCPU ?? 0) >= 0.8 { parts.append(AppLanguage.text("ظهر ارتفاع مؤقت للمعالج، لكن العينات مش بتثبت حملًا مرتفعًا مستمرًا.", "A temporary CPU spike occurred, but the samples do not establish sustained high load.")) }
+        else { parts.append(AppLanguage.text("لم يظهر حمل مرتفع مستمر على المعالج في الفترة المقاسة؛ ده ما ينفيش سبب تاني للبطء.", "No sustained high CPU load appeared in this interval. Other slowdown causes remain possible.")) }
         if let pressure = worstPressure, pressure >= .warning {
-            parts.append("وصل تنبيه ضغط ذاكرة من النظام؛ راجع تبويب الذاكرة في مراقب النشاط والبرامج المفتوحة قبل اقتراح تنظيف.")
-        } else if worstPressure == nil { parts.append("ضغط الذاكرة غير معروف لحد وصول إشارة من النظام.") }
+            parts.append(AppLanguage.text("وصل تنبيه ضغط ذاكرة من النظام؛ راجع تبويب الذاكرة في مراقب النشاط والبرامج المفتوحة قبل اقتراح تنظيف.", "macOS reported memory pressure. Review Activity Monitor's Memory tab and open apps before suggesting cleanup."))
+        } else if worstPressure == nil { parts.append(AppLanguage.text("ضغط الذاكرة غير معروف لحد وصول إشارة من النظام.", "Memory pressure is unknown until macOS sends a signal.")) }
         if (worstThermalState ?? -1) >= 2 {
-            parts.append("النظام أبلغ عن حالة حرارة مرتفعة أثناء القياس؛ راجع التهوية وقلّل المهام الثقيلة لو تقدر، من غير إيقاف خدمات النظام.")
+            parts.append(AppLanguage.text("النظام أبلغ عن حالة حرارة مرتفعة أثناء القياس؛ راجع التهوية وقلّل المهام الثقيلة لو تقدر، من غير إيقاف خدمات النظام.", "macOS reported elevated thermal state. Review ventilation and reduce heavy tasks where possible."))
         }
-        parts.append("القياس مش إثبات لسبب المشكلة.")
+        parts.append(AppLanguage.text("القياس مش إثبات لسبب المشكلة.", "The measurement does not prove the cause."))
         return parts.joined(separator: " ")
     }
     static func comparison(before: Self, after: Self, now: Date = Date()) -> String {
@@ -133,37 +133,37 @@ struct PerformanceReport: Sendable {
               after.capturedAt > before.capturedAt, after.isFresh(at: now),
               after.capturedAt.timeIntervalSince(before.capturedAt) <= 1800,
               let first = before.averageCPU, let second = after.averageCPU else {
-            return "المقارنة محتاجة قياسين كاملين بالترتيب، بفاصل أقل من نص ساعة وقياس أخير حديث." 
+            return AppLanguage.text("المقارنة محتاجة قياسين كاملين بالترتيب، بفاصل أقل من نص ساعة وقياس أخير حديث.", "Comparison needs two completed measurements in order, less than half an hour apart, with a recent final result.")
         }
         guard before.requestedWindow == nil || after.requestedWindow == nil || before.requestedWindow == after.requestedWindow,
               before.samples.count == after.samples.count,
               abs(before.duration - after.duration) <= 3 else {
-            return "المقارنة محتاجة نفس مدة القياس قبل وبعد؛ أعد القياس بنفس الإعدادات."
+            return AppLanguage.text("المقارنة محتاجة نفس مدة القياس قبل وبعد؛ أعد القياس بنفس الإعدادات.", "Comparison requires the same duration before and after. Measure again with matching settings.")
         }
         let delta = (second - first) * 100
-        let change = abs(delta) < 5 ? "حمل المعالج متقارب" : delta < 0 ? "حمل المعالج أقل" : "حمل المعالج أعلى"
-        var details = ["\(change): متوسطه قبل \(Int((first * 100).rounded())) وبعد \(Int((second * 100).rounded())) في المية."]
+        let change = abs(delta) < 5 ? AppLanguage.text("حمل المعالج متقارب", "Similar CPU load") : delta < 0 ? AppLanguage.text("حمل المعالج أقل", "Lower CPU load") : AppLanguage.text("حمل المعالج أعلى", "Higher CPU load")
+        var details = [AppLanguage.text("\(change): متوسطه قبل \(Int((first * 100).rounded())) وبعد \(Int((second * 100).rounded())) في المية.", "\(change): average before \(Int((first * 100).rounded())), after \(Int((second * 100).rounded())) percent.")]
         if let firstPressure = before.worstPressure, let lastPressure = after.worstPressure {
             if lastPressure > firstPressure {
-                details.append("أعلى إشارة ضغط ذاكرة زادت من \(firstPressure.title) إلى \(lastPressure.title)؛ انخفاض المعالج لوحده مش تحسن عام.")
+                details.append(AppLanguage.text("أعلى إشارة ضغط ذاكرة زادت من \(firstPressure.title) إلى \(lastPressure.title)؛ انخفاض المعالج لوحده مش تحسن عام.", "Highest memory-pressure signal rose from \(firstPressure.title) to \(lastPressure.title). Lower CPU alone is not an overall improvement."))
             } else if lastPressure < firstPressure {
-                details.append("أعلى إشارة ضغط ذاكرة أقل في القياس التاني؛ ده اختلاف بين نافذتين، مش إثبات لسبب التحسن.")
-            } else { details.append("أعلى إشارة ضغط ذاكرة متقاربة بين القياسين.") }
+                details.append(AppLanguage.text("أعلى إشارة ضغط ذاكرة أقل في القياس التاني؛ ده اختلاف بين نافذتين، مش إثبات لسبب التحسن.", "Highest memory-pressure signal was lower in the second interval. This does not prove what caused the difference."))
+            } else { details.append(AppLanguage.text("أعلى إشارة ضغط ذاكرة متقاربة بين القياسين.", "Highest memory-pressure signal was similar between measurements.")) }
         } else {
-            details.append("ضغط الذاكرة غير معروف في أحد القياسين على الأقل؛ مش هنقارن حالته أو نفترض تحسنها.")
+            details.append(AppLanguage.text("ضغط الذاكرة غير معروف في أحد القياسين على الأقل؛ مش هنقارن حالته أو نفترض تحسنها.", "Memory pressure is unknown in at least one measurement. It cannot be compared or assumed improved."))
         }
         if let firstThermal = before.worstThermalState, let lastThermal = after.worstThermalState {
             if lastThermal > firstThermal {
-                details.append("حالة الحرارة اللي أبلغ عنها النظام أعلى في القياس التاني؛ انخفاض المعالج مش كفاية للحكم على الأداء كله.")
+                details.append(AppLanguage.text("حالة الحرارة اللي أبلغ عنها النظام أعلى في القياس التاني؛ انخفاض المعالج مش كفاية للحكم على الأداء كله.", "Reported thermal state was higher in the second interval. Lower CPU alone cannot establish overall improvement."))
             } else if lastThermal >= 2 {
-                details.append("النظام ما زال بيبلغ عن حالة حرارة مرتفعة خلال القياس التاني.")
+                details.append(AppLanguage.text("النظام ما زال بيبلغ عن حالة حرارة مرتفعة خلال القياس التاني.", "macOS still reports elevated thermal state during the second measurement."))
             }
-        } else { details.append("بيانات حالة الحرارة ناقصة؛ مفيش حكم على تحسنها.") }
+        } else { details.append(AppLanguage.text("بيانات حالة الحرارة ناقصة؛ مفيش حكم على تحسنها.", "Thermal-state data is incomplete. Improvement cannot be assessed.")) }
         if let firstSwap = before.samples.last?.swapBytes, let lastSwap = after.samples.last?.swapBytes,
            firstSwap >= 0, lastSwap >= 0, lastSwap > firstSwap {
-            details.append("التبديل المستخدم أعلى بمقدار \((lastSwap - firstSwap).bytes) عند نهاية القياس التاني؛ مش دليل منفرد على ضغط الذاكرة.")
+            details.append(AppLanguage.text("التبديل المستخدم أعلى بمقدار \((lastSwap - firstSwap).bytes) عند نهاية القياس التاني؛ مش دليل منفرد على ضغط الذاكرة.", "Used swap was \((lastSwap - firstSwap).bytes) higher at the end of the second measurement. This alone does not prove memory pressure."))
         }
-        details.append("اختلاف البرامج المفتوحة يؤثر على النتيجة؛ المقارنة مش إثبات إن الخطوة وحدها سببت التغيير.")
+        details.append(AppLanguage.text("اختلاف البرامج المفتوحة يؤثر على النتيجة؛ المقارنة مش إثبات إن الخطوة وحدها سببت التغيير.", "Different open apps affect results. The comparison does not prove that one step caused the change."))
         return details.joined(separator: " ")
     }
 }

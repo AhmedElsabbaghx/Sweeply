@@ -50,14 +50,14 @@ private struct RunawayCard: View {
                     .font(.callout.weight(.semibold))
                     .lineLimit(2).truncationMode(.middle)
                     .help(process.path ?? process.name)
-                Text(process.description).font(.caption).foregroundStyle(.secondary)
+                Text(AppLanguage.localized(process.description)).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) { facts }
                 VStack(alignment: .leading, spacing: 4) { facts }
             }
-            Text(process.reason).font(.caption).fixedSize(horizontal: false, vertical: true)
+            Text(AppLanguage.localized(process.reason)).font(.caption).fixedSize(horizontal: false, vertical: true)
             actionArea
         }
         .padding(12)
@@ -83,7 +83,7 @@ private struct RunawayCard: View {
 
     private func fact(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(AppLanguage.localized(title)).font(.caption2).foregroundStyle(.secondary)
             Text(value).font(.callout.weight(.medium)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
@@ -128,9 +128,12 @@ struct RunawayHistoryList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(RunawayText.t("آخر الإيقافات", "Recent stops")).font(.subheadline.weight(.semibold))
+            Text(AppLanguage.text("دي نتائج وقت المحاولة، مش حالة العمليات دلوقتي.",
+                                  "Historical outcomes at the time of each attempt, not current process states."))
+                .font(.caption).foregroundStyle(.secondary)
             ForEach(records) { record in
                 DisclosureGroup {
-                    Text(record.detail).font(.caption).textSelection(.enabled)
+                    Text(AppLanguage.localized(record.detail)).font(.caption).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(record.path).font(.caption2).textSelection(.enabled)
                         .environment(\.layoutDirection, .leftToRight)
@@ -138,16 +141,16 @@ struct RunawayHistoryList: View {
                 } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(record.name).lineLimit(1).truncationMode(.middle)
-                    Text(record.outcome.title).foregroundStyle(.secondary).lineLimit(1)
+                    Text(AppLanguage.localized(record.outcome.title)).foregroundStyle(.secondary).lineLimit(1)
                     if record.automatic {
                         Text(RunawayText.t("تلقائي", "Auto")).font(.caption2).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 4)
-                    Text(record.date, format: .dateTime.month().day().hour().minute())
+                    Text(record.date, format: .dateTime.month().day().hour().minute().locale(AppLanguage.locale))
                         .foregroundStyle(.secondary).monospacedDigit()
                 }
                 .font(.caption)
-                .help(record.detail)
+                .help(AppLanguage.localized(record.detail))
                 .accessibilityElement(children: .combine)
                 }
             }
@@ -166,7 +169,7 @@ struct RunawayPanelRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(RunawayText.t("عملية عالقة: \(first.name)", "Stuck process: \(first.name)"))
                         .font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    Text("\(Int((first.share * 100).rounded()))٪ · " + RunawayText.duration(first.duration))
+                    Text(AppLanguage.text("\(Int((first.share * 100).rounded()))٪ · ", "\(Int((first.share * 100).rounded()))% · ") + RunawayText.duration(first.duration))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
@@ -234,7 +237,7 @@ struct HealthProcessStopControl: View {
             if let attemptedID, monitor.stopping.contains(attemptedID) {
                 ProgressView(text("بنتحقق من نتيجة الإيقاف…", "Checking the stop result…")).controlSize(.small)
             } else if let attemptedID, let result = monitor.results[attemptedID] {
-                Text(result.outcome.title).font(.callout.weight(.semibold))
+                Text(AppLanguage.localized(result.outcome.title)).font(.callout.weight(.semibold))
                 Text(result.copy.localized(english: english)).font(.caption).foregroundStyle(.secondary)
             } else if candidates.isEmpty {
                 Label(text("الإيقاف غير متاح", "Stop unavailable"), systemImage: "lock")
@@ -258,7 +261,7 @@ struct HealthProcessStopControl: View {
         } message: {
             if let target = reviewing {
                 Text(text(
-                    "\(target.name) — رقم \(target.pid)\nالإيقاف ممكن يقطع تحديث أو تنزيل أو مزامنة جارية. هنراجع الهوية والمسار والمالك قبل طلب إيقاف عادي واحد. النظام ممكن يشغّل الخدمة من جديد عند الحاجة.",
+                    AppLanguage.text("\(target.name) — رقم \(target.pid)\nالإيقاف ممكن يقطع تحديث أو تنزيل أو مزامنة جارية. هنراجع الهوية والمسار والمالك قبل طلب إيقاف عادي واحد. النظام ممكن يشغّل الخدمة من جديد عند الحاجة.", "\(target.name) — process ID \(target.pid)\nStopping may interrupt an update, download, or sync. Identity, path, and owner are checked before sending one normal quit request. macOS may restart the service when needed."),
                     "\(target.name) — process ID \(target.pid)\nStopping may interrupt an update, download, or sync. Sweeply checks the identity, path, and owner before sending one request to quit. macOS may restart the service when needed."
                 ))
             }

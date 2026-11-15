@@ -1,0 +1,4 @@
+"NSAppleEventsUsageDescription" = "Sweeply asks Finder to open or empty Trash only when you request it.";
+"NSDesktopFolderUsageDescription" = "Sweeply scans Desktop for large and duplicate files.";
+"NSDocumentsFolderUsageDescription" = "Sweeply scans Documents for large and duplicate files.";
+"NSDownloadsFolderUsageDescription" = "Sweeply scans Downloads for installers, large files, and duplicate files.";

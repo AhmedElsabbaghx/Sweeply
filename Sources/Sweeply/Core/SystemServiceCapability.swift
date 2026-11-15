@@ -14,19 +14,19 @@ enum SystemServiceCapability {
               url.pathExtension == "plist", !url.lastPathComponent.hasPrefix("."),
               !url.lastPathComponent.lowercased().hasPrefix("com.apple."),
               ApplicationInventory.validIdentifier(label), !label.lowercased().hasPrefix("com.apple.") else {
-            return "مش ملف خدمة طرف ثالث مباشر في المسار المسموح."
+            return AppLanguage.text("مش ملف خدمة طرف ثالث مباشر في المسار المسموح.", "Not a direct third-party service file in the permitted location.")
         }
         guard metadata.st_mode & S_IFMT == S_IFREG, metadata.st_uid == 0,
               metadata.st_nlink == 1, metadata.st_mode & 0o022 == 0,
               metadata.st_flags & UInt32(SF_RESTRICTED | SF_IMMUTABLE | SF_APPEND | UF_IMMUTABLE | UF_APPEND) == 0 else {
-            return "ملف الخدمة مش مملوك للمدير بشكل آمن، أو رابط/مشترك أو محمي."
+            return AppLanguage.text("ملف الخدمة مش مملوك للمدير بشكل آمن، أو رابط/مشترك أو محمي.", "The service file is not securely root-owned, or is linked, shared, or protected.")
         }
         return nil
     }
 
     static func scanReason(_ url: URL, label: String) -> String? {
         var metadata = stat()
-        guard lstat(url.path, &metadata) == 0 else { return "تعذرت قراءة هوية ملف الخدمة." }
+        guard lstat(url.path, &metadata) == 0 else { return AppLanguage.text("تعذرت قراءة هوية ملف الخدمة.", "Could not read service-file identity.") }
         return pathReason(url, label: label, metadata: metadata)
     }
 
@@ -42,11 +42,11 @@ enum SystemServiceCapability {
         let inventory = ApplicationInventory.read(roots: proof.applicationRoots, context: ScanContext(exclusions: .current))
         guard inventory.ownershipKnown,
               inventory.apps.contains(where: { $0.url.path == proof.ownerURL.path && $0.bundleID == proof.ownerBundleID }) else {
-            return "حصر مالكي خدمة المدير غير مكتمل؛ الاستثناء متوقف."
+            return AppLanguage.text("حصر مالكي خدمة المدير غير مكتمل؛ الاستثناء متوقف.", "Administrator service owner inventory is incomplete. The exception is blocked.")
         }
         for other in inventory.apps where other.url.path != proof.ownerURL.path {
             if other.bundleID.caseInsensitiveCompare(proof.ownerBundleID) == .orderedSame {
-                return "فيه نسخة تانية من نفس التطبيق؛ خدمة المدير ممكن تكون مشتركة."
+                return AppLanguage.text("فيه نسخة تانية من نفس التطبيق؛ خدمة المدير ممكن تكون مشتركة.", "Another copy of this app exists. Its administrator service may be shared.")
             }
             let info = other.url.appendingPathComponent("Contents/Info.plist")
             // Wrapped iOS bundles cannot declare macOS privileged executables.
@@ -55,9 +55,9 @@ enum SystemServiceCapability {
                   let data = try? BrowserFileIO.readIndex(info, home: other.url, maxBytes: 1_048_576,
                     context: ScanContext(exclusions: .current)).get(),
                   let dict = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
-                  snapshot.matches(info) else { return "هوية تطبيق آخر اتغيرت أثناء مراجعة ملكية الخدمة؛ النقل متوقف." }
+                  snapshot.matches(info) else { return AppLanguage.text("هوية تطبيق آخر اتغيرت أثناء مراجعة ملكية الخدمة؛ النقل متوقف.", "Another app's identity changed during ownership review. Moving is blocked.") }
             if (dict["SMPrivilegedExecutables"] as? [String: String])?[service.label] != nil {
-                return "تطبيق تاني بيعلن استخدام نفس المساعد؛ خدمة المدير محفوظة."
+                return AppLanguage.text("تطبيق تاني بيعلن استخدام نفس المساعد؛ خدمة المدير محفوظة.", "Another app declares the same helper. Its administrator service is preserved.")
             }
         }
         return nil
@@ -69,7 +69,7 @@ enum SystemServiceCapability {
         guard let service = service(item), let proof = item.uninstallProof else { return base }
         if let reason = scanReason(item.url, label: service.label) { return reason }
         if let reason = SafetyGuard.criticalReason(item.url) { return reason }
-        if ExclusionPolicy.current.blocksAction(item.url) { return "ملف الخدمة مستثنى." }
+        if ExclusionPolicy.current.blocksAction(item.url) { return AppLanguage.text("ملف الخدمة مستثنى.", "Service file excluded.") }
         if let reason = SafetyGuard.reason(proof.ownerURL) { return reason }
         return FileActionValidator.reason(item, selection: [item])
     }
@@ -84,10 +84,10 @@ enum SystemServiceCapability {
               r.home.path == r.home.standardizedFileURL.resolvingSymlinksInPath().path,
               r.preferences.path == r.home.appendingPathComponent("Library/Preferences/" + (Bundle.main.bundleIdentifier ?? "app.sweeply") + ".plist").path,
               !r.exclusions.blocksAction(r.item.url) else {
-            throw JournalError(text: "طلب إيقاف الخدمة مش مطابق للمراجعة.")
+            throw JournalError(text: AppLanguage.text("طلب إيقاف الخدمة مش مطابق للمراجعة.", "The service stop request does not match the reviewed action."))
         }
         if let reason = actionReason(r.item) { throw JournalError(text: reason) }
-        guard let owner = r.item.uninstallProof?.ownerURL else { throw JournalError(text: "هوية المالك ناقصة.") }
+        guard let owner = r.item.uninstallProof?.ownerURL else { throw JournalError(text: AppLanguage.text("هوية المالك ناقصة.", "Owner identity is incomplete.")) }
         if let reason = SafetyGuard.runningApplicationReason(owner,
             runningBundles: NSWorkspace.shared.runningApplications.compactMap(\.bundleURL)) { throw JournalError(text: reason) }
         return service
@@ -105,7 +105,7 @@ enum SystemServiceCapability {
     static func recoveryFolderSnapshot(_ folder: URL, home: URL, uid: uid_t) throws -> FileSnapshot {
         guard let id = UUID(uuidString: folder.lastPathComponent),
               folder.path == recoveryFolder(home: home, id: id).path else {
-            throw JournalError(text: "مسار مجلد استرجاع الخدمة غير صالح.")
+            throw JournalError(text: AppLanguage.text("مسار مجلد استرجاع الخدمة غير صالح.", "Invalid service recovery folder path."))
         }
         let policy = ExclusionPolicy.current
         for directory in [folder.deletingLastPathComponent(), folder] {
@@ -115,20 +115,20 @@ enum SystemServiceCapability {
                   lstat(directory.path, &metadata) == 0,
                   metadata.st_mode & S_IFMT == S_IFDIR, metadata.st_uid == uid,
                   metadata.st_mode & 0o077 == 0 else {
-                throw JournalError(text: "مجلد استرجاع الخدمة اتغيّر أو صلاحياته مش مناسبة.")
+                throw JournalError(text: AppLanguage.text("مجلد استرجاع الخدمة اتغيّر أو صلاحياته مش مناسبة.", "Recovery folder changed or its permissions are unsuitable."))
             }
             if directory.path == folder.path { return FileSnapshot(value: metadata) }
         }
-        throw JournalError(text: "مجلد استرجاع الخدمة غير متاح.")
+        throw JournalError(text: AppLanguage.text("مجلد استرجاع الخدمة غير متاح.", "Recovery folder unavailable."))
     }
 
     private static func serviceData(_ item: CleanItem) throws -> Data {
         guard let snapshot = item.snapshot, snapshot.isRegularFile, snapshot.matchesTrashItem(item.url) else {
-            throw JournalError(text: "هوية ملف الخدمة اتغيّرت.")
+            throw JournalError(text: AppLanguage.text("هوية ملف الخدمة اتغيّرت.", "Service-file identity changed."))
         }
         let data = try BrowserFileIO.readIndex(item.url, home: item.url.deletingLastPathComponent(),
             maxBytes: 1_048_576, context: ScanContext(exclusions: .current), searchOnlyParent: true).get()
-        guard snapshot.matchesTrashItem(item.url) else { throw JournalError(text: "ملف الخدمة اتغيّر أثناء القراءة.") }
+        guard snapshot.matchesTrashItem(item.url) else { throw JournalError(text: AppLanguage.text("ملف الخدمة اتغيّر أثناء القراءة.", "Service file changed while reading.")) }
         return data
     }
 
@@ -157,15 +157,15 @@ enum SystemServiceCapability {
               FileActionValidator.covers(owner.url, service.program),
               service.snapshot.matchesTrashItem(item.url),
               item.snapshot?.matchesTrashItem(item.url) == true else {
-            return "استرجاع خدمة المدير محتاج التطبيق الأصلي بهويته الأول، ومن غير تعارض في اسم الخدمة."
+            return AppLanguage.text("استرجاع خدمة المدير محتاج التطبيق الأصلي بهويته الأول، ومن غير تعارض في اسم الخدمة.", "Restoring an administrator service requires the original app identity and no service-name conflict.")
         }
         if let reason = SafetyGuard.reason(proof.ownerURL) { return reason }
         if let reason = exclusiveOwnerReason(proof, service: service) { return reason }
         guard UninstallServices.absent(service, runner: UninstallServices.runCommand) else {
-            return "معرّف الخدمة مسجل أو حالته غير مؤكدة؛ الاسترجاع متوقف لحماية الخدمات."
+            return AppLanguage.text("معرّف الخدمة مسجل أو حالته غير مؤكدة؛ الاسترجاع متوقف لحماية الخدمات.", "The service label is registered or its state is uncertain. Restoration is blocked to protect services.")
         }
         var metadata = stat()
-        guard lstat(item.url.path, &metadata) == 0 else { return "عنصر السلة مش متاح." }
+        guard lstat(item.url.path, &metadata) == 0 else { return AppLanguage.text("عنصر السلة مش متاح.", "Trash item unavailable.") }
         // Validate its former path against the current, still-root-owned Trash item.
         if let reason = pathReason(service.plist, label: service.label, metadata: metadata) { return reason }
         let data: Data
@@ -179,9 +179,9 @@ enum SystemServiceCapability {
               (dict["Program"] as? String ?? (dict["ProgramArguments"] as? [String])?.first) == service.program.path,
               contentDigest.map({ $0 == digest(data) }) ?? true,
               item.snapshot?.matchesTrashItem(item.url) == true else {
-            return "محتوى ملف الخدمة مش مطابق للملف الأصلي."
+            return AppLanguage.text("محتوى ملف الخدمة مش مطابق للملف الأصلي.", "Service-file contents do not match the original.")
         }
-        if (try? FileSnapshot.read(destination)) != nil { return "اسم الخدمة موجود؛ الاسترجاع متوقف من غير استبدال أو تسجيل مكرر." }
+        if (try? FileSnapshot.read(destination)) != nil { return AppLanguage.text("اسم الخدمة موجود؛ الاسترجاع متوقف من غير استبدال أو تسجيل مكرر.", "Service name exists. Restoration is blocked without replacement or duplicate registration.") }
         return nil
     }
 }
@@ -211,7 +211,7 @@ enum SystemServiceRemoval {
             .filter(\.requiresAdministrator).sorted { $0.plist.path < $1.plist.path }
         for service in services {
             guard let ownerProof = items.compactMap(\.uninstallProof).first(where: { $0.services?.contains(service) == true }) else {
-                result.failed = items.map { ($0.url, "إثبات ملكية الخدمة ناقص.") }; return result
+                result.failed = items.map { ($0.url, AppLanguage.text("إثبات ملكية الخدمة ناقص.", "Service ownership evidence is incomplete.")) }; return result
             }
             var serviceProof = ownerProof
             serviceProof.match = .service; serviceProof.services = [service]
@@ -221,7 +221,7 @@ enum SystemServiceRemoval {
             do {
                 id = try journal.planService(service, batchID: batchID)
             } catch {
-                result.failed = items.map { ($0.url, "حفظ سجل طلب الصلاحية فشل؛ الإيقاف والنقل متنفذوش.") }
+                result.failed = items.map { ($0.url, AppLanguage.text("حفظ سجل طلب الصلاحية فشل؛ الإيقاف والنقل متنفذوش.", "Could not save the authorization checkpoint. No service stop or file move ran.")) }
                 return result
             }
             do {
@@ -238,13 +238,13 @@ enum SystemServiceRemoval {
                 guard reply.serviceStopped == true, UninstallServices.absent(service, runner: runner),
                       service.snapshot.matches(service.plist), ownerProof.ownerSnapshot.matches(ownerProof.ownerURL),
                       ownerProof.infoSnapshot.matches(ownerProof.ownerURL.appendingPathComponent("Contents/Info.plist")) else {
-                    let reason = reply.error ?? "إيقاف الخدمة مش مؤكد؛ مفيش نقل ملفات."
+                    let reason = reply.error ?? AppLanguage.text("إيقاف الخدمة مش مؤكد؛ مفيش نقل ملفات.", "Service stop is unconfirmed. No files moved.")
                     if reply.definitelyRefused { try? journal.failed(id, message: reason) }
                     else { try? journal.uncertain(id, message: reason) }
                     result.failed = items.map { ($0.url, reason) }; return result
                 }
                 try journal.serviceStopped(id)
-                result.warnings.append("خدمة المدير " + service.label + " مش مسجلة دلوقتي. الاسترجاع لا يعيد تسجيلها تلقائيًا.")
+                result.warnings.append(AppLanguage.text("خدمة المدير ", "Administrator service ") + service.label + AppLanguage.text(" مش مسجلة دلوقتي. الاسترجاع لا يعيد تسجيلها تلقائيًا.", " is currently unregistered. Restoring does not automatically register it."))
             } catch {
                 try? journal.uncertain(id, message: error.localizedDescription)
                 result.failed = items.map { ($0.url, error.localizedDescription) }; return result
@@ -258,7 +258,7 @@ enum SystemServiceRemoval {
             result = result.completingAdministratorRetry(with: moved)
             guard moved.trashed.contains(item.url) else {
                 result.failed += normalized.filter { !result.trashed.contains($0.url) && $0.url != item.url }
-                    .map { ($0.url, "نقل ملف الخدمة ما اتأكدش؛ سيبنا باقي الملفات والتطبيق في مكانهم.") }
+                    .map { ($0.url, AppLanguage.text("نقل ملف الخدمة ما اتأكدش؛ سيبنا باقي الملفات والتطبيق في مكانهم.", "Service-file move unconfirmed. Remaining files and the app were left in place.")) }
                 return result
             }
         }

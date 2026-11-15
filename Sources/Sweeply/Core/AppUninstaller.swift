@@ -23,27 +23,27 @@ enum AppUninstaller {
         let matchName: Bool
     }
     static let leftoverPlaces: [Place] = [
-        .init(dir: "Application Support", label: "بيانات التطبيق", matchName: true),
-        .init(dir: "Caches", label: "كاش", matchName: true),
-        .init(dir: "Preferences", label: "إعدادات", matchName: false),
-        .init(dir: "Preferences/ByHost", label: "إعدادات الجهاز", matchName: false),
-        .init(dir: "Containers", label: "حاوية التطبيق", matchName: false),
-        .init(dir: "Saved Application State", label: "حالة النوافذ", matchName: false),
-        .init(dir: "Logs", label: "سجلات", matchName: true),
-        .init(dir: "HTTPStorages", label: "بيانات ويب", matchName: false),
-        .init(dir: "WebKit", label: "بيانات ويب", matchName: false),
-        .init(dir: "Cookies", label: "بيانات تصفح", matchName: false),
+        .init(dir: "Application Support", label: AppLanguage.text("بيانات التطبيق", "App data"), matchName: true),
+        .init(dir: "Caches", label: AppLanguage.text("كاش", "Cache"), matchName: true),
+        .init(dir: "Preferences", label: AppLanguage.text("إعدادات", "Preferences"), matchName: false),
+        .init(dir: "Preferences/ByHost", label: AppLanguage.text("إعدادات الجهاز", "Machine preferences"), matchName: false),
+        .init(dir: "Containers", label: AppLanguage.text("حاوية التطبيق", "App container"), matchName: false),
+        .init(dir: "Saved Application State", label: AppLanguage.text("حالة النوافذ", "Saved window state"), matchName: false),
+        .init(dir: "Logs", label: AppLanguage.text("سجلات", "Logs"), matchName: true),
+        .init(dir: "HTTPStorages", label: AppLanguage.text("بيانات ويب", "Web data"), matchName: false),
+        .init(dir: "WebKit", label: AppLanguage.text("بيانات ويب", "Web data"), matchName: false),
+        .init(dir: "Cookies", label: AppLanguage.text("بيانات تصفح", "Browsing data"), matchName: false),
     ]
     // Shared group containers/scripts and launch agents are deliberately not inferred from names.
     static func listApps(context: ScanContext = ScanContext(), roots: [URL] = ApplicationInventory.defaultRoots) -> [AppInfo] {
-        context.describeScope("التطبيقات في مجلدات البحث عن التطبيقات وحجم الحزم المتاحة.", paths: roots)
+        context.describeScope(AppLanguage.text("التطبيقات في مجلدات البحث عن التطبيقات وحجم الحزم المتاحة.", "Apps within the application search folders and sizes of available bundles."), paths: roots)
         let inventory = ApplicationInventory.read(roots: roots, context: context)
         var result: [AppInfo] = []
         for app in inventory.apps {
             guard !context.isCancelled else { break }
             guard app.canRemove, !app.bundleID.lowercased().hasPrefix("com.apple."), !context.exclusions.blocksAction(app.url),
                   SafetyGuard.canTrash(app.url) else { continue }
-            context.setPhase("بحسب حجم " + app.name)
+            context.setPhase(AppLanguage.text("بحسب حجم ", "Measuring ") + app.name)
             let size = FS.size(of: app.url, context: context)
             guard !context.isCancelled, app.snapshot.matches(app.url), app.infoSnapshot.matches(app.url.appendingPathComponent("Contents/Info.plist")) else { continue }
             result.append(.init(url: app.url, name: app.name, bundleID: app.bundleID, version: app.version,
@@ -108,16 +108,16 @@ enum AppUninstaller {
                   infoSnapshot: owner.infoSnapshot, applicationRoots: applicationRoots, library: library, place: place, match: match)
         }
         var items = [CleanItem(url: owner.url, size: app.size, modified: FS.modified(owner.url),
-            detail: "التطبيق نفسه — الحاويات المشتركة وخدمات بدء التشغيل مش ضمن الاقتراحات", snapshot: owner.snapshot,
+            detail: AppLanguage.text("التطبيق نفسه — الحاويات المشتركة وخدمات بدء التشغيل مش ضمن الاقتراحات", "The app itself. Shared containers and startup services are excluded."), snapshot: owner.snapshot,
             uninstallProof: proof("", .appBundle))]
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
         guard inventory.ownershipKnown, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == owner.url.standardizedFileURL.path && $0.bundleID == owner.bundleID }) else {
-            items[0].detail = "التطبيق نفسه — حصر مالكي البيانات غير مكتمل، فالبواقي مش متاحة للإزالة في الفحص ده. " + inventory.coverageSummary
+            items[0].detail = AppLanguage.text("التطبيق نفسه — حصر مالكي البيانات غير مكتمل، فالبواقي مش متاحة للإزالة في الفحص ده. ", "The app itself. Data-owner inventory is incomplete, so leftovers are unavailable to remove in this scan. ") + inventory.coverageSummary
             return (items, .leftoversWithheld)
         }
         for place in leftoverPlaces {
             guard !context.isCancelled else { break }
-            context.setPhase("براجع " + place.label)
+            context.setPhase(AppLanguage.text("براجع ", "Reviewing ") + place.label)
             for url in FS.children(library.appendingPathComponent(place.dir), context: context, optional: true) {
                 guard !context.isCancelled else { break }
                 context.visit()
@@ -128,9 +128,9 @@ enum AppUninstaller {
                 let before = context.snapshot.issueCount
                 let size = FS.size(of: url, context: context)
                 guard !context.isCancelled, identity.matches(url) else { continue }
-                let evidence = kind == .displayName ? "تطابق اسم فقط — تأكد بنفسك من الملكية" : "تطابق معرّف التطبيق — راجع احتياجك للبيانات"
-                let partial = (context.snapshot.issueCount > before ? " — الحجم جزئي" : "")
-                    + (inventory.complete ? "" : " — فيه مجلدات عميقة لتطبيقات تانية ما اتقراتش، فتأكد قبل النقل")
+                let evidence = kind == .displayName ? AppLanguage.text("تطابق اسم فقط — تأكد بنفسك من الملكية", "Name match only. Verify ownership independently.") : AppLanguage.text("تطابق معرّف التطبيق — راجع احتياجك للبيانات", "App identifier match. Review whether you need this data.")
+                let partial = (context.snapshot.issueCount > before ? AppLanguage.text(" — الحجم جزئي", " — partial size") : "")
+                    + (inventory.complete ? "" : AppLanguage.text(" — فيه مجلدات عميقة لتطبيقات تانية ما اتقراتش، فتأكد قبل النقل", " — deep folders for other apps were unreadable. Review before moving."))
                 items.append(CleanItem(url: url, size: size, modified: FS.modified(url),
                     detail: place.label + " — " + evidence + partial, recommended: false, snapshot: identity,
                     uninstallProof: proof(place.dir, kind)))

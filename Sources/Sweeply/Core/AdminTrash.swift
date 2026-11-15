@@ -35,7 +35,7 @@ enum AdminTrash {
     static var workerExclusions: ExclusionPolicy?
 
     static func request(item: CleanItem, selection: [CleanItem], destination: URL? = nil) throws -> Request {
-        guard getuid() != 0 else { throw JournalError(text: "التطبيق مينفعش يشتغل كمدير.") }
+        guard getuid() != 0 else { throw JournalError(text: AppLanguage.text("التطبيق مينفعش يشتغل كمدير.", "Sweeply must not run as administrator.")) }
         let home = FS.home.standardizedFileURL
         let trash = home.appendingPathComponent(".Trash")
         let restoring = destination != nil
@@ -53,19 +53,19 @@ enum AdminTrash {
     /// A fresh script is created for each item; the authenticated operation has no reusable IPC.
     static func authenticate(_ request: Request) -> Reply {
         do {
-            guard let executable = Bundle.main.executableURL else { throw JournalError(text: "ملف التطبيق مش متاح.") }
+            guard let executable = Bundle.main.executableURL else { throw JournalError(text: AppLanguage.text("ملف التطبيق مش متاح.", "App executable unavailable.")) }
             let encoded = try JSONEncoder().encode(request).base64EncodedString()
-            guard encoded.count <= 128_000 else { throw JournalError(text: "بيانات التحقق أكبر من الحد المسموح.") }
+            guard encoded.count <= 128_000 else { throw JournalError(text: AppLanguage.text("بيانات التحقق أكبر من الحد المسموح.", "Verification payload exceeds the limit.")) }
             let command = shellQuote(executable.path) + " " + argument + " " + shellQuote(encoded)
             let source = "do shell script " + appleQuote(command) + " with administrator privileges"
             var error: NSDictionary?
-            guard let script = NSAppleScript(source: source) else { throw JournalError(text: "تعذر تجهيز طلب الصلاحية.") }
+            guard let script = NSAppleScript(source: source) else { throw JournalError(text: AppLanguage.text("تعذر تجهيز طلب الصلاحية.", "Could not prepare authorization request.")) }
             let output = script.executeAndReturnError(&error)
             if let error {
                 let cancelled = (error[NSAppleScript.errorNumber] as? NSNumber)?.intValue == -128
-                return Reply(destination: nil, error: cancelled ? "اتلغى طلب صلاحية المدير؛ النقل متنفذش." : (error[NSAppleScript.errorMessage] as? String ?? "النظام رفض طلب الصلاحية."), definitelyRefused: cancelled)
+                return Reply(destination: nil, error: cancelled ? AppLanguage.text("اتلغى طلب صلاحية المدير؛ النقل متنفذش.", "Administrator request cancelled. No move was performed.") : (error[NSAppleScript.errorMessage] as? String ?? AppLanguage.text("النظام رفض طلب الصلاحية.", "macOS refused authorization.")), definitelyRefused: cancelled)
             }
-            guard let data = output.stringValue?.data(using: .utf8) else { throw JournalError(text: "مفيش رد مؤكد من النظام.") }
+            guard let data = output.stringValue?.data(using: .utf8) else { throw JournalError(text: AppLanguage.text("مفيش رد مؤكد من النظام.", "No confirmed system response.")) }
             return try JSONDecoder().decode(Reply.self, from: data)
         } catch { return Reply(destination: nil, error: error.localizedDescription) }
     }
@@ -89,11 +89,11 @@ enum AdminTrash {
         do {
             guard geteuid() == 0, CommandLine.arguments.count == 3,
                   CommandLine.arguments[2].count <= 128_000,
-                  let data = Data(base64Encoded: CommandLine.arguments[2]) else { throw JournalError(text: "طلب صلاحية غير صالح.") }
+                  let data = Data(base64Encoded: CommandLine.arguments[2]) else { throw JournalError(text: AppLanguage.text("طلب صلاحية غير صالح.", "Invalid authorization request.")) }
             let request = try JSONDecoder().decode(Request.self, from: data)
             guard request.uid != 0, let account = getpwuid(request.uid),
                   URL(fileURLWithPath: String(cString: account.pointee.pw_dir)).standardizedFileURL.path == request.home.path else {
-                throw JournalError(text: "هوية المستخدم غير متطابقة.")
+                throw JournalError(text: AppLanguage.text("هوية المستخدم غير متطابقة.", "User identity mismatch."))
             }
             stage = "groups"
             let userName = String(cString: account.pointee.pw_name)
@@ -135,7 +135,7 @@ enum AdminTrash {
               r.item.url.path == r.item.url.standardizedFileURL.resolvingSymlinksInPath().path,
               r.destination.path == r.destination.standardizedFileURL.resolvingSymlinksInPath().path,
               (try? FileSnapshot.read(r.preferences)) == r.preferencesSnapshot else {
-            throw JournalError(text: "المسار أو إعدادات الحماية اتغيرت أثناء طلب الصلاحية.")
+            throw JournalError(text: AppLanguage.text("المسار أو إعدادات الحماية اتغيرت أثناء طلب الصلاحية.", "Path or protection settings changed during authorization."))
         }
         if !r.restoring, let refusal = UninstallServices.executionRefusal(r.item, selection: r.selection, runner: UninstallServices.runCommand) {
             throw JournalError(text: refusal)
@@ -146,11 +146,11 @@ enum AdminTrash {
         let sourceParent = source.deletingLastPathComponent()
         if let expected = r.serviceRecoveryFolder {
             guard restoringService, r.serviceContentDigest != nil else {
-                throw JournalError(text: "طلب استرجاع مجلد الخدمة مش مطابق للسجل.")
+                throw JournalError(text: AppLanguage.text("طلب استرجاع مجلد الخدمة مش مطابق للسجل.", "Service-folder restoration request does not match the journal."))
             }
             let current = try SystemServiceCapability.recoveryFolderSnapshot(sourceParent, home: r.home, uid: r.uid)
             guard current.identityKey == expected.identityKey, current.mode == expected.mode else {
-                throw JournalError(text: "مجلد الاسترجاع اتغيّر أثناء طلب الصلاحية.")
+                throw JournalError(text: AppLanguage.text("مجلد الاسترجاع اتغيّر أثناء طلب الصلاحية.", "Recovery folder changed during authorization."))
             }
         }
         let scopedReason = restoringService
@@ -176,7 +176,7 @@ enum AdminTrash {
               r.parent.matchesIdentity(policyTarget.deletingLastPathComponent()),
               r.restoring ? (r.serviceRecoveryFolder != nil || sourceParent.path == trash.path)
                 : r.destination.deletingLastPathComponent().path == trash.path else {
-            throw JournalError(text: "السلة أو الفولدر الأصلي اتغير أو أصبح مستثنى.")
+            throw JournalError(text: AppLanguage.text("السلة أو الفولدر الأصلي اتغير أو أصبح مستثنى.", "Trash or original folder changed or became excluded."))
         }
         // Do not authorize an arbitrary root move. Only reviewed root-owned applications are
         // eligible; data/duplicates/browser caches keep their normal permissions-only behavior.
@@ -186,11 +186,11 @@ enum AdminTrash {
             ? SystemServiceCapability.restoreReason(item: r.item, destination: r.destination, contentDigest: r.serviceContentDigest) == nil
             : SystemServiceCapability.service(r.item) != nil && SafetyGuard.actionReason(r.item) == nil
         guard (app.pathExtension.lowercased() == "app" && r.item.snapshot?.isDirectory == true) || scopedService else {
-            throw JournalError(text: "طلب المدير خارج التطبيق أو ملف الخدمة المثبت.")
+            throw JournalError(text: AppLanguage.text("طلب المدير خارج التطبيق أو ملف الخدمة المثبت.", "Administrator request is outside the reviewed app or verified service file."))
         }
         guard lstat(source.path, &info) == 0, info.st_uid == 0,
               info.st_flags & UInt32(SF_IMMUTABLE | SF_APPEND | UF_IMMUTABLE | UF_APPEND | SF_RESTRICTED) == 0 else {
-            throw JournalError(text: "صلاحية المدير متاحة فقط لتطبيق مملوك للمدير وغير محمي بالنظام.")
+            throw JournalError(text: AppLanguage.text("صلاحية المدير متاحة فقط لتطبيق مملوك للمدير وغير محمي بالنظام.", "Administrator authorization is only available for a root-owned app outside protected system paths."))
         }
     }
 
@@ -216,20 +216,20 @@ enum AdminTrash {
               fstatat(sourceFD, r.item.url.lastPathComponent, &sourceStat, AT_SYMLINK_NOFOLLOW) == 0,
               FileSnapshot(value: sourceStat) == r.item.snapshot,
               sourceStat.st_flags & UInt32(SF_IMMUTABLE | SF_APPEND | UF_IMMUTABLE | UF_APPEND | SF_RESTRICTED) == 0 else {
-            throw JournalError(text: "هوية العنصر أو السلة اتغيرت، أو النقل بين وحدتين؛ النقل متوقف.")
+            throw JournalError(text: AppLanguage.text("هوية العنصر أو السلة اتغيرت، أو النقل بين وحدتين؛ النقل متوقف.", "Item or Trash identity changed, or the move crosses volumes. Moving is blocked."))
         }
         for index in 0..<100 {
             // Restore destination is selected/validated by the journal; never invent another one.
             let name = r.restoring ? r.destination.lastPathComponent : "Sweeply-" + UUID().uuidString + "-" + r.destination.lastPathComponent
             if r.restoring && index > 0 { throw POSIXError(.EEXIST) }
             let destination = targetParent.appendingPathComponent(name)
-            guard !r.exclusions.blocksAction(destination) else { throw JournalError(text: "وجهة النقل مستثناة.") }
+            guard !r.exclusions.blocksAction(destination) else { throw JournalError(text: AppLanguage.text("وجهة النقل مستثناة.", "Move destination excluded.")) }
             guard (try? FileSnapshot.read(r.preferences)) == r.preferencesSnapshot,
                   r.item.snapshot?.matches(r.item.url) == true,
                   r.parent.matchesIdentity((r.restoring ? targetParent : sourceParent)),
                   r.trash.matchesIdentity(trash),
                   r.serviceRecoveryFolder?.matchesIdentity(sourceParent) ?? true else {
-                throw JournalError(text: "المسار اتغير قبل التنفيذ.")
+                throw JournalError(text: AppLanguage.text("المسار اتغير قبل التنفيذ.", "Path changed before execution."))
             }
             if let uid = privilegedUID {
                 guard geteuid() == uid, seteuid(0) == 0 else { throw POSIXError(.EPERM) }
@@ -246,7 +246,7 @@ enum AdminTrash {
             }
             if code != EEXIST { throw JournalError(text: "Exclusive rename refused (errno \(code)).") }
         }
-        throw JournalError(text: "مقدرناش نختار اسم آمن في السلة.")
+        throw JournalError(text: AppLanguage.text("مقدرناش نختار اسم آمن في السلة.", "Could not choose an unused safe Trash name."))
     }
     // Search-only descriptors do not request enumeration/read access to the Trash.
     static func openDirectory(_ url: URL) throws -> Int32 {

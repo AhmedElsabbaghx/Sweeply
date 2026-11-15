@@ -220,13 +220,13 @@ struct ScanCapsule: View {
             Ellipse().fill(RadialGradient(colors: [Color.black.opacity(0.7), .clear], center: .center, startRadius: 0, endRadius: width * 0.34))
             VStack(spacing: 4) {
                 if let count {
-                    Text(count.formatted())
+                    Text(count.formatted(.number.locale(AppLanguage.locale)))
                         .font(.system(size: width * 0.17, weight: .semibold)).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.5)
                         .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.72), Color(white: 0.56)], startPoint: .top, endPoint: .bottom))
                         .shadow(color: .black.opacity(0.65), radius: 1, y: 2)
                         .contentTransition(reduceMotion ? .identity : .numericText())
-                    Text("عنصر اتراجع").font(.callout.weight(.semibold)).foregroundStyle(Color(white: 0.9))
+                    Text(AppLanguage.text("عنصر اتراجع", "Items inspected")).font(.callout.weight(.semibold)).foregroundStyle(Color(white: 0.9))
                 } else {
                     ProgressView().controlSize(.large).colorScheme(.dark)
                 }
@@ -236,13 +236,13 @@ struct ScanCapsule: View {
         .frame(width: width, height: width * 0.56)
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.22)))
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, AppLanguage.layoutDirection)
         .onAppear {
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 6).repeatForever(autoreverses: true)) { drift = true }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(count.map { "الفحص شغّال، اتراجع \($0) عنصر" } ?? "الشغل جاري")
+        .accessibilityLabel(count.map { AppLanguage.text("الفحص شغّال، اتراجع \($0) عنصر", "Scanning, \($0) items inspected") } ?? AppLanguage.text("الشغل جاري", "Working"))
     }
 }
 
@@ -255,9 +255,9 @@ struct GlassSidebar: View {
     @State private var hoveredPane: Pane?
 
     private let sections: [(String, [Pane])] = [
-        ("نظرة عامة", [.smart, .advisor, .monitor, .history]),
-        ("تنظيف", [.junk, .browserCache, .premiereCache, .large, .duplicates]),
-        ("المساحة والتطبيقات", [.spaceLens, .trash, .uninstaller, .login])
+        (AppLanguage.text("نظرة عامة", "Overview"), [.smart, .advisor, .monitor, .history]),
+        (AppLanguage.text("تنظيف", "Cleanup"), [.junk, .browserCache, .premiereCache, .large, .duplicates]),
+        (AppLanguage.text("المساحة والتطبيقات", "Storage and Apps"), [.spaceLens, .trash, .uninstaller, .login])
     ]
     private var current: Pane { selection ?? .smart }
 
@@ -297,7 +297,7 @@ struct GlassSidebar: View {
             LogoMark(size: 32).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Sweeply").font(.headline)
-                Text("ماكك نضيف وخفيف").font(.caption).foregroundStyle(.secondary)
+                Text(AppLanguage.text("ماكك نضيف وخفيف", "Keep your Mac clean and light")).font(.caption).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             Spacer()
@@ -324,7 +324,7 @@ struct GlassSidebar: View {
                 }
                 .frame(width: 28, height: 28)
                 .scaleEffect(lit && !reduceMotion ? 1.18 : 1)
-                Text(pane.title).lineLimit(1).font(.callout.weight(isOn ? .semibold : .regular))
+                Text(AppLanguage.localized(pane.title)).lineLimit(1).font(.callout.weight(isOn ? .semibold : .regular))
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isOn || lit ? Color.primary : Theme.secondaryText)

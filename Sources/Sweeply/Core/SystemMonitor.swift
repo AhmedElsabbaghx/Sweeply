@@ -18,9 +18,9 @@ final class SystemMonitor: ObservableObject {
 
         var title: String {
             switch self {
-            case .fast: "كل ثانيتين"
-            case .balanced: "كل ٥ ثواني"
-            case .relaxed: "كل ١٠ ثواني"
+            case .fast: AppLanguage.text("كل ثانيتين", "Every 2 seconds")
+            case .balanced: AppLanguage.text("كل ٥ ثواني", "Every 5 seconds")
+            case .relaxed: AppLanguage.text("كل ١٠ ثواني", "Every 10 seconds")
             }
         }
     }
@@ -133,7 +133,7 @@ final class SystemMonitor: ObservableObject {
             self.processTask = nil
             guard !self.scrolling else { return }
             guard let list else {
-                self.processError = "تعذّر تحديث العمليات. مفيش بيانات حالية للإغلاق؛ جرّب تحديث القائمة."
+                self.processError = AppLanguage.text("تعذّر تحديث العمليات. مفيش بيانات حالية للإغلاق؛ جرّب تحديث القائمة.", "Could not refresh processes. No current identity is available for closing. Refresh the list.")
                 self.processes = []; self.processRows = []
                 return
             }

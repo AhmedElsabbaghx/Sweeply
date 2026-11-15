@@ -53,34 +53,34 @@ struct DuplicateProof: Codable, Hashable, Sendable {
 enum FileActionValidator {
     static func identityReason(_ item: CleanItem) -> String? {
         guard let snapshot = item.snapshot, !snapshot.isSymbolicLink else {
-            return "مش قادر أتحقق من هوية العنصر. افحصه تاني."
+            return AppLanguage.text("مش قادر أتحقق من هوية العنصر. افحصه تاني.", "Could not verify item identity. Scan again.")
         }
-        return snapshot.matches(item.url) ? nil : "العنصر اتغير أو اختفى بعد الفحص. افحصه تاني."
+        return snapshot.matches(item.url) ? nil : AppLanguage.text("العنصر اتغير أو اختفى بعد الفحص. افحصه تاني.", "Item changed or disappeared after scanning. Scan again.")
     }
 
     static func reason(_ item: CleanItem, selection: [CleanItem]) -> String? {
         if let reason = identityReason(item) { return reason }
         if let reason = item.uninstallProof?.refusal(for: item) { return reason }
         if let reason = item.browserCacheProof?.refusal(for: item) { return reason }
-        guard let snapshot = item.snapshot else { return "تعذر التحقق من العنصر." }
+        guard let snapshot = item.snapshot else { return AppLanguage.text("تعذر التحقق من العنصر.", "Could not verify item.") }
         for child in selection where (child.duplicateProof != nil || child.uninstallProof != nil || child.browserCacheProof != nil) && child.url != item.url && covers(item.url, child.url) && !covers(child.url, item.url) {
             if let reason = Self.reason(child, selection: selection) { return reason }
         }
         guard let proof = item.duplicateProof else { return nil }
-        guard snapshot.isRegularFile else { return "النسخة المكررة مبقتش ملف عادي." }
+        guard snapshot.isRegularFile else { return AppLanguage.text("النسخة المكررة مبقتش ملف عادي.", "The duplicate is no longer a regular file.") }
         let survivors = proof.peers.filter { peer in
             !selection.contains { covers($0.url, peer) }
         }
-        guard !survivors.isEmpty else { return "لازم تسيب نسخة واحدة على الأقل خارج العناصر المختارة." }
+        guard !survivors.isEmpty else { return AppLanguage.text("لازم تسيب نسخة واحدة على الأقل خارج العناصر المختارة.", "Keep at least one copy outside the selection.") }
         guard DuplicateFinder.hash(item.url, limit: nil) == proof.digest, snapshot.matches(item.url) else {
-            return "محتوى النسخة اتغير بعد المقارنة. افحص المكررات تاني."
+            return AppLanguage.text("محتوى النسخة اتغير بعد المقارنة. افحص المكررات تاني.", "Copy contents changed after comparison. Scan duplicates again.")
         }
         // A scan-time keeper may have disappeared or changed; verify content again now.
         guard survivors.contains(where: { peer in
             guard let before = try? FileSnapshot.read(peer), before.isRegularFile,
                   DuplicateFinder.hash(peer, limit: nil) == proof.digest else { return false }
             return before.matches(peer)
-        }) else { return "مفيش نسخة باقية سليمة قدرنا نتحقق منها. النقل اتوقف لحماية الملف." }
+        }) else { return AppLanguage.text("مفيش نسخة باقية سليمة قدرنا نتحقق منها. النقل اتوقف لحماية الملف.", "No valid surviving copy could be verified. Moving was blocked to protect the file.") }
         return nil
     }
 

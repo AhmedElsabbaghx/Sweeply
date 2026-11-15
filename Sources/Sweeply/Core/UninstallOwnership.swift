@@ -28,12 +28,12 @@ struct ApplicationInventory: Sendable {
 
     var coverageSummary: String {
         let labels: [Gap.Kind: String] = [
-            .excluded: "مسار مستثنى", .unreadable: "تعذرت قراءته", .invalidMetadata: "هوية تطبيق ناقصة أو غير صالحة",
-            .unsupportedAlias: "اختصار غير مدعوم", .depthLimit: "تجاوز عمق البحث", .entryLimit: "تجاوز حد العناصر",
-            .changed: "مسار اتغير أثناء الفحص", .cancelled: "فحص ملغي"
+            .excluded: AppLanguage.text("مسار مستثنى", "Excluded path"), .unreadable: AppLanguage.text("تعذرت قراءته", "Unreadable"), .invalidMetadata: AppLanguage.text("هوية تطبيق ناقصة أو غير صالحة", "Incomplete or invalid app identity"),
+            .unsupportedAlias: AppLanguage.text("اختصار غير مدعوم", "Unsupported alias"), .depthLimit: AppLanguage.text("تجاوز عمق البحث", "Search depth exceeded"), .entryLimit: AppLanguage.text("تجاوز حد العناصر", "Item limit exceeded"),
+            .changed: AppLanguage.text("مسار اتغير أثناء الفحص", "Path changed during scan"), .cancelled: AppLanguage.text("فحص ملغي", "Scan cancelled")
         ]
-        return gaps.filter(\.blocksOwnership).prefix(3).map { (labels[$0.kind] ?? "تغطية ناقصة") + ": " + $0.url.lastPathComponent }.joined(separator: "؛ ")
-            + (blockingGapCount > 3 ? "؛ وأسباب أخرى" : "")
+        return gaps.filter(\.blocksOwnership).prefix(3).map { (labels[$0.kind] ?? AppLanguage.text("تغطية ناقصة", "Incomplete coverage")) + ": " + $0.url.lastPathComponent }.joined(separator: AppLanguage.text("؛ ", "; "))
+            + (blockingGapCount > 3 ? AppLanguage.text("؛ وأسباب أخرى", "; and other reasons") : "")
     }
 
     static var defaultRoots: [URL] { [URL(fileURLWithPath: "/Applications"), FS.home.appendingPathComponent("Applications")] }
@@ -140,7 +140,7 @@ struct ApplicationInventory: Sendable {
         func walk(_ directory: URL, depth: Int, optional: Bool = false) {
             guard !context.isCancelled else { return }
             guard !context.exclusions.excludes(directory) else { gap(directory, .excluded); return }
-            context.setPhase("براجع ملكية بيانات التطبيقات")
+            context.setPhase(AppLanguage.text("براجع ملكية بيانات التطبيقات", "Reviewing app-data ownership"))
             do {
                 let identity = try FileSnapshot.read(directory)
                 guard identity.isDirectory, !identity.isSymbolicLink,
@@ -265,33 +265,33 @@ struct UninstallProof: Codable, Hashable, Sendable {
     func refusal(for item: CleanItem) -> String? {
         guard ownerSnapshot.matches(ownerURL), infoSnapshot.matches(ownerURL.appendingPathComponent("Contents/Info.plist")),
               let owner = try? ApplicationInventory.metadata(ownerURL), owner.bundleID == ownerBundleID else {
-            return "التطبيق أو بيانات هويته اتغيرت بعد المراجعة؛ افحصه تاني."
+            return AppLanguage.text("التطبيق أو بيانات هويته اتغيرت بعد المراجعة؛ افحصه تاني.", "The app or its identity metadata changed after review. Scan again.")
         }
         if owner.bundleID.lowercased().hasPrefix("com.apple.") || AppRemovalPlan.isAppleSigned(ownerURL) {
-            return "تطبيق أو مكون من Apple؛ محمي من الإزالة."
+            return AppLanguage.text("تطبيق أو مكون من Apple؛ محمي من الإزالة.", "Apple app or component. Removal is blocked.")
         }
-        if match == .displayName { return "تطابق اسم الملف وحده مش دليل كافي للملكية؛ العنصر للمعلومة فقط." }
+        if match == .displayName { return AppLanguage.text("تطابق اسم الملف وحده مش دليل كافي للملكية؛ العنصر للمعلومة فقط.", "A filename match alone does not prove ownership. This item is informational only.") }
         if services != nil, let reason = UninstallServices.fresh(self) { return reason }
         if services != nil, match == .bundleIdentifier,
            let reason = UninstallPersonalData.refusal(item.url) { return reason }
         if match == .service {
             guard let service = services?.first, service.canStop, service.plist == item.url,
-                  service.snapshot == item.snapshot else { return "الخدمة مش مطابقة لخطة الإزالة." }
+                  service.snapshot == item.snapshot else { return AppLanguage.text("الخدمة مش مطابقة لخطة الإزالة.", "Service does not match the removal plan.") }
             if service.requiresAdministrator { return SystemServiceCapability.exclusiveOwnerReason(self, service: service) }
             return nil
         }
         if match == .appBundle {
-            return item.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path ? nil : "مسار التطبيق مش مطابق لخطة الإزالة."
+            return item.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path ? nil : AppLanguage.text("مسار التطبيق مش مطابق لخطة الإزالة.", "App path does not match the removal plan.")
         }
         guard let rule = AppUninstaller.leftoverPlaces.first(where: { $0.dir == place }),
               item.url.deletingLastPathComponent().standardizedFileURL.path == library.appendingPathComponent(place).standardizedFileURL.path,
               AppUninstaller.match(item.url.lastPathComponent, app: owner, place: rule) == match else {
-            return "ملكية العنصر مش مطابقة لخطة إزالة التطبيق."
+            return AppLanguage.text("ملكية العنصر مش مطابقة لخطة إزالة التطبيق.", "Item ownership does not match the app-removal plan.")
         }
         let context = ScanContext(exclusions: .current)
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
-        guard inventory.ownershipKnown, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path && $0.bundleID == ownerBundleID }) else { return "مقدرناش نراجع كل التطبيقات في نطاق الملكية؛ النقل اتوقف لحماية البيانات. " + inventory.coverageSummary }
+        guard inventory.ownershipKnown, inventory.apps.contains(where: { $0.url.standardizedFileURL.path == ownerURL.standardizedFileURL.path && $0.bundleID == ownerBundleID }) else { return AppLanguage.text("مقدرناش نراجع كل التطبيقات في نطاق الملكية؛ النقل اتوقف لحماية البيانات. ", "Could not review every app in the ownership scope. Moving is blocked to protect data. ") + inventory.coverageSummary }
         return AppUninstaller.conflict(owner: owner, filename: item.url.lastPathComponent, place: rule, inventory: inventory)
-            ? "فيه تطبيق تاني ممكن يستخدم نفس البيانات؛ النقل اتوقف لحمايتها." : nil
+            ? AppLanguage.text("فيه تطبيق تاني ممكن يستخدم نفس البيانات؛ النقل اتوقف لحمايتها.", "Another app may use the same data. Moving is blocked to preserve it.") : nil
     }
 }

@@ -76,7 +76,7 @@ enum TrashService {
             let entryID: UUID
             do { entryID = try journal.plan(item, batchID: batchID) }
             catch {
-                result.failed.append((item.url, "مقدرناش نحفظ سجل العملية، فالنقل متنفذش: " + error.localizedDescription))
+                result.failed.append((item.url, AppLanguage.text("مقدرناش نحفظ سجل العملية، فالنقل متنفذش: ", "Could not save the operation checkpoint. No move occurred: ") + error.localizedDescription))
                 continue
             }
             var attempted = false
@@ -102,7 +102,7 @@ enum TrashService {
                                     journal: journal, trashRoot: trashRoot, result: &result)
                 } else {
                     do { try journal.failed(entryID, message: error.localizedDescription) }
-                    catch { result.warnings.append("تعذر تحديث نتيجة عنصر في السجل.") }
+                    catch { result.warnings.append(AppLanguage.text("تعذر تحديث نتيجة عنصر في السجل.", "Could not update a file outcome in History.")) }
                     result.failed.append((item.url, error.localizedDescription))
                 }
             }
@@ -154,7 +154,7 @@ enum TrashService {
             if let why = refusal { result.failed.append((item.url, why)); continue }
             let entryID: UUID
             do { entryID = try journal.plan(item, batchID: batchID) }
-            catch { result.failed.append((item.url, "حفظ سجل العملية فشل؛ النقل متنفذش.")); continue }
+            catch { result.failed.append((item.url, AppLanguage.text("حفظ سجل العملية فشل؛ النقل متنفذش.", "Could not save the operation checkpoint. Moving did not run."))); continue }
             if let reason = FileActionValidator.identityReason(item) {
                 try? journal.failed(entryID, message: reason)
                 result.failed.append((item.url, reason)); continue
@@ -196,17 +196,17 @@ enum TrashService {
            item.snapshot?.matchesTrashItem(destination) == true {
             result.trashed.append(item.url); result.freed += item.size
             do { try journal.moved(entryID, destination: destination) }
-            catch { result.warnings.append("اتنقل العنصر، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.") }
+            catch { result.warnings.append(AppLanguage.text("اتنقل العنصر، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.", "The item moved, but its recovery record could not be updated. Review the destination before another attempt.")) }
         } else if unchanged {
-            let message = error?.localizedDescription ?? "النقل متأكدش؛ العنصر لسه في مكانه من غير تغيير."
+            let message = error?.localizedDescription ?? AppLanguage.text("النقل متأكدش؛ العنصر لسه في مكانه من غير تغيير.", "Move not verified. The item remains unchanged at its original location.")
             do { try journal.failed(entryID, message: message) }
-            catch { result.warnings.append("تعذر تحديث نتيجة عنصر في السجل.") }
+            catch { result.warnings.append(AppLanguage.text("تعذر تحديث نتيجة عنصر في السجل.", "Could not update a file outcome in History.")) }
             if let error, isPermissionError(error as NSError) { result.needsAdmin.append(item) }
             else { result.failed.append((item.url, message)) }
         } else {
-            let message = "نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة. " + (error?.localizedDescription ?? "مقدرناش نثبت هوية العنصر في وجهة داخل السلة.")
+            let message = AppLanguage.text("نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة. ", "Move outcome uncertain. Review Trash and History before retrying. ") + (error?.localizedDescription ?? AppLanguage.text("مقدرناش نثبت هوية العنصر في وجهة داخل السلة.", "Could not verify the original item's identity at a destination inside Trash."))
             do { try journal.uncertain(entryID, message: message) }
-            catch { result.warnings.append("تعذر تحديث السجل؛ احتفظنا بنقطة العملية السابقة.") }
+            catch { result.warnings.append(AppLanguage.text("تعذر تحديث السجل؛ احتفظنا بنقطة العملية السابقة.", "Could not update History. The previous checkpoint was preserved.")) }
             result.uncertain.append((item.url, message))
         }
     }
@@ -247,16 +247,16 @@ enum TrashService {
                !sourceExists(item.url), item.snapshot?.matchesTrashItem(destination) == true {
                 result.trashed.append(item.url); result.freed += item.size
                 do { try journal.moved(id, destination: destination) }
-                catch { result.warnings.append("اتنقل التطبيق، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.") }
+                catch { result.warnings.append(AppLanguage.text("اتنقل التطبيق، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.", "The app moved, but its recovery record could not be updated. Review its destination before retrying.")) }
             } else if reply.definitelyRefused || item.snapshot?.matches(item.url) == true {
-                let message = reply.error ?? "مقدرناش نؤكد النقل؛ التطبيق لسه في مكانه."
+                let message = reply.error ?? AppLanguage.text("مقدرناش نؤكد النقل؛ التطبيق لسه في مكانه.", "Move unconfirmed. The app remains in its original location.")
                 do { try journal.failed(id, message: message) }
-                catch { result.warnings.append("تعذر حفظ نتيجة الرفض في السجل.") }
+                catch { result.warnings.append(AppLanguage.text("تعذر حفظ نتيجة الرفض في السجل.", "Could not record the refusal outcome.")) }
                 result.failed.append((item.url, message))
             } else {
-                let message = "نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة."
+                let message = AppLanguage.text("نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة.", "Move outcome uncertain. Review Trash and History before retrying.")
                 do { try journal.uncertain(id, message: message) }
-                catch { result.warnings.append("تعذر تحديث السجل؛ احتفظنا بنقطة العملية السابقة.") }
+                catch { result.warnings.append(AppLanguage.text("تعذر تحديث السجل؛ احتفظنا بنقطة العملية السابقة.", "Could not update History. The previous checkpoint was preserved.")) }
                 result.uncertain.append((item.url, message))
             }
         }
@@ -271,8 +271,8 @@ enum TrashService {
 
     /// Size of ~/.Trash, or nil when macOS doesn't let us read it (needs Full Disk Access).
     static func trashSize(context: ScanContext = ScanContext()) -> Int64? {
-        context.describeScope("قياس حجم سلة المهملات لحساب المستخدم الحالي.", paths: [trashURL])
-        context.setPhase("بحسب حجم السلة")
+        context.describeScope(AppLanguage.text("قياس حجم سلة المهملات لحساب المستخدم الحالي.", "Measuring Trash size for the current account."), paths: [trashURL])
+        context.setPhase(AppLanguage.text("بحسب حجم السلة", "Measuring Trash"))
         let before = context.snapshot.issueCount
         let size = FS.size(of: trashURL, context: context)
         return !context.isCancelled && context.snapshot.issueCount == before ? size : nil
@@ -293,7 +293,7 @@ enum TrashService {
     @MainActor
     private static func runFinder(_ source: String) -> String? {
         var error: NSDictionary?
-        guard let script = NSAppleScript(source: source) else { return "تعذر تجهيز أمر النظام." }
+        guard let script = NSAppleScript(source: source) else { return AppLanguage.text("تعذر تجهيز أمر النظام.", "Could not prepare the system command.") }
         script.executeAndReturnError(&error)
         return error?[NSAppleScript.errorMessage] as? String
     }

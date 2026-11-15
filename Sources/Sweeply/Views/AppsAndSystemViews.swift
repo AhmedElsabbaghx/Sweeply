@@ -38,12 +38,12 @@ struct UninstallerView: View {
         guard let report = leftoverJob.report, report.outcome != .cancelled else { return [] }
         var notes: [String] = []
         if report.value.ownershipCoverage == .leftoversWithheld {
-            notes.append("بعض البواقي مش متاحة للنقل لأن ملكيتها ما اتأكدتش.")
+            notes.append(AppLanguage.text("بعض البواقي مش متاحة للنقل لأن ملكيتها ما اتأكدتش.", "Some leftovers cannot be moved because their ownership was not verified."))
         } else if report.value.ownershipCoverage == .limited {
-            notes.append("مراجعة الملكية محدودة. راجع الأدلة قبل اختيار أي بواقي.")
+            notes.append(AppLanguage.text("مراجعة الملكية محدودة. راجع الأدلة قبل اختيار أي بواقي.", "Ownership review is limited. Check the evidence before selecting leftovers."))
         }
         if !report.value.servicesComplete {
-            notes.append("مراجعة الخدمات المرتبطة بالتطبيق مش كاملة. راجع تنبيهات الإزالة قبل النقل.")
+            notes.append(AppLanguage.text("مراجعة الخدمات المرتبطة بالتطبيق مش كاملة. راجع تنبيهات الإزالة قبل النقل.", "Review of associated services is incomplete. Check removal warnings before moving files."))
         }
         return notes
     }
@@ -56,10 +56,10 @@ struct UninstallerView: View {
 
     private var serviceRemovalBlock: String? {
         guard removalPlan.servicesComplete else {
-            return "حصر الخدمات ناقص؛ النقل متوقف. راجع تفاصيل الفحص وافحص التطبيق تاني."
+            return AppLanguage.text("حصر الخدمات ناقص؛ النقل متوقف. راجع تفاصيل الفحص وافحص التطبيق تاني.", "Service inventory incomplete. Moving is blocked. Review scan details and scan the app again.")
         }
         if let service = selectedItems.lazy.flatMap({ $0.uninstallProof?.services ?? [] }).first(where: { !$0.canStop }) {
-            return "النقل متوقف لحماية الخدمة " + service.label + ": " + (service.refusal ?? "الإيقاف غير متاح.")
+            return AppLanguage.text("النقل متوقف لحماية الخدمة ", "Moving is blocked to protect service ") + service.label + ": " + (service.refusal ?? AppLanguage.text("الإيقاف غير متاح.", "Stopping is unavailable."))
         }
         return nil
     }
@@ -70,11 +70,11 @@ struct UninstallerView: View {
                 Label(block, systemImage: "lock").foregroundStyle(Theme.warningText)
             }
             if coverage == .leftoversWithheld {
-                Label("حصر مالكي البيانات ناقص؛ البواقي محمية ومش متاحة للنقل. راجع تفاصيل الفحص.", systemImage: "shield")
+                Label(AppLanguage.text("حصر مالكي البيانات ناقص؛ البواقي محمية ومش متاحة للنقل. راجع تفاصيل الفحص.", "Data-owner inventory is incomplete. Leftovers are protected and cannot be moved. Review scan details."), systemImage: "shield")
                     .foregroundStyle(Theme.warningText)
             } else if serviceRemovalBlock == nil,
                       coverage == .limited || appJob.report?.outcome == .partial || leftoverJob.report?.outcome == .partial {
-                Label("الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ سويبلي هيعيد التحقق منها قبل النقل.", systemImage: "info.circle")
+                Label(AppLanguage.text("الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ سويبلي هيعيد التحقق منها قبل النقل.", "The scan did not cover every location. Review the available items. Sweeply revalidates them before moving."), systemImage: "info.circle")
                     .foregroundStyle(.secondary)
             }
         }
@@ -87,28 +87,28 @@ struct UninstallerView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .uninstaller) {
-                Button { Task { await load() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(loading || transfer.isRunning)
+                Button { Task { await load() } } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }.disabled(loading || transfer.isRunning)
             }
             if transfer.isRunning {
-                Label("إزالة تطبيق شغّالة. استنى النتيجة قبل ما تختار تطبيق تاني.", systemImage: "clock")
+                Label(AppLanguage.text("إزالة تطبيق شغّالة. استنى النتيجة قبل ما تختار تطبيق تاني.", "An app removal is in progress. Wait for the result before choosing another app."), systemImage: "clock")
                     .font(.callout).foregroundStyle(Theme.secondaryText)
                     .padding(.horizontal, 20).padding(.bottom, 8)
             }
             ScanExclusionsView().disabled(transfer.isRunning)
-            ScanStatusView(scan: appJob, scope: "قايمة التطبيقات", compact: chosen != nil && !loading)
+            ScanStatusView(scan: appJob, scope: AppLanguage.text("قايمة التطبيقات", "App list"), compact: chosen != nil && !loading)
                 .disabled(transfer.isRunning)
             // Two expanded status cards can leave no usable review row at minimum height.
             // Keep the outcome, scope warning and issue details visible without repeating the explanation.
-            ScanStatusView(scan: leftoverJob, scope: "ملفات التطبيق", compact: chosen != nil && !loadingLeftovers,
+            ScanStatusView(scan: leftoverJob, scope: AppLanguage.text("ملفات التطبيق", "App files"), compact: chosen != nil && !loadingLeftovers,
                            coverageNotes: leftoverCoverageNotes)
                 .disabled(transfer.isRunning)
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    TextField("دوّر على تطبيق", text: $search)
+                    TextField(AppLanguage.text("دوّر على تطبيق", "Search apps"), text: $search)
                         .textFieldStyle(.roundedBorder)
                         .padding(10)
                     if loading {
-                        ScanningView(text: "بجمع التطبيقات…")
+                        ScanningView(text: AppLanguage.text("بجمع التطبيقات…", "Finding apps…"))
                     } else {
                         List(filtered, selection: Binding(get: { chosen?.id }, set: { id in
                             guard !transfer.isRunning else { return }
@@ -158,43 +158,43 @@ struct UninstallerView: View {
                         Text(app.name).font(.title2.bold())
                         Text(app.bundleID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         if app.isRunning {
-                            Label("التطبيق شغال — اقفله الأول", systemImage: "exclamationmark.triangle.fill")
+                            Label(AppLanguage.text("التطبيق شغال — اقفله الأول", "App is running — quit it first"), systemImage: "exclamationmark.triangle.fill")
                                 .font(.caption).foregroundStyle(Theme.warningText)
                         }
                     }
                     Spacer()
                 }
                 .padding(18)
-                Text("المكتشف مش معناه إنه محدد للإزالة. راجع الملفات والخدمات قبل الاختيار؛ مفيش اختيار تلقائي، ومفيش حذف نهائي.")
+                Text(AppLanguage.text("المكتشف مش معناه إنه محدد للإزالة. راجع الملفات والخدمات قبل الاختيار؛ مفيش اختيار تلقائي، ومفيش حذف نهائي.", "Detected does not mean selected for removal. Review files and services before selecting. Nothing is selected automatically or permanently deleted."))
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.bottom, 12)
                 if loadingLeftovers {
-                    ScanningView(text: "بدوّر على بواقي التطبيق…")
+                    ScanningView(text: AppLanguage.text("بدوّر على بواقي التطبيق…", "Finding associated files…"))
                 } else {
                     removalNotes
                     ItemChecklist(items: leftovers, selected: $selected, selectionEnabled: !leftoversLocked && !transfer.isRunning)
                 }
             }
         } else {
-            EmptyStateView(symbol: "app.dashed", title: "اختار تطبيق",
-                           message: "هنعرض التطبيق والملفات اللي قدرنا نربطها بيه للمراجعة. الملفات المشتركة أو غير المؤكدة مش بنقترح إزالتها. تطبيقات آبل مش بتظهر هنا.")
+            EmptyStateView(symbol: "app.dashed", title: AppLanguage.text("اختار تطبيق", "Choose an app"),
+                           message: AppLanguage.text("هنعرض التطبيق والملفات اللي قدرنا نربطها بيه للمراجعة. الملفات المشتركة أو غير المؤكدة مش بنقترح إزالتها. تطبيقات آبل مش بتظهر هنا.", "Review the app and files with verified associations. Shared and unverified files are preserved. Apple apps are excluded."))
         }
     }
 
     private var removalNotes: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("مكتشف: \(leftovers.count + removalPlan.observations.count) عنصر • محدد: \(selected.count) • خدمات مرتبطة: \(removalPlan.services.count)")
+            Text(AppLanguage.text("مكتشف: \(leftovers.count + removalPlan.observations.count) عنصر • محدد: \(selected.count) • خدمات مرتبطة: \(removalPlan.services.count)", "Detected: \(leftovers.count + removalPlan.observations.count) items • Selected: \(selected.count) • Associated services: \(removalPlan.services.count)"))
                 .font(.caption).monospacedDigit()
             coverageNote.font(.caption)
-            DisclosureGroup("الملفات المحفوظة والخدمات وحدود الفحص") {
+            DisclosureGroup(AppLanguage.text("الملفات المحفوظة والخدمات وحدود الفحص", "Preserved files, services, and scan limits")) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(removalPlan.services, id: \.plist) { service in
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(service.label).font(.headline)
                                 Text(service.evidence)
-                                Text(service.canStop ? (service.requiresAdministrator ? "محتاج تفويض مؤقت من نافذة النظام. هنوقفه ونتحقق قبل النقل؛ استرجاع ملفه محتاج التطبيق الأصلي الأول." : "هيتوقف ويتلغى تسجيله قبل نقل أي ملف مرتبط. استرجاع الملف مش بيعيد تشغيل الخدمة تلقائيًا.") : service.refusal ?? "الإيقاف غير متاح")
+                                Text(service.canStop ? (service.requiresAdministrator ? AppLanguage.text("محتاج تفويض مؤقت من نافذة النظام. هنوقفه ونتحقق قبل النقل؛ استرجاع ملفه محتاج التطبيق الأصلي الأول.", "Temporary authorization is required through macOS. The service is stopped and verified before moving. Restoring its file requires the original app first.") : AppLanguage.text("هيتوقف ويتلغى تسجيله قبل نقل أي ملف مرتبط. استرجاع الملف مش بيعيد تشغيل الخدمة تلقائيًا.", "The service will be stopped and unregistered before any associated file moves. Restoring the file does not restart the service.")) : service.refusal ?? AppLanguage.text("الإيقاف غير متاح", "Stop unavailable"))
                                     .foregroundStyle(service.canStop ? Theme.secondaryText : Theme.warningText)
                                 Text(service.program.path).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
                             }
@@ -203,18 +203,18 @@ struct UninstallerView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(item.url.lastPathComponent).font(.headline)
                                 Text(item.url.path).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
-                                Text(item.size.map { "الحجم المقاس: " + $0.bytes } ?? "الحجم غير مقاس")
+                                Text(item.size.map { AppLanguage.text("الحجم المقاس: ", "Measured size: ") + $0.bytes } ?? AppLanguage.text("الحجم غير مقاس", "Size not measured"))
                                 Text(item.evidence)
-                                Text("محفوظ: " + item.refusal).foregroundStyle(Theme.warningText)
+                                Text(AppLanguage.text("محفوظ: ", "Preserved: ") + item.refusal).foregroundStyle(Theme.warningText)
                             }
                         }
-                        Text("التغطية محدودة بالمسارات المقروءة. بيانات الدعم والمشاريع والحاويات المشتركة محفوظة. الاستثناء لخدمات نظام الطرف الثالث المثبتة فقط. خدمات كل المستخدمين والتسجيلات المدمجة غير المدعومة محفوظة؛ مش بنعرضها كإزالة مكتملة.")
+                        Text(AppLanguage.text("التغطية محدودة بالمسارات المقروءة. بيانات الدعم والمشاريع والحاويات المشتركة محفوظة. الاستثناء لخدمات نظام الطرف الثالث المثبتة فقط. خدمات كل المستخدمين والتسجيلات المدمجة غير المدعومة محفوظة؛ مش بنعرضها كإزالة مكتملة.", "Coverage is limited to readable paths. Support data, projects, and shared containers are preserved. Only verified third-party system services qualify for the exception. All-user services and unsupported embedded registrations remain preserved and are not reported as fully removed."))
                     }
                     .font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(6)
                 }.frame(height: 160)
             }.font(.caption)
             Button { showHostsComparison = true } label: {
-                Label("راجع تغييرات الاتصال", systemImage: "network")
+                Label(AppLanguage.text("راجع تغييرات الاتصال", "Review connectivity changes"), systemImage: "network")
             }
             .font(.caption)
             .disabled(transfer.isRunning)
@@ -236,10 +236,10 @@ struct UninstallerView: View {
         return TrashActionBar(items: selectedItems,
                               validate: {
                                   guard let app, pickID == token, !leftoversLocked else {
-                                      return "النتيجة اتغيّرت. افحص التطبيق تاني قبل التنفيذ."
+                                      return AppLanguage.text("النتيجة اتغيّرت. افحص التطبيق تاني قبل التنفيذ.", "Results changed. Scan the app again before execution.")
                                   }
                                   if let block = serviceRemovalBlock { return block }
-                                  return app.isRunning ? "\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني." : nil
+                                  return app.isRunning ? AppLanguage.text("\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني.", "\(app.name) is running. Quit it and try again.") : nil
                               },
                               onDone: { result in
                                   if result.needsAdmin.isEmpty { finish(result) }
@@ -301,24 +301,24 @@ struct LoginItemsView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .login) {
-                Button { settingsFailed = !LoginItemsService.openSystemSettings() } label: { Label("Login Items في الإعدادات", systemImage: "gearshape") }
-                Button { reload() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
+                Button { settingsFailed = !LoginItemsService.openSystemSettings() } label: { Label(AppLanguage.text("Login Items في الإعدادات", "Login Items in Settings"), systemImage: "gearshape") }
+                Button { reload() } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
             }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob, coverageNotes: [
-                report?.launchdStateKnown == false ? "حالة بعض خدمات بدء التشغيل مش مؤكدة لأن قراءة سجل النظام تعذّرت." : nil,
-                report?.limitReached == true ? "عدد ملفات بدء التشغيل عدى حد القراءة. بعض الملفات مش داخلة في النتيجة." : nil
+                report?.launchdStateKnown == false ? AppLanguage.text("حالة بعض خدمات بدء التشغيل مش مؤكدة لأن قراءة سجل النظام تعذّرت.", "Some startup-service states are uncertain because the system registry could not be read.") : nil,
+                report?.limitReached == true ? AppLanguage.text("عدد ملفات بدء التشغيل عدى حد القراءة. بعض الملفات مش داخلة في النتيجة.", "Startup files exceeded the reading limit. Some files are excluded from results.") : nil
             ].compactMap { $0 })
             notes
             if scanJob.isRunning {
-                ScanningView(text: "براجع ملفات بدء التشغيل…")
+                ScanningView(text: AppLanguage.text("براجع ملفات بدء التشغيل…", "Reviewing startup files…"))
             } else if items.isEmpty && problems.isEmpty {
-                EmptyStateView(symbol: "power", title: "مفيش نتائج معروضة", message: "النتيجة تخص ملفات الخدمات في المسارات المحددة؛ راجع حالة الفحص ومشاكل القراءة فوق.")
+                EmptyStateView(symbol: "power", title: AppLanguage.text("مفيش نتائج معروضة", "No results displayed"), message: AppLanguage.text("النتيجة تخص ملفات الخدمات في المسارات المحددة؛ راجع حالة الفحص ومشاكل القراءة فوق.", "Results cover service files within the selected paths. Review scan state and reading issues above."))
             } else {
                 List(selection: $focusedID) {
-                    section(.user, note: "تقدر تراجع وتشيل بتاعتك. هنحاول نوقفها وننقل ملفها للسلة، وخدمات Apple للعرض بس.")
-                    section(.allUsers, note: "للعرض بس — بتاعة النظام كله ومحتاجة صلاحيات admin.")
-                    section(.daemon, note: "للعرض بس — خدمات بتشتغل قبل تسجيل الدخول.")
+                    section(.user, note: AppLanguage.text("تقدر تراجع وتشيل بتاعتك. هنحاول نوقفها وننقل ملفها للسلة، وخدمات Apple للعرض بس.", "Review and remove your own items. Sweeply attempts to stop them and move their files to Trash. Apple services are read-only."))
+                    section(.allUsers, note: AppLanguage.text("للعرض بس — بتاعة النظام كله ومحتاجة صلاحيات admin.", "Read-only — applies to all users and requires administrator authorization."))
+                    section(.daemon, note: AppLanguage.text("للعرض بس — خدمات بتشتغل قبل تسجيل الدخول.", "Read-only — services that start before login."))
                     problemSection
                 }
                 .listStyle(.inset)
@@ -354,16 +354,16 @@ struct LoginItemsView: View {
 
     private var notes: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Label("بنعرض ملفات launchd بس. التطبيقات اللي بتتسجل بنفسها بتظهر في إعدادات النظام، ومن هناك بتتحكم فيها.", systemImage: "info.circle")
+            Label(AppLanguage.text("بنعرض ملفات launchd بس. التطبيقات اللي بتتسجل بنفسها بتظهر في إعدادات النظام، ومن هناك بتتحكم فيها.", "Only launchd files are shown. Apps that register themselves are managed through System Settings."), systemImage: "info.circle")
                 .foregroundStyle(.secondary)
             if report?.launchdStateKnown == false {
-                Label("مقدرناش نقرا سجل launchd، فحالة الإيقاف من الملف نفسه وممكن تكون مختلفة.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
+                Label(AppLanguage.text("مقدرناش نقرا سجل launchd، فحالة الإيقاف من الملف نفسه وممكن تكون مختلفة.", "Could not read the launchd registry. Disabled state comes from the file and may differ from the live state."), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
             }
             if report?.limitReached == true {
-                Label("الفولدر فيه ملفات أكتر من الحد، فبنعرض أول \(LoginItemsService.maxFilesPerFolder) بس.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
+                Label(AppLanguage.text("الفولدر فيه ملفات أكتر من الحد، فبنعرض أول \(LoginItemsService.maxFilesPerFolder) بس.", "The folder exceeds the file limit. Showing the first \(LoginItemsService.maxFilesPerFolder) files only."), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
             }
             if settingsFailed {
-                Label("مقدرناش نفتح الإعدادات؛ افتح System Settings ثم General ثم Login Items يدويًا.", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
+                Label(AppLanguage.text("مقدرناش نفتح الإعدادات؛ افتح System Settings ثم General ثم Login Items يدويًا.", "Could not open settings. Open System Settings, General, then Login Items manually."), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
             }
             ForEach(stopWarnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warningText)
@@ -386,36 +386,36 @@ struct LoginItemsView: View {
                                 get: { selected.contains(item.id) },
                                 set: { if $0 { selected.insert(item.id) } else { selected.remove(item.id) } }))
                                 .toggleStyle(.checkbox).labelsHidden()
-                                .accessibilityLabel("ضيف \(item.label) لمراجعة النقل للسلة")
+                                .accessibilityLabel(AppLanguage.text("ضيف \(item.label) لمراجعة النقل للسلة", "Add \(item.label) to Trash review"))
                         } else {
                             Image(systemName: "lock.fill").foregroundStyle(.tertiary).frame(width: 14)
-                                .help(item.blockReason ?? "للعرض بس")
-                                .accessibilityLabel(item.blockReason ?? "للعرض بس")
+                                .help(item.blockReason ?? AppLanguage.text("للعرض بس", "Read-only"))
+                                .accessibilityLabel(item.blockReason ?? AppLanguage.text("للعرض بس", "Read-only"))
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.label).lineLimit(1).truncationMode(.middle).help(item.label)
-                            Text(item.owner.map { "من \($0)" } ?? "المصدر مش محدد").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(item.owner.map { AppLanguage.text("من \($0)", "From \($0)") } ?? AppLanguage.text("المصدر مش محدد", "Source unspecified")).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             Text(item.program).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                                 .help(item.program).environment(\.layoutDirection, .leftToRight)
                         }
                         Spacer()
-                        if item.programState == .missing { badge("البرنامج مش موجود", Theme.warningText) }
-                        if item.disabled { badge(item.disabledByLaunchd == true ? "متوقف من launchd" : "متوقف", .gray) }
-                        else if item.disabledByLaunchd == false { badge("مفعّل", Theme.accent) }
-                        if item.runAtLoad { badge("بيشتغل مع الدخول", Pane.login.tint) }
-                        if item.keepAlive { badge("بيفضل شغال", Pane.login.tint) }
+                        if item.programState == .missing { badge(AppLanguage.text("البرنامج مش موجود", "Executable missing"), Theme.warningText) }
+                        if item.disabled { badge(item.disabledByLaunchd == true ? AppLanguage.text("متوقف من launchd", "Disabled in launchd") : AppLanguage.text("متوقف", "Disabled"), .gray) }
+                        else if item.disabledByLaunchd == false { badge(AppLanguage.text("مفعّل", "Enabled"), Theme.accent) }
+                        if item.runAtLoad { badge(AppLanguage.text("بيشتغل مع الدخول", "Starts at login"), Pane.login.tint) }
+                        if item.keepAlive { badge(AppLanguage.text("بيفضل شغال", "Keeps running"), Pane.login.tint) }
                         ForEach(item.triggers, id: \.self) { badge($0, .gray) }
                         Button { NSWorkspace.shared.activateFileViewerSelecting([item.item.url]) } label: { Image(systemName: "magnifyingglass") }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("اعرض ملف \(item.label) في Finder")
+                            .accessibilityLabel(AppLanguage.text("اعرض ملف \(item.label) في Finder", "Show \(item.label) file in Finder"))
                     }
                     .tag(item.id)
                     .glassRowBackground(selected: selected.contains(item.id) || focusedID == item.id)
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(scope.rawValue).font(.headline)
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(AppLanguage.localized(scope.rawValue)).font(.headline)
+                    Text(AppLanguage.localized(note)).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -429,12 +429,12 @@ struct LoginItemsView: View {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 14).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(problem.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(problem.url.path)
-                            Text(problem.scope.rawValue + " — " + problem.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(AppLanguage.localized(problem.scope.rawValue) + " — " + AppLanguage.localized(problem.reason)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer()
                         Button { NSWorkspace.shared.activateFileViewerSelecting([problem.url]) } label: { Image(systemName: "magnifyingglass") }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("اعرض \(problem.url.lastPathComponent) في Finder")
+                            .accessibilityLabel(AppLanguage.text("اعرض \(problem.url.lastPathComponent) في Finder", "Show \(problem.url.lastPathComponent) in Finder"))
                     }
                     .accessibilityElement(children: .combine)
                     .selectionDisabled()
@@ -442,8 +442,8 @@ struct LoginItemsView: View {
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ملفات مقدرناش نفهمها").font(.headline)
-                    Text("حالتها مش معروفة ومفيش إجراء ليها هنا.").font(.caption).foregroundStyle(.secondary)
+                    Text(AppLanguage.text("ملفات مقدرناش نفهمها", "Unrecognized files")).font(.headline)
+                    Text(AppLanguage.text("حالتها مش معروفة ومفيش إجراء ليها هنا.", "Their state is unknown and no action is available here.")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -451,7 +451,7 @@ struct LoginItemsView: View {
 
     private func badge(_ text: String, _ color: Color) -> some View {
         // Text stays at readable contrast on the pale fill in both appearances; the color only tints the fill.
-        Text(text).font(.caption2.bold()).lineLimit(1)
+        Text(AppLanguage.localized(text)).font(.caption2.bold()).lineLimit(1)
             .padding(.horizontal, 7).padding(.vertical, 3)
             .background(color.opacity(0.15), in: Capsule())
             .foregroundStyle(.primary)
@@ -492,12 +492,12 @@ struct MonitorView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     HStack {
-                        Picker("تحديث القراءات", selection: Binding(
+                        Picker(AppLanguage.text("تحديث القراءات", "Refresh readings"), selection: Binding(
                             get: { refreshInterval },
                             set: { refreshSeconds = $0.rawValue }
                         )) {
                             ForEach(SystemMonitor.RefreshInterval.allCases, id: \.self) { interval in
-                                Text(interval.title).tag(interval)
+                                Text(AppLanguage.localized(interval.title)).tag(interval)
                             }
                         }
                         .pickerStyle(.segmented)
@@ -525,18 +525,18 @@ private struct MonitorUsageRings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(monitor.usageUpdatedAt.map {
-                "آخر قراءة لاستهلاك الجهاز: " + $0.formatted(date: .omitted, time: .standard)
-            } ?? "لسه مفيش قراءة كاملة لاستهلاك الجهاز.")
+                AppLanguage.text("آخر قراءة لاستهلاك الجهاز: ", "Last device reading: ") + $0.formatted(.dateTime.hour().minute().second().locale(AppLanguage.locale))
+            } ?? AppLanguage.text("لسه مفيش قراءة كاملة لاستهلاك الجهاز.", "No complete device reading yet."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 18) {
-                UsageRing(value: monitor.cpu, title: "المعالج (CPU)",
-                          detail: "\(ProcessInfo.processInfo.activeProcessorCount) أنوية", tint: Pane.monitor.tint)
+                UsageRing(value: monitor.cpu, title: AppLanguage.text("المعالج (CPU)", "Processor (CPU)"),
+                          detail: AppLanguage.text("\(ProcessInfo.processInfo.activeProcessorCount) أنوية", "\(ProcessInfo.processInfo.activeProcessorCount) cores"), tint: Pane.monitor.tint)
                 UsageRing(value: monitor.memoryTotal > 0 ? Double(monitor.memoryUsed) / Double(monitor.memoryTotal) : 0,
-                          title: "الذاكرة (RAM)",
-                          detail: "\(monitor.memoryUsed.bytes) من \(monitor.memoryTotal.bytes)", tint: Pane.duplicates.tint)
+                          title: AppLanguage.text("الذاكرة (RAM)", "Memory (RAM)"),
+                          detail: AppLanguage.text("\(monitor.memoryUsed.bytes) من \(monitor.memoryTotal.bytes)", "\(monitor.memoryUsed.bytes) of \(monitor.memoryTotal.bytes)"), tint: Pane.duplicates.tint)
                 UsageRing(value: monitor.diskTotal > 0 ? Double(monitor.diskTotal - monitor.diskFree) / Double(monitor.diskTotal) : 0,
-                          title: "الديسك",
-                          detail: "\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", tint: Pane.large.tint)
+                          title: AppLanguage.text("الديسك", "Disk"),
+                          detail: AppLanguage.text("\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", "\(monitor.diskFree.bytes) free of \(monitor.diskTotal.bytes)"), tint: Pane.large.tint)
             }
         }
     }
@@ -573,8 +573,8 @@ private struct UsageRing: View {
             }
             .frame(width: 130, height: 130)
             .environment(\.layoutDirection, .leftToRight)
-            Text(title).font(.headline)
-            Text(detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(AppLanguage.localized(title)).font(.headline)
+            Text(AppLanguage.localized(detail)).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .padding(18)
         .frame(maxWidth: .infinity)

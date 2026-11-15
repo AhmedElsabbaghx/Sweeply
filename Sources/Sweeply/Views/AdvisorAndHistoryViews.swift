@@ -46,13 +46,13 @@ struct AdvisorView: View {
     private var goalSection: some View {
         AdvisorCard {
             VStack(alignment: .leading, spacing: 12) {
-                Text("إيه اللي عايز تحسّنه؟").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(AppLanguage.text("إيه اللي عايز تحسّنه؟", "What would you like to improve?")).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 12) {
-                    TextField("مثال: المساحة بتخلص، أو الماك بطيء", text: $model.advisorQuery)
+                    TextField(AppLanguage.text("مثال: المساحة بتخلص، أو الماك بطيء", "For example: running out of space, or a slow Mac"), text: $model.advisorQuery)
                         .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
                         .environment(\.layoutDirection, .leftToRight).onSubmit { analyze() }
-                        .accessibilityLabel("اوصف المشكلة")
-                    Button("حلّل المشكلة") { analyze() }.buttonStyle(BrandButtonStyle())
+                        .accessibilityLabel(AppLanguage.text("اوصف المشكلة", "Describe the problem"))
+                    Button(AppLanguage.text("حلّل المشكلة", "Analyze problem")) { analyze() }.buttonStyle(BrandButtonStyle())
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(DiagnosisGoal.allCases.filter { $0 != .unsupported }) { option in
@@ -68,7 +68,7 @@ struct AdvisorView: View {
                         .accessibilityAddTraits(goal == option ? .isSelected : [])
                     }
                 }
-                Text("مساعد محلي بقواعد ومؤشرات واضحة. سؤالك وأسماء ملفاتك مش بتترفع لخادم، ومفيش حذف تلقائي.")
+                Text(AppLanguage.text("مساعد محلي بقواعد ومؤشرات واضحة. سؤالك وأسماء ملفاتك مش بتترفع لخادم، ومفيش حذف تلقائي.", "A local assistant using explicit rules and evidence. Questions and filenames are not uploaded. Nothing is deleted automatically."))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -77,28 +77,28 @@ struct AdvisorView: View {
 
     private func evidenceSection(_ shown: AdvisorPresentation) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            AdvisorSectionTitle(title: "الأدلة", detail: shown.evidenceTitle,
+            AdvisorSectionTitle(title: AppLanguage.text("الأدلة", "Evidence"), detail: shown.evidenceTitle,
                                 symbol: shown.evidenceLevel == .available ? "doc.text.magnifyingglass" : "exclamationmark.triangle",
                                 warns: shown.evidenceLevel != .available)
             // Sits with the evidence because the scan is evidence; its own margins are cancelled to align the cards.
             ScanStatusView(scan: model.junkScan).padding(.horizontal, -20).padding(.vertical, -12)
             HStack(alignment: .top, spacing: 12) {
-                AdvisorCard { evidenceColumn("اللي عندنا عليه بيانات", shown.facts, empty: "مفيش بيانات مقروءة دلوقتي.", symbol: "checkmark.circle", tint: Theme.accent) }
-                AdvisorCard { evidenceColumn("اللي لسه محتاج تحقق", shown.limitations, empty: "مفيش حدود مسجلة للبيانات المعروضة.", symbol: "questionmark.circle", tint: Theme.warningText) }
+                AdvisorCard { evidenceColumn(AppLanguage.text("اللي عندنا عليه بيانات", "Available readings"), shown.facts, empty: AppLanguage.text("مفيش بيانات مقروءة دلوقتي.", "No readable evidence right now."), symbol: "checkmark.circle", tint: Theme.accent) }
+                AdvisorCard { evidenceColumn(AppLanguage.text("اللي لسه محتاج تحقق", "Still needs verification"), shown.limitations, empty: AppLanguage.text("مفيش حدود مسجلة للبيانات المعروضة.", "No limits recorded for the displayed evidence."), symbol: "questionmark.circle", tint: Theme.warningText) }
             }
         }
     }
 
     private func evidenceColumn(_ title: String, _ lines: [String], empty: String, symbol: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(AppLanguage.localized(title)).font(.headline).accessibilityAddTraits(.isHeader)
             if lines.isEmpty {
                 Text(empty).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(lines, id: \.self) { line in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true)
-                    Text(line).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    Text(AppLanguage.localized(line)).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -107,13 +107,13 @@ struct AdvisorView: View {
 
     private func nextSection(_ shown: AdvisorPresentation) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            AdvisorSectionTitle(title: "الخطوة الجاية", detail: shown.planTitle, symbol: "arrow.forward.circle", warns: false)
+            AdvisorSectionTitle(title: AppLanguage.text("الخطوة الجاية", "Next step"), detail: shown.planTitle, symbol: "arrow.forward.circle", warns: false)
             if let step = shown.nextStep {
                 AdvisorCard(raised: true) {
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(step.action.title).font(.headline)
-                            Text(step.reason).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(AppLanguage.localized(step.action.title)).font(.headline)
+                            Text(AppLanguage.localized(step.reason)).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 12)
@@ -128,12 +128,12 @@ struct AdvisorView: View {
                 PerformanceCaptureView(capture: model.performance)
             }
             if !shown.laterSteps.isEmpty {
-                Text("بعد كده").font(.headline).padding(.top, 4).accessibilityAddTraits(.isHeader)
+                Text(AppLanguage.text("بعد كده", "Then")).font(.headline).padding(.top, 4).accessibilityAddTraits(.isHeader)
                 ForEach(Array(shown.laterSteps.enumerated()), id: \.element.id) { index, step in
                     laterStep(step, number: index + 2)
                 }
             }
-            Text(AdvisorPresentation.caution).font(.caption).foregroundStyle(.secondary)
+            Text(AppLanguage.localized(AdvisorPresentation.caution)).font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -143,8 +143,8 @@ struct AdvisorView: View {
                 .frame(width: 24, height: 24).background(.quaternary, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(step.action.title).font(.body.weight(.semibold))
-                Text(step.reason).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(AppLanguage.localized(step.action.title)).font(.body.weight(.semibold))
+                Text(AppLanguage.localized(step.reason)).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
@@ -193,7 +193,7 @@ private struct AdvisorSectionTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(AppLanguage.localized(title)).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Label(detail, systemImage: symbol).font(.callout)
                 .foregroundStyle(warns ? Theme.warningText : Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -230,27 +230,27 @@ struct CleanupHistoryView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .history) {
-                Button(expandedSessions.isEmpty ? "افتح التفاصيل" : "اقفل التفاصيل") {
+                Button(expandedSessions.isEmpty ? AppLanguage.text("افتح التفاصيل", "Open details") : AppLanguage.text("اقفل التفاصيل", "Close details")) {
                     if expandedSessions.isEmpty { expandedSessions = Set(sessions.map(\.id)) }
                     else { expandedSessions.removeAll() }
                 }.disabled(loading || restoring || sessionRestore.running || sessions.isEmpty)
-                Button { Task { await reload() } } label: { Label("تحديث", systemImage: "arrow.clockwise") }
+                Button { Task { await reload() } } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }
                     .disabled(loading || restoring || sessionRestore.running)
             }
-            Text("ده تاريخ عمليات سويبلي، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.")
+            Text(AppLanguage.text("ده تاريخ عمليات سويبلي، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.", "This records Sweeply operations, not the current contents of Trash. Moving a file out of Trash does not remove its historical transfer event. Open Trash to view its current contents. Ordinary filename conflicts preserve both copies. Service files must return to their original names without replacement."))
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
             if !sessions.isEmpty {
                 HStack {
-                    Picker("جلسة الاسترجاع", selection: $selectedSessionID) {
-                        Text("اختار عملية من السجل").tag(nil as UUID?)
+                    Picker(AppLanguage.text("جلسة الاسترجاع", "Restore session"), selection: $selectedSessionID) {
+                        Text(AppLanguage.text("اختار عملية من السجل", "Choose an operation from History")).tag(nil as UUID?)
                         ForEach(sessions) { session in
-                            Text(session.date.formatted(date: .abbreviated, time: .shortened) + " — " + (session.entries.first?.originalURL.lastPathComponent ?? "عملية تنظيف"))
+                            Text(session.date.formatted(.dateTime.year().month().day().hour().minute().locale(AppLanguage.locale)) + " — " + (session.entries.first?.originalURL.lastPathComponent ?? AppLanguage.text("عملية تنظيف", "Cleanup operation")))
                                 .tag(Optional(session.id))
                         }
                     }.frame(maxWidth: 460)
-                    Button(preparingSession ? "بجهّز المراجعة…" : "راجع استرجاع الجلسة") { prepareSessionRestore() }
+                    Button(preparingSession ? AppLanguage.text("بجهّز المراجعة…", "Preparing review…") : AppLanguage.text("راجع استرجاع الجلسة", "Review session restore")) { prepareSessionRestore() }
                         .disabled(selectedSessionID == nil || preparingSession || restoring || sessionRestore.running || loading)
                 }.padding(.horizontal, 20).padding(.bottom, 10)
             }
@@ -260,7 +260,7 @@ struct CleanupHistoryView: View {
                 HStack {
                     Text(entry.originalURL.lastPathComponent).font(.callout).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
-                    Button("استرجع المحدد بدون استبدال") { Task { await restore(entry.id) } }
+                    Button(AppLanguage.text("استرجع المحدد بدون استبدال", "Restore selected without replacement")) { Task { await restore(entry.id) } }
                 }
                 .disabled(loading || restoring || sessionRestore.running || trashPresence[entry.id]?.blocksDirectRestore == true)
                 .padding(.horizontal, 20).padding(.bottom, 10)
@@ -289,20 +289,20 @@ struct CleanupHistoryView: View {
                 }
                 .frame(maxHeight: 200)
                 .padding(.horizontal, 20)
-                Text("سجل الملفات والاسترجاع")
+                Text(AppLanguage.text("سجل الملفات والاسترجاع", "File history and recovery"))
                     .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
             }
             if listing.unreadableCount > 0 {
-                Label("فيه \(listing.unreadableCount) سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.", systemImage: "exclamationmark.triangle")
+                Label(AppLanguage.text("فيه \(listing.unreadableCount) سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.", "Could not read \(listing.unreadableCount) records. Files are preserved without replacement."), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.warningText).padding(.horizontal, 20).padding(.bottom, 10)
             }
-            if loading { ScanningView(text: "بقرأ سجل العمليات…") }
+            if loading { ScanningView(text: AppLanguage.text("بقرأ سجل العمليات…", "Reading operation history…")) }
             else if let loadError {
-                EmptyStateView(symbol: "exclamationmark.triangle", title: "تعذرت قراءة سجل العمليات", message: loadError)
+                EmptyStateView(symbol: "exclamationmark.triangle", title: AppLanguage.text("تعذرت قراءة سجل العمليات", "Could not read operation history"), message: loadError)
             } else if sessions.isEmpty {
-                EmptyStateView(symbol: "clock.arrow.circlepath", title: listing.unreadableCount > 0 ? "مفيش سجلات قابلة للعرض حاليًا" : "لسه مفيش عمليات مسجلة",
-                               message: "الفحص لوحده مش بينقل ملفات. لما تنفذ نقل للسلة بعد المراجعة هتظهر نتيجة كل عنصر هنا.")
+                EmptyStateView(symbol: "clock.arrow.circlepath", title: listing.unreadableCount > 0 ? AppLanguage.text("مفيش سجلات قابلة للعرض حاليًا", "No records available to display") : AppLanguage.text("لسه مفيش عمليات مسجلة", "No operations recorded yet"),
+                               message: AppLanguage.text("الفحص لوحده مش بينقل ملفات. لما تنفذ نقل للسلة بعد المراجعة هتظهر نتيجة كل عنصر هنا.", "Scanning alone does not move files. Once you review and move items to Trash, each outcome appears here."))
             } else {
                 List(selection: $selectedEntryID) {
                     ForEach(sessions) { session in
@@ -318,15 +318,15 @@ struct CleanupHistoryView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityValue(expandedSessions.contains(session.id) ? "التفاصيل مفتوحة" : "التفاصيل مقفولة")
-                        .accessibilityHint("اضغط لعرض أو إخفاء تفاصيل ملفات العملية")
+                        .accessibilityValue(expandedSessions.contains(session.id) ? AppLanguage.text("التفاصيل مفتوحة", "Details expanded") : AppLanguage.text("التفاصيل مقفولة", "Details collapsed"))
+                        .accessibilityHint(AppLanguage.text("اضغط لعرض أو إخفاء تفاصيل ملفات العملية", "Show or hide operation file details"))
                         .id(session.id)
                         if expandedSessions.contains(session.id) {
                             ForEach(session.entries) { entry in historyEntry(entry) }
                             ForEach(session.unjournaledItems) { item in
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(item.url.lastPathComponent).font(.headline)
-                                    Text(item.reason ?? "مفيش نتيجة مؤكدة مسجلة؛ راجع العنصر قبل أي محاولة تانية.").font(.callout)
+                                    Text(AppLanguage.localized(item.reason ?? AppLanguage.text("مفيش نتيجة مؤكدة مسجلة؛ راجع العنصر قبل أي محاولة تانية.", "No confirmed outcome recorded. Review the item before another attempt."))).font(.callout)
                                     Text(item.url.path).font(.caption).foregroundStyle(.secondary)
                                         .environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
                                         .lineLimit(2).truncationMode(.middle).help(item.url.path)
@@ -362,12 +362,12 @@ struct CleanupHistoryView: View {
             if let selected = listing.entries.first(where: { $0.id == selectedEntryID }) { selectedSessionID = selected.batchID }
             await refreshServiceRecovery()
         }
-        .alert("نتيجة العملية", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; recoveryFolder = nil } })) {
+        .alert(AppLanguage.text("نتيجة العملية", "Operation outcome"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; recoveryFolder = nil } })) {
             if let id = adminRestoreID {
-                Button("استرجع بصلاحية المدير") { Task { await restore(id, asAdministrator: true) } }
+                Button(AppLanguage.text("استرجع بصلاحية المدير", "Restore with administrator authorization")) { Task { await restore(id, asAdministrator: true) } }
             }
             if let id = prepareRecoveryID {
-                Button("جهّز الاسترجاع بفايندر") {
+                Button(AppLanguage.text("جهّز الاسترجاع بفايندر", "Prepare recovery with Finder")) {
                     Task { @MainActor in
                         await Task.yield()
                         prepareServiceRecovery(id)
@@ -375,10 +375,10 @@ struct CleanupHistoryView: View {
                 }
             }
             if let folder = recoveryFolder {
-                Button("افتح مجلد الاسترجاع") { NSWorkspace.shared.open(folder) }
+                Button(AppLanguage.text("افتح مجلد الاسترجاع", "Open recovery folder")) { NSWorkspace.shared.open(folder) }
             }
-            Button("تمام", role: .cancel) { adminRestoreID = nil; prepareRecoveryID = nil }
-        } message: { Text(message ?? "") }
+            Button(AppLanguage.text("تمام", "OK"), role: .cancel) { adminRestoreID = nil; prepareRecoveryID = nil }
+        } message: { Text(AppLanguage.localized(message ?? "")) }
     }
 
     private func prepareSessionRestore() {
@@ -391,7 +391,7 @@ struct CleanupHistoryView: View {
                     SessionRestorePlan.make(batchID: id, listing: try OperationJournal.shared.listing())
                 }.value
                 if historyVisible { restoreReview = plan }
-            } catch { message = "تعذر تجهيز مراجعة الاسترجاع: " + error.localizedDescription }
+            } catch { message = AppLanguage.text("تعذر تجهيز مراجعة الاسترجاع: ", "Could not prepare recovery review: ") + error.localizedDescription }
         }
     }
 
@@ -401,20 +401,20 @@ struct CleanupHistoryView: View {
                 Label(session.title, systemImage: session.needsReview ? "exclamationmark.triangle" : "tray.full")
                     .font(.headline)
                 Spacer(minLength: 8)
-                Text(session.date, format: .dateTime.year().month().day().hour().minute())
+                Text(session.date, format: .dateTime.year().month().day().hour().minute().locale(AppLanguage.locale))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text(session.selectedCount.map { "المحدد للعملية: \($0) عنصر" } ?? "ملخص الاختيار والمتخطّي مش متاح؛ الأرقام تخص السجلات المقروءة بس")
+            Text(session.selectedCount.map { AppLanguage.text("المحدد للعملية: \($0) عنصر", "Selected for this operation: \($0) items") } ?? AppLanguage.text("ملخص الاختيار والمتخطّي مش متاح؛ الأرقام تخص السجلات المقروءة بس", "Selection and skip summary unavailable. Counts cover readable records only."))
                 .font(.callout)
-            Text("اتنقل وقت التنفيذ: \(session.count(.moved)) · فشل: \(session.count(.failed)) · محتاج صلاحية: \(session.record == nil ? "غير مسجل" : String(session.count(.needsAdministrator))) · غير محسوم: \(session.count(.uncertain) + session.count(.unresolved))")
+            Text(AppLanguage.text("اتنقل وقت التنفيذ: \(session.count(.moved)) · فشل: \(session.count(.failed)) · محتاج صلاحية: \(session.record == nil ? "غير مسجل" : String(session.count(.needsAdministrator))) · غير محسوم: \(session.count(.uncertain) + session.count(.unresolved))", "Moved at execution: \(session.count(.moved)) · Failed: \(session.count(.failed)) · Needs permission: \(session.record == nil ? "غير مسجل" : String(session.count(.needsAdministrator))) · Uncertain: \(session.count(.uncertain) + session.count(.unresolved))"))
                 .font(.callout).monospacedDigit()
-            if session.record != nil { Text("متخطّي: \(session.count(.skipped)) عنصر").font(.callout) }
-            Text("حجم المنقول وقت المراجعة: " + session.movedBytes.bytes + " — ده مش قياس لمساحة فضيت على القرص.")
+            if session.record != nil { Text(AppLanguage.text("متخطّي: \(session.count(.skipped)) عنصر", "Skipped: \(session.count(.skipped)) items")).font(.callout) }
+            Text(AppLanguage.text("حجم المنقول وقت المراجعة: ", "Size recorded when reviewed: ") + session.movedBytes.bytes + AppLanguage.text(" — ده مش قياس لمساحة فضيت على القرص.", " — this does not measure freed disk space."))
                 .font(.caption).foregroundStyle(.secondary)
-            if session.restoredCount > 0 { Text("اترجع من الملفات المسجلة: \(session.restoredCount)").font(.callout) }
-            if session.serviceStoppedCount > 0 { Text("إيقاف خدمات مسجل: \(session.serviceStoppedCount). استرجاع الملف مش بيعيد تشغيل الخدمة.").font(.caption) }
+            if session.restoredCount > 0 { Text(AppLanguage.text("اترجع من الملفات المسجلة: \(session.restoredCount)", "Recorded files restored: \(session.restoredCount)")).font(.callout) }
+            if session.serviceStoppedCount > 0 { Text(AppLanguage.text("إيقاف خدمات مسجل: \(session.serviceStoppedCount). استرجاع الملف مش بيعيد تشغيل الخدمة.", "Recorded service stops: \(session.serviceStoppedCount). Restoring a file does not restart its service.")).font(.caption) }
             if session.record?.finished == false {
-                Text("نهاية العملية مش مسجلة؛ ممكن تكون لسه شغالة أو اتقطعت. راجع تفاصيل الملفات ومكانها قبل إعادة المحاولة.")
+                Text(AppLanguage.text("نهاية العملية مش مسجلة؛ ممكن تكون لسه شغالة أو اتقطعت. راجع تفاصيل الملفات ومكانها قبل إعادة المحاولة.", "No completion checkpoint recorded. The operation may still be running or may have been interrupted. Review file details and locations before retrying."))
                     .font(.caption).foregroundStyle(Theme.warningText)
             }
             if let warnings = session.record?.warnings, !warnings.isEmpty {
@@ -422,7 +422,7 @@ struct CleanupHistoryView: View {
                     Text(warning).font(.caption).foregroundStyle(Theme.warningText)
                 }
             }
-            Text("افتح تفاصيل العملية لنتيجة كل عنصر ومحاولاته ووجهته والاسترجاع المتاح.")
+            Text(AppLanguage.text("افتح تفاصيل العملية لنتيجة كل عنصر ومحاولاته ووجهته والاسترجاع المتاح.", "Open operation details for each item's attempts, destination, and available recovery."))
                 .font(.caption).foregroundStyle(.secondary)
         }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
     }
@@ -434,31 +434,31 @@ struct CleanupHistoryView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(entry.originalURL.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
                     .help(entry.originalURL.lastPathComponent)
-                Text((entry.isServiceAction ? "إيقاف خدمة — " : "") + entry.statusTitle).font(.callout)
+                Text((entry.isServiceAction ? AppLanguage.text("إيقاف خدمة — ", "Service stop — ") : "") + entry.statusTitle).font(.callout)
                 if let presence = trashPresence[entry.id] {
-                    Text(presence.message).font(.caption).foregroundStyle(.secondary)
+                    Text(AppLanguage.localized(presence.message)).font(.caption).foregroundStyle(.secondary)
                 }
                 Text(entry.originalURL.path).font(.caption).foregroundStyle(.secondary)
                     .environment(\.layoutDirection, .leftToRight).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                     .help(entry.originalURL.path)
-                if let text = entry.message { Text(text).font(.caption).foregroundStyle(.secondary) }
+                if let text = entry.message { Text(AppLanguage.localized(text)).font(.caption).foregroundStyle(.secondary) }
                 recoveryPaths(entry)
                 if entry.status == .restored, let restored = entry.restoredURL {
-                    Button("اعرض العنصر المسترجع") { NSWorkspace.shared.activateFileViewerSelecting([restored]) }
+                    Button(AppLanguage.text("اعرض العنصر المسترجع", "Show restored item")) { NSWorkspace.shared.activateFileViewerSelecting([restored]) }
                         .buttonStyle(.borderless)
                 }
             }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 6) {
                 Text(entry.size.bytes).monospacedDigit()
-                Text(entry.createdAt, format: .dateTime.year().month().day().hour().minute())
+                Text(entry.createdAt, format: .dateTime.year().month().day().hour().minute().locale(AppLanguage.locale))
                     .font(.caption).foregroundStyle(.secondary)
                 if entry.canRestore {
-                    Button(restoring ? "جاري الاسترجاع…" : "استرجع بدون استبدال") {
+                    Button(restoring ? AppLanguage.text("جاري الاسترجاع…", "Restoring…") : AppLanguage.text("استرجع بدون استبدال", "Restore without replacement")) {
                         Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
                     }
                     .disabled(restoring || sessionRestore.running || (trashPresence[entry.id]?.blocksDirectRestore == true && !entry.isSystemServiceMove))
                     if entry.isSystemServiceMove {
-                        Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
+                        Button(AppLanguage.text("اعرض ملف الخدمة في فايندر", "Show service file in Finder")) { revealService(entry) }
                             .buttonStyle(.borderless)
                             .disabled(restoring)
                     }
@@ -471,29 +471,29 @@ struct CleanupHistoryView: View {
         .accessibilityElement(children: .contain)
         .accessibilityActions {
             if entry.canRestore && !restoring && (entry.isSystemServiceMove || trashPresence[entry.id]?.blocksDirectRestore != true) {
-                Button("استرجع بدون استبدال") {
+                Button(AppLanguage.text("استرجع بدون استبدال", "Restore without replacement")) {
                     Task { await restore(entry.id, asAdministrator: entry.isSystemServiceMove, serviceEntry: entry.isSystemServiceMove) }
                 }
             }
             if entry.canRestore && entry.isSystemServiceMove && !restoring {
-                Button("اعرض ملف الخدمة في فايندر") { revealService(entry) }
+                Button(AppLanguage.text("اعرض ملف الخدمة في فايندر", "Show service file in Finder")) { revealService(entry) }
             }
         }
     }
 
     @ViewBuilder private func recoveryPaths(_ entry: JournalEntry) -> some View {
         if entry.status == .restoring {
-            Text("النتيجة محتاجة مراجعة؛ مفيش إعادة محاولة تلقائية.").font(.caption).foregroundStyle(Theme.warningText)
+            Text(AppLanguage.text("النتيجة محتاجة مراجعة؛ مفيش إعادة محاولة تلقائية.", "The outcome needs review. Automatic retry is unavailable.")).font(.caption).foregroundStyle(Theme.warningText)
             if let source = entry.restoreSourceURL {
-                Text("المصدر قبل المحاولة").font(.caption)
+                Text(AppLanguage.text("المصدر قبل المحاولة", "Source before attempt")).font(.caption)
                 Text(source.path).font(.caption).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
             }
             if let destination = entry.restoreDestinationURL {
-                Text("الوجهة المقصودة قبل المحاولة").font(.caption)
+                Text(AppLanguage.text("الوجهة المقصودة قبل المحاولة", "Intended destination before attempt")).font(.caption)
                 Text(destination.path).font(.caption).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
             }
         } else if entry.canRestore, let prepared = entry.serviceRecoveryURL {
-            Text("مسار الاسترجاع المجهّز؛ اضغط تحديث للتحقق من مكان الملف").font(.caption)
+            Text(AppLanguage.text("مسار الاسترجاع المجهّز؛ اضغط تحديث للتحقق من مكان الملف", "Prepared recovery path. Refresh to verify file location")).font(.caption)
             Text(prepared.path).font(.caption).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
     }
     }
@@ -510,7 +510,7 @@ struct CleanupHistoryView: View {
                 }.value
                 recoveryFolder = recovery.folder
                 NSWorkspace.shared.activateFileViewerSelecting([recovery.file])
-                message = "فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «تحقق من نقل الملف» في سجل التنظيف، وبعدين «استرجع الملف المتحقق منه»."
+                message = AppLanguage.text("فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «تحقق من نقل الملف» في سجل التنظيف، وبعدين «استرجع الملف المتحقق منه».", "Finder will select the service file. Copy it, open the recovery folder, and use Option-Command-V to move the original file. Then choose Verify file move in Cleanup History, followed by Restore verified file.")
             } catch { message = error.localizedDescription }
             await reload()
         }
@@ -518,10 +518,10 @@ struct CleanupHistoryView: View {
 
     @ViewBuilder private func serviceRecoveryActions(_ entry: JournalEntry) -> some View {
         if !serviceRecoveryReady {
-            Button("جهّز الاسترجاع بفايندر") { prepareServiceRecovery(entry.id) }
+            Button(AppLanguage.text("جهّز الاسترجاع بفايندر", "Prepare recovery with Finder")) { prepareServiceRecovery(entry.id) }
         }
         if entry.serviceRecoveryURL != nil {
-            Button("افتح مجلد الاسترجاع") {
+            Button(AppLanguage.text("افتح مجلد الاسترجاع", "Open recovery folder")) {
                 Task {
                     guard !restoring else { return }
                     restoring = true
@@ -536,9 +536,9 @@ struct CleanupHistoryView: View {
                     } catch { message = error.localizedDescription }
                 }
             }
-            Button("تحقق من نقل الملف") { Task { await reload() } }
+            Button(AppLanguage.text("تحقق من نقل الملف", "Verify file move")) { Task { await reload() } }
         }
-        Button(serviceRecoveryReady ? "استرجع الملف المتحقق منه" : "جرّب الاسترجاع المباشر") {
+        Button(serviceRecoveryReady ? AppLanguage.text("استرجع الملف المتحقق منه", "Restore verified file") : AppLanguage.text("جرّب الاسترجاع المباشر", "Try direct restore")) {
             Task { await restore(entry.id, asAdministrator: true, serviceEntry: true) }
         }
     }
@@ -559,11 +559,11 @@ struct CleanupHistoryView: View {
         switch result {
         case .success(true):
             serviceRecoveryReady = true
-            serviceRecoveryMessage = "نقل الملف لمجلد الاسترجاع اتأكد بهويته ومحتواه. استرجاعه محتاج تفويض المدير، والخدمة هتفضل متوقفة."
+            serviceRecoveryMessage = AppLanguage.text("نقل الملف لمجلد الاسترجاع اتأكد بهويته ومحتواه. استرجاعه محتاج تفويض المدير، والخدمة هتفضل متوقفة.", "File identity and contents confirm the move to the recovery folder. Restoring requires administrator authorization. The service stays stopped.")
         case .success(false):
             serviceRecoveryMessage = entry.serviceRecoveryURL == nil
-                ? "ابدأ بالاسترجاع المباشر. لو الماك منع قراءة السلة، جهّز النقل بفايندر ثم اضغط تحقق من نقل الملف."
-                : "مجلد الاسترجاع مجهّز، لكن الملف الأصلي لسه مش متحقق منه جواه. انقل نفس الملف بفايندر ثم اضغط تحقق من نقل الملف."
+                ? AppLanguage.text("ابدأ بالاسترجاع المباشر. لو الماك منع قراءة السلة، جهّز النقل بفايندر ثم اضغط تحقق من نقل الملف.", "Try direct restore first. If macOS blocks Trash access, prepare the Finder move, then choose Verify file move.")
+                : AppLanguage.text("مجلد الاسترجاع مجهّز، لكن الملف الأصلي لسه مش متحقق منه جواه. انقل نفس الملف بفايندر ثم اضغط تحقق من نقل الملف.", "The recovery folder is ready, but the original file is not verified inside it. Move the original with Finder, then choose Verify file move.")
         case .failure(let error):
             serviceRecoveryMessage = error.localizedDescription
         }
@@ -571,7 +571,7 @@ struct CleanupHistoryView: View {
 
     private func revealService(_ entry: JournalEntry) {
         guard let url = entry.verifiedServiceTrashURL(in: FS.home.appendingPathComponent(".Trash")) else {
-            message = "مقدرناش نحدد نفس ملف الخدمة في السلة. ممكن يكون اتنقل أو اتغير."
+            message = AppLanguage.text("مقدرناش نحدد نفس ملف الخدمة في السلة. ممكن يكون اتنقل أو اتغير.", "Could not identify the original service file in Trash. It may have moved or changed.")
             return
         }
         NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -602,7 +602,7 @@ struct CleanupHistoryView: View {
                 expandedSessions.insert(selected.batchID)
             }
             loadError = nil
-        } catch { loadError = "مقدرناش نقرا السجل: " + error.localizedDescription }
+        } catch { loadError = AppLanguage.text("مقدرناش نقرا السجل: ", "Could not read the record: ") + error.localizedDescription }
         await refreshServiceRecovery()
         loading = false
     }
@@ -630,7 +630,7 @@ struct CleanupHistoryView: View {
             }
             if !asAdministrator && TrashService.isPermissionError(error as NSError) {
                 adminRestoreID = id
-                message = error.localizedDescription + "\n\nممكن تطلب من النظام صلاحية مؤقتة للاسترجاع فقط، من غير استبدال أي ملف موجود."
+                message = error.localizedDescription + AppLanguage.text("\n\nممكن تطلب من النظام صلاحية مؤقتة للاسترجاع فقط، من غير استبدال أي ملف موجود.", "\n\nYou can request temporary system authorization to restore without replacing any existing file.")
             }
         }
         await reload()

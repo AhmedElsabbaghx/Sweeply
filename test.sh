@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}"
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/check-module-cache"
 mkdir -p .build/checks
-swiftc -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
+swiftc Sources/Sweeply/Core/AppLanguage.swift -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
   Sources/Sweeply/Core/AdminTrash.swift Sources/Sweeply/Core/BrowserFileIO.swift Sources/Sweeply/Core/PremiereCacheScanner.swift Sources/Sweeply/Core/BrowserCacheScanner.swift Sources/Sweeply/Core/LoginItemsService.swift Sources/Sweeply/Core/SpaceScanner.swift Sources/Sweeply/Core/UninstallOwnership.swift Sources/Sweeply/Core/AppUninstaller.swift Sources/Sweeply/Core/AppRemovalPlan.swift Sources/Sweeply/Core/SystemServiceCapability.swift Sources/Sweeply/Core/ScanExclusions.swift Sources/Sweeply/Core/ScanCache.swift Sources/Sweeply/Core/PerformanceMemoryPressure.swift Sources/Sweeply/Core/PerformanceProcesses.swift Sources/Sweeply/Core/PerformanceCapture.swift Sources/Sweeply/Core/PerformanceEvidence.swift Sources/Sweeply/Core/FileSnapshot.swift Sources/Sweeply/Core/OperationJournal.swift Sources/Sweeply/Core/SessionRestore.swift Sources/Sweeply/Core/DiagnosisEngine.swift Sources/Sweeply/Core/TrashService.swift \
   Sources/Sweeply/Core/ScanSession.swift Sources/Sweeply/Core/FS.swift Sources/Sweeply/Core/Models.swift \
   Sources/Sweeply/Core/SafetyGuard.swift Sources/Sweeply/Core/Scanners.swift \
@@ -94,3 +94,6 @@ zsh test-cleanup-sessions.sh
 
 # Whole-session restore review, checkpoints, cancellation and partial outcomes. Fixtures only.
 zsh test-session-restore.sh
+
+# App-wide language switching and retained-message interpolation.
+zsh test-app-language.sh

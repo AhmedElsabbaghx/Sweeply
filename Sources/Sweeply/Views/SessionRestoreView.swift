@@ -38,16 +38,16 @@ struct SessionRestoreReviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("راجع استرجاع الجلسة").font(.title2.bold())
-            Text("متاح للمحاولة: \(plan.targets.count) عنصر · مش متاح للمحاولة: \(plan.omitted.count)")
-            Text("هنراجع سجل وهوية كل ملف وقت التنفيذ. لو الاسم موجود، الملف العادي يرجع باسم مختلف من غير استبدال. رجوع ملف خدمة مش بيشغّلها تاني. تقدر توقف بدء الملفات التالية؛ الملف الجاري ممكن يكمّل.")
+            Text(AppLanguage.text("راجع استرجاع الجلسة", "Review session restore")).font(.title2.bold())
+            Text(AppLanguage.text("متاح للمحاولة: \(plan.targets.count) عنصر · مش متاح للمحاولة: \(plan.omitted.count)", "Available to attempt: \(plan.targets.count) items · Unavailable: \(plan.omitted.count)"))
+            Text(AppLanguage.text("هنراجع سجل وهوية كل ملف وقت التنفيذ. لو الاسم موجود، الملف العادي يرجع باسم مختلف من غير استبدال. رجوع ملف خدمة مش بيشغّلها تاني. تقدر توقف بدء الملفات التالية؛ الملف الجاري ممكن يكمّل.", "Each file's journal and identity are checked at execution. Ordinary files get a different name if the destination exists. Restoring a service file does not start the service. You can stop subsequent files; the current file may finish."))
                 .font(.callout).foregroundStyle(.secondary)
             if plan.unreadableRecords > 0 {
-                Text("فيه سجلات تعذرت قراءتها. المراجعة دي تخص العناصر المقروءة بس، ومش تأكيد إنها كل ملفات العملية.")
+                Text(AppLanguage.text("فيه سجلات تعذرت قراءتها. المراجعة دي تخص العناصر المقروءة بس، ومش تأكيد إنها كل ملفات العملية.", "Some records could not be read. This review covers readable records and may not include every file from the operation."))
                     .font(.callout).foregroundStyle(Theme.warningText)
             }
             List {
-                Section("العناصر اللي هنجرب نرجعها") {
+                Section(AppLanguage.text("العناصر اللي هنجرب نرجعها", "Files to attempt restoring")) {
                     ForEach(plan.targets) { target in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(target.url.lastPathComponent).font(.headline)
@@ -57,26 +57,26 @@ struct SessionRestoreReviewView: View {
                     }
                 }
                 if !plan.omitted.isEmpty {
-                    Section("مش هتتحرك بالمحاولة الجماعية") {
+                    Section(AppLanguage.text("مش هتتحرك بالمحاولة الجماعية", "Excluded from batch restore")) {
                         ForEach(plan.omitted) { item in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.url.lastPathComponent).font(.headline)
-                                Text(item.reason).font(.callout)
+                                Text(AppLanguage.localized(item.reason)).font(.callout)
                             }
                         }
                     }
                 }
             }.listStyle(.inset).frame(minHeight: 220, idealHeight: 320, maxHeight: 420)
-            Text("طلبات المدير والخدمات المحمية بتتكمل من الاسترجاع الفردي وخطواته الموجودة؛ مش هنفتح صلاحيات أو نعيد تسجيل خدمات تلقائيًا.")
+            Text(AppLanguage.text("طلبات المدير والخدمات المحمية بتتكمل من الاسترجاع الفردي وخطواته الموجودة؛ مش هنفتح صلاحيات أو نعيد تسجيل خدمات تلقائيًا.", "Administrator requests and protected services use the existing individual recovery flow. No authorization or service registration happens automatically."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button("استرجع العناصر المتاحة") { onConfirm(); dismiss() }
+                Button(AppLanguage.text("استرجع العناصر المتاحة", "Restore available items")) { onConfirm(); dismiss() }
                     .buttonStyle(BrandButtonStyle()).disabled(plan.targets.isEmpty)
                 Spacer()
-                Button("إلغاء", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(AppLanguage.text("إلغاء", "Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }.padding(24).frame(minWidth: 620, idealWidth: 720).glassSheet()
-            .environment(\.layoutDirection, .rightToLeft)
+            .environment(\.layoutDirection, AppLanguage.layoutDirection)
     }
 }
 
@@ -87,19 +87,19 @@ struct SessionRestoreActivityView: View {
         Group {
             if controller.running {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("استرجاع الجلسة: \(controller.completed) من \(controller.total)").font(.headline)
+                    Text(AppLanguage.text("استرجاع الجلسة: \(controller.completed) من \(controller.total)", "Restoring session: \(controller.completed) of \(controller.total)")).font(.headline)
                     ProgressView(value: Double(controller.completed), total: Double(max(1, controller.total)))
                     Text(controller.currentName).font(.callout).lineLimit(1).truncationMode(.middle)
-                    Button(controller.cancellationRequested ? "هنوقف بعد العنصر الجاري" : "أوقف بعد العنصر الجاري") { controller.cancel() }
+                    Button(controller.cancellationRequested ? AppLanguage.text("هنوقف بعد العنصر الجاري", "Stopping after the current item") : AppLanguage.text("أوقف بعد العنصر الجاري", "Stop after current item")) { controller.cancel() }
                         .disabled(controller.cancellationRequested)
                 }
             } else if let report = controller.report {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("نتيجة استرجاع الجلسة — اترجع: \(report.restoredCount) · مترجعش: \(report.failedCount) · غير مؤكد: \(report.uncertainCount)")
+                    Text(AppLanguage.text("نتيجة استرجاع الجلسة — اترجع: \(report.restoredCount) · مترجعش: \(report.failedCount) · غير مؤكد: \(report.uncertainCount)", "Session restore — restored: \(report.restoredCount) · Not restored: \(report.failedCount) · Uncertain: \(report.uncertainCount)"))
                         .font(.callout)
                     HStack {
-                        Button("تفاصيل نتيجة الاسترجاع") { showingReport = true }
-                        Button("اخفي نتيجة الاسترجاع") { controller.clearReport() }
+                        Button(AppLanguage.text("تفاصيل نتيجة الاسترجاع", "Restore outcome details")) { showingReport = true }
+                        Button(AppLanguage.text("اخفي نتيجة الاسترجاع", "Hide restore outcome")) { controller.clearReport() }
                     }
                 }
             }
@@ -114,14 +114,14 @@ private struct SessionRestoreReportView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("نتيجة استرجاع الجلسة").font(.title2.bold())
-            Text("اترجع: \(report.restoredCount) · مترجعش: \(report.failedCount) · غير مؤكد: \(report.uncertainCount) · محتاج إجراء فردي: \(report.individualCount)").font(.callout)
-            Text("متجربش بسبب الإلغاء: \(report.cancelledCount) · وقف لحماية المجلد الأب: \(report.dependentCount) · غير متاح من المراجعة: \(report.omitted.count)").font(.caption)
+            Text(AppLanguage.text("نتيجة استرجاع الجلسة", "Session restore result")).font(.title2.bold())
+            Text(AppLanguage.text("اترجع: \(report.restoredCount) · مترجعش: \(report.failedCount) · غير مؤكد: \(report.uncertainCount) · محتاج إجراء فردي: \(report.individualCount)", "Restored: \(report.restoredCount) · Not restored: \(report.failedCount) · Uncertain: \(report.uncertainCount) · Needs individual action: \(report.individualCount)")).font(.callout)
+            Text(AppLanguage.text("متجربش بسبب الإلغاء: \(report.cancelledCount) · وقف لحماية المجلد الأب: \(report.dependentCount) · غير متاح من المراجعة: \(report.omitted.count)", "Not attempted after cancellation: \(report.cancelledCount) · Parent-folder protection: \(report.dependentCount) · Unavailable at review: \(report.omitted.count)")).font(.caption)
             List {
                 ForEach(report.outcomes) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.url.lastPathComponent + " — " + item.title).font(.headline)
-                        Text(item.message).font(.callout).textSelection(.enabled)
+                        Text(AppLanguage.localized(item.message)).font(.callout).textSelection(.enabled)
                         if let destination = item.destination {
                             Text(destination.path).font(.caption).environment(\.layoutDirection, .leftToRight)
                                 .textSelection(.enabled).lineLimit(2).truncationMode(.middle).help(destination.path)
@@ -131,12 +131,12 @@ private struct SessionRestoreReportView: View {
                 ForEach(report.omitted) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.url.lastPathComponent).font(.headline)
-                        Text(item.reason).font(.callout)
+                        Text(AppLanguage.localized(item.reason)).font(.callout)
                     }
                 }
             }.listStyle(.inset).frame(minHeight: 220, idealHeight: 320, maxHeight: 420)
-            Button("تمام") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(AppLanguage.text("تمام", "OK")) { dismiss() }.keyboardShortcut(.cancelAction)
         }.padding(24).frame(minWidth: 620, idealWidth: 720).glassSheet()
-            .environment(\.layoutDirection, .rightToLeft)
+            .environment(\.layoutDirection, AppLanguage.layoutDirection)
     }
 }

@@ -27,20 +27,20 @@ enum PremiereCacheScanner {
 
     static func scan(home: URL = FS.home, context: ScanContext, entryLimit: Int = 20_000) -> Summary {
         let root = folder(in: home)
-        context.describeScope("أنواع كاش الوسائط المعروفة في مكان أدوبي الافتراضي.", paths: [root])
+        context.describeScope(AppLanguage.text("أنواع كاش الوسائط المعروفة في مكان أدوبي الافتراضي.", "Known media-cache types at Adobe's default location."), paths: [root])
         let budget = BrowserFileIO.Budget(entryLimit)
         var files = 0
         var bytes: Int64 = 0
         var newest: Date?
         var countedLinks: Set<FileIdentity> = []
         var limitReported = false
-        context.setPhase("بنقيس كاش الوسائط…")
+        context.setPhase(AppLanguage.text("بنقيس كاش الوسائط…", "Measuring media cache…"))
 
         func recordLimit(at url: URL) {
             guard !limitReported else { return }
             limitReported = true
             context.record(url, error: NSError(domain: "Sweeply.PremiereCache", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "الفحص وصل لحد القراءة. الحجم المعروض للجزء اللي اتقرا."]))
+                userInfo: [NSLocalizedDescriptionKey: AppLanguage.text("الفحص وصل لحد القراءة. الحجم المعروض للجزء اللي اتقرا.", "Reading limit reached. Displayed size covers only readable items.")]))
         }
 
         func walk(_ url: URL, depth: Int) -> BrowserFileIO.Failure? {
@@ -82,7 +82,7 @@ enum PremiereCacheScanner {
             case .io(let code): context.record(url, error: NSError(domain: NSPOSIXErrorDomain, code: Int(code)))
             default:
                 context.record(url, error: NSError(domain: "Sweeply.PremiereCache", code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "المجلد اتغيّر أثناء الفحص أو فيه رابط لمسار تاني."]))
+                    userInfo: [NSLocalizedDescriptionKey: AppLanguage.text("المجلد اتغيّر أثناء الفحص أو فيه رابط لمسار تاني.", "Folder changed during scanning or contains a link to another location.")]))
             }
             return failure
         }

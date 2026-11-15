@@ -48,13 +48,13 @@ struct BrowserCacheView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .browserCache) {
-                Button { load() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
+                Button { load() } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
             }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob, coverageNotes: scanJob.report?.value.workLimitReached == true
-                           ? ["الفحص وصل لحد القراءة. العناصر اللي ما اتقاستش مش متاحة للمراجعة."] : [])
+                           ? [AppLanguage.text("الفحص وصل لحد القراءة. العناصر اللي ما اتقاستش مش متاحة للمراجعة.", "The scan reached its reading limit. Unmeasured items cannot be selected for review.")] : [])
             if scanJob.isRunning {
-                ScanningView(text: "بحسب كاش المتصفحات؛ تقدر تلغي الفحص من فوق…")
+                ScanningView(text: AppLanguage.text("بحسب كاش المتصفحات؛ تقدر تلغي الفحص من فوق…", "Measuring browser cache. You can cancel above…"))
             } else if visibleBrowsers.isEmpty {
                 EmptyStateView(symbol: "globe", title: summary.title, message: summary.detail)
             } else {
@@ -116,21 +116,21 @@ struct BrowserCacheView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Label(summary.title, systemImage: summarySymbol(summary.kind)).font(.headline)
                 .foregroundStyle(summary.kind == .complete ? Color.primary : Theme.warningText)
-            Text(summary.detail).font(.callout).foregroundStyle(.secondary)
+            Text(AppLanguage.localized(summary.detail)).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !summary.counts.isEmpty {
                 Text(summary.counts.joined(separator: "  ·  ")).font(.callout.weight(.medium)).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
             }
             if report?.workLimitReached == true {
-                Label("وصلنا لحد الفحص قبل قياس كل حاجة؛ العناصر اللي ماتقاستش مش متاحة للمراجعة.", systemImage: "exclamationmark.triangle")
+                Label(AppLanguage.text("وصلنا لحد الفحص قبل قياس كل حاجة؛ العناصر اللي ماتقاستش مش متاحة للمراجعة.", "The scan limit was reached before everything was measured. Unmeasured items cannot be selected."), systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Theme.warningText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             VStack(alignment: .leading, spacing: 4) {
-                Label("كلمات السر والكوكيز والسجل والجلسات والعلامات المرجعية والإضافات وقواعد البيانات مش بتتعرض هنا ومش بتتنقل.", systemImage: "lock.shield")
-                Label("الحجم مقاس وقت الفحص، والمتصفح بيبني الكاش تاني وقت التصفح، فده مش وعد بمساحة دايمة.", systemImage: "info.circle")
+                Label(AppLanguage.text("كلمات السر والكوكيز والسجل والجلسات والعلامات المرجعية والإضافات وقواعد البيانات مش بتتعرض هنا ومش بتتنقل.", "Passwords, cookies, history, sessions, bookmarks, extensions, and databases are excluded from this view and its file moves."), systemImage: "lock.shield")
+                Label(AppLanguage.text("الحجم مقاس وقت الفحص، والمتصفح بيبني الكاش تاني وقت التصفح، فده مش وعد بمساحة دايمة.", "Size was measured during the scan. Browsers rebuild cache as you browse, so this does not promise permanent freed space."), systemImage: "info.circle")
             }
             .font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -171,8 +171,8 @@ struct BrowserCacheView: View {
     private func detailButton(_ name: String, _ make: @escaping () -> BrowserDetail) -> some View {
         Button { detail = make() } label: { Image(systemName: "info.circle") }
             .buttonStyle(.borderless)
-            .help("اقرأ التفاصيل كاملة")
-            .accessibilityLabel("تفاصيل " + name)
+            .help(AppLanguage.text("اقرأ التفاصيل كاملة", "Read full details"))
+            .accessibilityLabel(AppLanguage.text("تفاصيل ", "Details ") + name)
     }
 
     private func browserHeader(_ browser: BrowserCoverage) -> some View {
@@ -180,7 +180,7 @@ struct BrowserCacheView: View {
             Text(browser.browser.name).font(.headline)
             badge(statusTitle(browser), browser.status == .covered ? .ready : .warning,
                   symbol: browser.status == .covered ? "checkmark" : "exclamationmark.triangle")
-            if isRunning(browser.browser) { badge("شغال — اقفله الأول", .warning, symbol: "lock.fill") }
+            if isRunning(browser.browser) { badge(AppLanguage.text("شغال — اقفله الأول", "Running — quit it first"), .warning, symbol: "lock.fill") }
             Spacer()
         }
         .padding(.top, 8)
@@ -190,10 +190,10 @@ struct BrowserCacheView: View {
 
     private func statusTitle(_ browser: BrowserCoverage) -> String {
         switch browser.status {
-        case .covered: "التغطية كاملة للمسارات المدعومة"
-        case .partial: "تغطية جزئية"
-        case .unsupported: "مش مدعوم"
-        case .notFound: "مش موجود"
+        case .covered: AppLanguage.text("التغطية كاملة للمسارات المدعومة", "Full coverage of supported locations")
+        case .partial: AppLanguage.text("تغطية جزئية", "Partial coverage")
+        case .unsupported: AppLanguage.text("مش مدعوم", "Unsupported")
+        case .notFound: AppLanguage.text("مش موجود", "Missing")
         }
     }
 
@@ -205,20 +205,20 @@ struct BrowserCacheView: View {
                         Label(note, systemImage: "info.circle").foregroundStyle(Theme.warningText).lineLimit(2).truncationMode(.tail)
                     }
                     if !browser.unknownFolders.isEmpty {
-                        Label("فولدرات كاش مش مربوطة بملف شخصي معروف، ومش بنعرضها للنقل: " + browser.unknownFolders.joined(separator: "، "),
+                        Label(AppLanguage.text("فولدرات كاش مش مربوطة بملف شخصي معروف، ومش بنعرضها للنقل: ", "Cache folders not linked to a known profile and unavailable to move: ") + browser.unknownFolders.joined(separator: AppLanguage.text("، ", ", ")),
                               systemImage: "questionmark.folder").foregroundStyle(.secondary).lineLimit(2).truncationMode(.tail)
                     }
                 }
                 .font(.caption)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 8)
-                detailButton("ملاحظات \(browser.browser.name)") { browserDetail(browser) }
+                detailButton(AppLanguage.text("ملاحظات \(browser.browser.name)", "\(browser.browser.name) notes")) { browserDetail(browser) }
             }
             .tag(BrowserDetail.rowID(browser: browser))
             .listRowSeparator(.hidden)
         }
         if browser.status != .unsupported, browser.profiles.isEmpty {
-            Text("مفيش ملفات شخصية قدرنا نتعرف عليها.").font(.caption).foregroundStyle(.secondary).listRowSeparator(.hidden).selectionDisabled()
+            Text(AppLanguage.text("مفيش ملفات شخصية قدرنا نتعرف عليها.", "No profiles could be identified.")).font(.caption).foregroundStyle(.secondary).listRowSeparator(.hidden).selectionDisabled()
         }
         ForEach(browser.profiles) { profile in
             profileHeader(profile, in: browser).tag(BrowserDetail.rowID(profile: profile)).listRowSeparator(.hidden)
@@ -233,14 +233,14 @@ struct BrowserCacheView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(profile.displayName).font(.subheadline.bold()).lineLimit(1).truncationMode(.middle).help(profile.displayName)
                 if !profile.keptPersonalData.isEmpty {
-                    Text("محفوظ ومش هيتلمس: " + profile.keptPersonalData.joined(separator: "، "))
+                    Text(AppLanguage.text("محفوظ ومش هيتلمس: ", "Preserved and untouched: ") + profile.keptPersonalData.joined(separator: AppLanguage.text("، ", ", ")))
                         .font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                        .help(profile.keptPersonalData.joined(separator: "، "))
+                        .help(profile.keptPersonalData.joined(separator: AppLanguage.text("، ", ", ")))
                 }
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
-            detailButton("الملف الشخصي \(profile.displayName)") { .profile(profile, browser: browser) }
+            detailButton(AppLanguage.text("الملف الشخصي \(profile.displayName)", "Profile \(profile.displayName)")) { .profile(profile, browser: browser) }
         }
     }
 
@@ -253,7 +253,7 @@ struct BrowserCacheView: View {
             if state.canSelect {
                 Toggle("", isOn: Binding(get: { selected.contains(location.id) }, set: { _ in toggle(location.id) }))
                     .toggleStyle(.checkbox).labelsHidden()
-                    .accessibilityLabel("ضيف \(location.name) لمراجعة النقل للسلة")
+                    .accessibilityLabel(AppLanguage.text("ضيف \(location.name) لمراجعة النقل للسلة", "Add \(location.name) to Trash review"))
             } else {
                 Image(systemName: "lock.fill").foregroundStyle(.secondary).frame(width: 14)
                     .help(state.lockReasons.joined(separator: "\n"))
@@ -265,7 +265,7 @@ struct BrowserCacheView: View {
                     .lineLimit(1).truncationMode(.middle).help(location.url.path)
                     .environment(\.layoutDirection, .leftToRight)
                 if let reason = state.lockReasons.first {
-                    Text(reason).font(.caption).foregroundStyle(Theme.warningText).lineLimit(1).truncationMode(.tail)
+                    Text(AppLanguage.localized(reason)).font(.caption).foregroundStyle(Theme.warningText).lineLimit(1).truncationMode(.tail)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -282,8 +282,8 @@ struct BrowserCacheView: View {
             detailButton(location.name, makeDetail)
             Button { NSWorkspace.shared.activateFileViewerSelecting([location.url]) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless)
-                .help("اعرضه في Finder")
-                .accessibilityLabel("اعرض \(location.name) في Finder")
+                .help(AppLanguage.text("اعرضه في Finder", "Show in Finder"))
+                .accessibilityLabel(AppLanguage.text("اعرض \(location.name) في Finder", "Show \(location.name) in Finder"))
         }
         .accessibilityElement(children: .contain)
         .glassRowBackground(selected: selected.contains(location.id) || focusedID == location.id)
@@ -294,7 +294,7 @@ struct BrowserCacheView: View {
         let fill: Color = tone == .ready ? Theme.accent : tone == .warning ? Theme.warningText : Color.secondary
         let ink: Color = tone == .ready ? .primary : tone == .warning ? Theme.warningText : .secondary
         return Label {
-            Text(text).foregroundStyle(ink)
+            Text(AppLanguage.localized(text)).foregroundStyle(ink)
         } icon: {
             Image(systemName: symbol).foregroundStyle(tone == .ready ? Theme.accent : ink)
         }
@@ -347,9 +347,9 @@ private struct BrowserDetailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(detail.title).font(.title3.bold()).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+            Text(AppLanguage.localized(detail.title)).font(.title3.bold()).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                 .accessibilityAddTraits(.isHeader)
-            Text("التفاصيل لقطة وقت فتح النافذة؛ الحالة ممكن تتغيّر. الاختيار والنقل من القائمة بعد إغلاقها.")
+            Text(AppLanguage.text("التفاصيل لقطة وقت فتح النافذة؛ الحالة ممكن تتغيّر. الاختيار والنقل من القائمة بعد إغلاقها.", "Details reflect the moment this window opened and may change. Select and move items from the list after closing it."))
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
             KeyboardScrollView {
@@ -360,7 +360,7 @@ private struct BrowserDetailSheet: View {
                             Text(section.body).textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: section.isPath ? .trailing : .leading)
                                 .multilineTextAlignment(section.isPath ? .leading : .trailing)
-                                .environment(\.layoutDirection, section.isPath ? .leftToRight : .rightToLeft)
+                                .environment(\.layoutDirection, section.isPath ? .leftToRight : AppLanguage.layoutDirection)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityElement(children: .combine)
@@ -371,18 +371,18 @@ private struct BrowserDetailSheet: View {
             }
             Divider()
             HStack {
-                Button(copied ? "اتنسخ" : "انسخ التفاصيل") {
+                Button(copied ? AppLanguage.text("اتنسخ", "Copied") : AppLanguage.text("انسخ التفاصيل", "Copy details")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(detail.copyText, forType: .string)
                     copied = true
                 }
                 Spacer()
-                Button("إغلاق") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(AppLanguage.text("إغلاق", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(22)
         .frame(width: 560, height: 420)
         .glassSheet()
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, AppLanguage.layoutDirection)
     }
 }

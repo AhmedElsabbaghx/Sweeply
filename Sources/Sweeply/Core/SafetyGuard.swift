@@ -42,7 +42,7 @@ enum SafetyGuard {
         "photoslibrary", "musiclibrary", "tvlibrary", "imovielibrary", "fcpbundle", "aplibrary", "logicx", "keychain", "keychain-db", "kdbx", "agilekeychain", "opvault",
     ]
     static let criticalInsideNames: Set<String> = [".git", ".ssh", "id_rsa", "id_ed25519", "wallet.dat"]
-    static let criticalMessage = "ملف مهم جدًا ومحمي. Sweeply مش بينقله أبدًا."
+    static let criticalMessage = AppLanguage.text("ملف مهم جدًا ومحمي. Sweeply مش بينقله أبدًا.", "A critical protected file. Sweeply never moves it.")
     /// Rebuildable folders where a stray name inside means nothing.
     static let rebuildableHomePaths = [
         "/Library/Caches", "/Library/Logs", "/Library/Developer/Xcode/DerivedData", "/Library/Developer/CoreSimulator/Caches",
@@ -84,10 +84,10 @@ enum SafetyGuard {
         var seen = 0
         for case let child as URL in walker {
             seen += 1
-            if seen > insideCheckLimit { return "الفولدر كبير جدًا ومقدرناش نتأكد إنه مفيهوش ملفات مهمة، فما اتنقلش." }
+            if seen > insideCheckLimit { return AppLanguage.text("الفولدر كبير جدًا ومقدرناش نتأكد إنه مفيهوش ملفات مهمة، فما اتنقلش.", "The folder is too large to verify that it contains no critical files. It was not moved.") }
             let name = child.lastPathComponent.lowercased()
             if criticalInsideNames.contains(name) || criticalInsideExtensions.contains(child.pathExtension.lowercased()) {
-                return "الفولدر فيه ملفات مهمة جدًا، فما اتنقلش."
+                return AppLanguage.text("الفولدر فيه ملفات مهمة جدًا، فما اتنقلش.", "The folder contains critical files. It was not moved.")
             }
         }
         return nil
@@ -103,7 +103,7 @@ enum SafetyGuard {
         for bundle in runningBundles {
             let appPath = bundle.standardizedFileURL.resolvingSymlinksInPath().path
             if path == appPath || path.hasPrefix(appPath + "/") || appPath.hasPrefix(path + "/") {
-                return "التطبيق شغال — اقفله الأول"
+                return AppLanguage.text("التطبيق شغال — اقفله الأول", "App is running — quit it first")
             }
         }
         return nil
@@ -112,21 +112,21 @@ enum SafetyGuard {
     /// Returns why a path is refused, or nil when it is safe to move to the Trash.
     static func reason(_ url: URL) -> String? {
         if let critical = criticalReason(url) { return critical }
-        if ExclusionPolicy.current.blocksAction(url) { return "عنصر مستثنى أو مجلد يحتوي على استثناء" }
+        if ExclusionPolicy.current.blocksAction(url) { return AppLanguage.text("عنصر مستثنى أو مجلد يحتوي على استثناء", "Excluded item or a folder containing an exclusion") }
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
         let home = FS.home.standardizedFileURL.resolvingSymlinksInPath().path
 
         if forbiddenPrefixes.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
-            return "مسار نظام محمي"
+            return AppLanguage.text("مسار نظام محمي", "Protected system path")
         }
         if protectedHomeFolders.contains(where: { path == home + $0 }) || path == "/Applications" {
-            return "فولدر أساسي مينفعش يتشال"
+            return AppLanguage.text("فولدر أساسي مينفعش يتشال", "Essential folder cannot be removed")
         }
         if path == home + "/Library/Keychains" || path.hasPrefix(home + "/Library/Keychains/") {
-            return "الـ Keychain محمي"
+            return AppLanguage.text("الـ Keychain محمي", "Keychain is protected")
         }
         let history = home + "/Library/Application Support/Sweeply"
-        if path == history || path.hasPrefix(history + "/") { return "سجل سويبلي وبيانات الاسترجاع محمية" }
+        if path == history || path.hasPrefix(history + "/") { return AppLanguage.text("سجل سويبلي وبيانات الاسترجاع محمية", "Sweeply history and recovery data are protected") }
         // Apple's own app data (Mail, Notes, Photos…) stays untouched; only caches and Mail downloads inside it are allowed.
         for dataDir in ["/Library/Containers/", "/Library/Group Containers/", "/Library/Application Support/", "/Library/Preferences/"] {
             let root = home + dataDir
@@ -139,12 +139,12 @@ enum SafetyGuard {
                 let isCache = dataDir == "/Library/Containers/" && nested.hasPrefix("Data/Library/Caches/")
                 let isMailDownload = dataDir == "/Library/Containers/" && owner == "com.apple.mail"
                     && nested.hasPrefix("Data/Library/Mail Downloads/")
-                if !isCache && !isMailDownload { return "بيانات تطبيق من Apple" }
+                if !isCache && !isMailDownload { return AppLanguage.text("بيانات تطبيق من Apple", "Apple app data") }
             }
         }
         let inHome = path.hasPrefix(home + "/")
         let inApps = path.hasPrefix("/Applications/")
-        guard inHome || inApps else { return "برّه المسارات المسموحة" }
+        guard inHome || inApps else { return AppLanguage.text("برّه المسارات المسموحة", "Outside permitted paths") }
 
         // Check every enclosing app bundle, even in ~/Applications or a custom home folder.
         // Otherwise a scanner could offer a file *inside* an Apple application for removal.
@@ -153,7 +153,7 @@ enum SafetyGuard {
             if ancestor.pathExtension.lowercased() == "app",
                let id = Bundle(url: ancestor)?.bundleIdentifier?.lowercased(),
                id.hasPrefix("com.apple.") {
-                return "تطبيق نظام من Apple"
+                return AppLanguage.text("تطبيق نظام من Apple", "Apple system app")
             }
             ancestor.deleteLastPathComponent()
         }

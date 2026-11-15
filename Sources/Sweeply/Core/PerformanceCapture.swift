@@ -6,7 +6,7 @@ enum PerformanceWindow: Int, CaseIterable, Identifiable, Sendable {
     var id: Int { rawValue }
     var seconds: TimeInterval { TimeInterval(rawValue) }
     var targetSamples: Int { rawValue / 2 + 1 }
-    var title: String { "\(rawValue) ثانية" }
+    var title: String { AppLanguage.text("\(rawValue) ثانية", "\(rawValue) seconds") }
     static func supported(_ seconds: TimeInterval) -> Self {
         allCases.first { $0.seconds == seconds } ?? .quick
     }
@@ -97,7 +97,7 @@ final class PerformanceCapture: ObservableObject {
                 self.task = nil
             } catch {
                 guard !Task.isCancelled, self.generation == token else { return }
-                self.failureMessage = "القياس ماكملش؛ العينات الجزئية اتستبعدت. أعد القياس."
+                self.failureMessage = AppLanguage.text("القياس ماكملش؛ العينات الجزئية اتستبعدت. أعد القياس.", "Measurement incomplete. Partial samples were discarded. Measure again.")
                 self.running = false
                 self.task = nil
             }

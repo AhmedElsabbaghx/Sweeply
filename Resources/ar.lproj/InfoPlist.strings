@@ -1,0 +1,4 @@
+"NSAppleEventsUsageDescription" = "Sweeply بيطلب من Finder يفتح سلة المهملات أو يفضّيها لما انت تطلب ده.";
+"NSDesktopFolderUsageDescription" = "Sweeply بيدوّر في Desktop على الملفات الكبيرة والمكررة.";
+"NSDocumentsFolderUsageDescription" = "Sweeply بيدوّر في Documents على الملفات الكبيرة والمكررة.";
+"NSDownloadsFolderUsageDescription" = "Sweeply بيدوّر في Downloads على ملفات التسطيب القديمة والملفات الكبيرة والمكررة.";

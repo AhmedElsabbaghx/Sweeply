@@ -23,7 +23,7 @@ struct AppRemovalPlan: Sendable {
                         library: URL = FS.library,
                         applicationRoots: [URL] = ApplicationInventory.defaultRoots,
                         serviceRoots: [UninstallServiceRoot]? = nil) -> Self {
-        context.describeScope("ملفات الدعم والخدمات اللي ممكن تكون مرتبطة بتطبيق «" + app.name + "»، مع مراجعة ملكيتها.",
+        context.describeScope(AppLanguage.text("ملفات الدعم والخدمات اللي ممكن تكون مرتبطة بتطبيق «", "Support files and services possibly associated with “") + app.name + AppLanguage.text("»، مع مراجعة ملكيتها.", "”, with ownership review."),
                               paths: [app.url])
         var plan = Self()
         let review = AppUninstaller.reviewLeftovers(for: app, context: context, library: library, applicationRoots: applicationRoots)
@@ -36,7 +36,7 @@ struct AppRemovalPlan: Sendable {
         guard !owner.bundleID.lowercased().hasPrefix("com.apple."),
               !isAppleSigned(owner.url), SafetyGuard.canTrash(owner.url) else {
             context.record(owner.url, error: NSError(domain: "Sweeply.AppRemoval", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "التطبيق محمي من الإزالة حسب قواعد سويبلي."]))
+                userInfo: [NSLocalizedDescriptionKey: AppLanguage.text("التطبيق محمي من الإزالة حسب قواعد سويبلي.", "The app is protected by Sweeply's removal policy.")]))
             return plan
         }
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)
@@ -50,9 +50,9 @@ struct AppRemovalPlan: Sendable {
         for item in legacy {
             let proof = item.uninstallProof!
             let refusal: String?
-            if proof.match == .displayName { refusal = "تطابق الاسم مش دليل كافي على الملكية." }
+            if proof.match == .displayName { refusal = AppLanguage.text("تطابق الاسم مش دليل كافي على الملكية.", "A name match does not prove ownership.") }
             else if ["Application Support", "Containers"].contains(proof.place) {
-                refusal = "ممكن يحتوي على مستندات أو مشاريع؛ محفوظ ومش متاح للنقل الجماعي."
+                refusal = AppLanguage.text("ممكن يحتوي على مستندات أو مشاريع؛ محفوظ ومش متاح للنقل الجماعي.", "May contain documents or projects. Preserved and excluded from batch removal.")
             } else if proof.match != .appBundle { refusal = UninstallPersonalData.refusal(item.url) }
             else { refusal = nil }
             if let refusal {
@@ -63,9 +63,9 @@ struct AppRemovalPlan: Sendable {
                 safe.uninstallProof?.services = scan.services
                 safe.uninstallProof?.serviceRoots = roots
                 safe.uninstallProof?.serviceCoverageComplete = scan.complete
-                safe.detail = (proof.match == .appBundle ? "التطبيق نفسه — إزالة ضمن النطاق المفحوص فقط" : item.detail ?? "")
+                safe.detail = (proof.match == .appBundle ? AppLanguage.text("التطبيق نفسه — إزالة ضمن النطاق المفحوص فقط", "The app itself — removal within the scanned scope only") : item.detail ?? "")
                 if (try? FileManager.default.attributesOfItem(atPath: item.url.path)[.ownerAccountID] as? NSNumber)?.uint32Value == 0 {
-                    safe.detail = (safe.detail ?? "") + " — مملوك للمدير؛ ممكن يحتاج نافذة صلاحية مؤقتة."
+                    safe.detail = (safe.detail ?? "") + AppLanguage.text(" — مملوك للمدير؛ ممكن يحتاج نافذة صلاحية مؤقتة.", " — root-owned. Temporary administrator authorization may be needed.")
                 }
                 plan.items.append(safe)
             }
@@ -76,13 +76,13 @@ struct AppRemovalPlan: Sendable {
                 guard AppUninstaller.match(url.lastPathComponent, app: owner, place: place) != nil,
                       !legacy.contains(where: { $0.url == url }) else { continue }
                 plan.observations.append(.init(url: url, size: nil, evidence: place.label,
-                    refusal: inventory.ownershipKnown ? "ملكية مشتركة أو حماية أو تعذر إثبات الهوية؛ العنصر محفوظ." : "حصر مالكي البيانات غير مكتمل؛ العنصر محفوظ."))
+                    refusal: inventory.ownershipKnown ? AppLanguage.text("ملكية مشتركة أو حماية أو تعذر إثبات الهوية؛ العنصر محفوظ.", "Shared ownership, protection, or unverified identity. Preserved.") : AppLanguage.text("حصر مالكي البيانات غير مكتمل؛ العنصر محفوظ.", "Data-owner inventory incomplete. Preserved.")))
             }
         }
         let scripts = library.appendingPathComponent("Application Scripts").appendingPathComponent(owner.bundleID)
         if (try? FileSnapshot.read(scripts)) != nil {
             plan.observations.append(.init(url: scripts, size: nil,
-                evidence: "مسار سكربتات بمعرّف التطبيق", refusal: "ممكن يحتوي سكربتات المستخدم؛ محفوظ."))
+                evidence: AppLanguage.text("مسار سكربتات بمعرّف التطبيق", "App-identifier scripts path"), refusal: AppLanguage.text("ممكن يحتوي سكربتات المستخدم؛ محفوظ.", "May contain user scripts. Preserved.")))
         }
         // Group-container names or a vendor prefix never establish exclusive ownership.
         let groups = signingGroups(owner.url)
@@ -91,7 +91,7 @@ struct AppRemovalPlan: Sendable {
             let url = library.appendingPathComponent("Group Containers").appendingPathComponent(group)
             if (try? FileSnapshot.read(url)) != nil {
                 plan.observations.append(.init(url: url, size: nil,
-                    evidence: "حاوية مجموعة مذكورة في صلاحيات توقيع التطبيق", refusal: "بيانات مشتركة؛ مش بننسبها لتطبيق واحد."))
+                    evidence: AppLanguage.text("حاوية مجموعة مذكورة في صلاحيات توقيع التطبيق", "Group container declared by app signing entitlements"), refusal: AppLanguage.text("بيانات مشتركة؛ مش بننسبها لتطبيق واحد.", "Shared data cannot be assigned to one app.")))
             }
         }
         for service in scan.services where service.canStop {
@@ -102,7 +102,7 @@ struct AppRemovalPlan: Sendable {
             proof?.serviceRoots = roots
             proof?.serviceCoverageComplete = scan.complete
             plan.items.append(CleanItem(url: service.plist, size: service.snapshot.size,
-                detail: (service.requiresAdministrator ? "خدمة نظام لطرف ثالث — محتاجة نافذة صلاحية المدير: " : "خدمة مستخدم — إيقاف وإلغاء تسجيل قبل النقل: ") + service.label,
+                detail: (service.requiresAdministrator ? AppLanguage.text("خدمة نظام لطرف ثالث — محتاجة نافذة صلاحية المدير: ", "Third-party system service — administrator authorization needed: ") : AppLanguage.text("خدمة مستخدم — إيقاف وإلغاء تسجيل قبل النقل: ", "User service — stop and unregister before moving: ")) + service.label,
                 recommended: false, snapshot: service.snapshot, uninstallProof: proof))
         }
         // Shared-library candidates are informative only. No /Library exception
@@ -123,7 +123,7 @@ struct AppRemovalPlan: Sendable {
                     let url = base.appendingPathComponent(name)
                     if (try? FileSnapshot.read(url)) != nil {
                         plan.observations.append(.init(url: url, size: nil,
-                            evidence: "مسار بيانات مشترك بمعرّف التطبيق", refusal: "خارج نطاق النقل المسموح؛ محفوظ."))
+                            evidence: AppLanguage.text("مسار بيانات مشترك بمعرّف التطبيق", "Shared data path matching the app identifier"), refusal: AppLanguage.text("خارج نطاق النقل المسموح؛ محفوظ.", "Outside the allowed move scope. Preserved.")))
                     }
                 }
             }
@@ -235,26 +235,26 @@ enum UninstallServices {
                 guard inside || associated || declaredHelpers.contains(label) || (root.scope == .embedded) else { continue }
                 let executable = program.flatMap { try? FileSnapshot.read($0) }
                 var refusal: String?
-                if !inside { refusal = "المساعد خارج حزمة التطبيق؛ العلاقة مش كفاية لإثبات الملكية الحصرية." }
-                else if !associations.isEmpty && Set(associations) != [owner.bundleID] { refusal = "الخدمة مرتبطة بأكتر من تطبيق؛ محفوظة." }
-                else if !ApplicationInventory.validIdentifier(label) || label.lowercased().hasPrefix("com.apple.") { refusal = "هوية الخدمة غير صالحة أو محمية." }
+                if !inside { refusal = AppLanguage.text("المساعد خارج حزمة التطبيق؛ العلاقة مش كفاية لإثبات الملكية الحصرية.", "Helper is outside the app bundle. The relationship does not establish exclusive ownership.") }
+                else if !associations.isEmpty && Set(associations) != [owner.bundleID] { refusal = AppLanguage.text("الخدمة مرتبطة بأكتر من تطبيق؛ محفوظة.", "Service associated with multiple apps. Preserved.") }
+                else if !ApplicationInventory.validIdentifier(label) || label.lowercased().hasPrefix("com.apple.") { refusal = AppLanguage.text("هوية الخدمة غير صالحة أو محمية.", "Invalid or protected service identity.") }
                 else if executable?.isRegularFile != true || executable?.isSymbolicLink == true
-                            || program?.path != program?.resolvingSymlinksInPath().path { refusal = "هوية الملف التنفيذي مش مؤكدة." }
+                            || program?.path != program?.resolvingSymlinksInPath().path { refusal = AppLanguage.text("هوية الملف التنفيذي مش مؤكدة.", "Executable identity unverified.") }
                 else if root.scope == .system {
                     refusal = SystemServiceCapability.scanReason(url, label: label)
-                    if dict["RootDirectory"] != nil { refusal = "الخدمة بتغيّر جذر التنفيذ؛ الملكية التنفيذية مش مؤكدة." }
+                    if dict["RootDirectory"] != nil { refusal = AppLanguage.text("الخدمة بتغيّر جذر التنفيذ؛ الملكية التنفيذية مش مؤكدة.", "Service changes its execution root. Executable ownership is uncertain.") }
                     if let user = dict["UserName"] as? String, user != "root" {
-                        refusal = "خدمة نظام بحساب مختلف؛ خارج الاستثناء المحدود."
+                        refusal = AppLanguage.text("خدمة نظام بحساب مختلف؛ خارج الاستثناء المحدود.", "System service uses another account. Outside the limited exception.")
                     }
                 } else if root.scope != .user {
                     refusal = root.scope == .embedded
-                        ? "تسجيل داخل الحزمة؛ لازم إلغاء تسجيله من التطبيق الأصلي. مش بنعدّل قاعدة بيانات خدمات النظام."
-                        : "خدمة كل المستخدمين؛ لازم نثبت حالة كل الجلسات قبل إزالة ملفها، فمحفوظة."
+                        ? AppLanguage.text("تسجيل داخل الحزمة؛ لازم إلغاء تسجيله من التطبيق الأصلي. مش بنعدّل قاعدة بيانات خدمات النظام.", "Embedded registration must be unregistered through its original app. The system service database is not edited.")
+                        : AppLanguage.text("خدمة كل المستخدمين؛ لازم نثبت حالة كل الجلسات قبل إزالة ملفها، فمحفوظة.", "All-user service. State across all sessions must be established before removal. Preserved.")
                 } else if let reason = SafetyGuard.reason(url) { refusal = reason }
                 let service = UninstallService(plist: url, snapshot: snapshot, label: label,
                     program: program ?? owner.url, programSnapshot: executable, scope: root.scope,
-                    evidence: inside ? "مسار تنفيذي داخل الحزمة المراجعة"
-                        : (associated ? "بيانات الخدمة بتذكر معرّف التطبيق" : "التطبيق بيعلن معرّف المساعد في بيانات الحزمة"),
+                    evidence: inside ? AppLanguage.text("مسار تنفيذي داخل الحزمة المراجعة", "Executable path inside the reviewed bundle")
+                        : (associated ? AppLanguage.text("بيانات الخدمة بتذكر معرّف التطبيق", "Service metadata refers to the app identifier") : AppLanguage.text("التطبيق بيعلن معرّف المساعد في بيانات الحزمة", "The app declares the helper identifier in its bundle metadata")),
                     refusal: refusal)
                 report.services.append(service)
                 if let refusal {
@@ -262,7 +262,7 @@ enum UninstallServices {
                         evidence: service.evidence + " — " + label, refusal: refusal))
                     if let program, !inside {
                         report.observations.append(.init(url: program, size: executable?.size,
-                            evidence: "ملف تنفيذي بتستخدمه الخدمة " + label, refusal: "مساعد خارجي ممكن يكون مشترك؛ محفوظ."))
+                            evidence: AppLanguage.text("ملف تنفيذي بتستخدمه الخدمة ", "Executable used by service ") + label, refusal: AppLanguage.text("مساعد خارجي ممكن يكون مشترك؛ محفوظ.", "External helper may be shared. Preserved.")))
                     }
                 }
             }
@@ -287,11 +287,11 @@ enum UninstallServices {
                 report.complete = false; context.record(url, error: CocoaError(.fileReadCorruptFile)); continue
             }
             let program = url.appendingPathComponent("Contents/MacOS").appendingPathComponent(executable)
-            let message = "مساعد دخول مدمج؛ إلغاء تسجيله محتاج التطبيق الأصلي. محفوظ ومش بنتجاوز تسجيلات النظام."
+            let message = AppLanguage.text("مساعد دخول مدمج؛ إلغاء تسجيله محتاج التطبيق الأصلي. محفوظ ومش بنتجاوز تسجيلات النظام.", "Embedded login helper. Unregister through its original app. Preserved without bypassing system registrations.")
             report.services.append(.init(plist: url.appendingPathComponent("Contents/Info.plist"),
                 snapshot: helper.infoSnapshot, label: helper.bundleID, program: program,
                 programSnapshot: try? FileSnapshot.read(program), scope: .embedded,
-                evidence: "حزمة مساعد داخل التطبيق", refusal: message))
+                evidence: AppLanguage.text("حزمة مساعد داخل التطبيق", "Helper bundle inside the app"), refusal: message))
             report.observations.append(.init(url: url, size: nil, evidence: helper.bundleID, refusal: message))
         }
         return report
@@ -303,16 +303,16 @@ enum UninstallServices {
         guard let roots = proof.serviceRoots, let expected = proof.services,
               proof.serviceCoverageComplete == true,
               let owner = try? ApplicationInventory.metadata(proof.ownerURL) else {
-            return "تغطية الخدمات مش مكتملة؛ افحص التطبيق تاني."
+            return AppLanguage.text("تغطية الخدمات مش مكتملة؛ افحص التطبيق تاني.", "Service coverage incomplete. Scan the app again.")
         }
         let scan = inspect(owner: owner, roots: roots, context: ScanContext(exclusions: .current))
-        guard scan.complete else { return "مقدرناش نراجع الخدمات كلها دلوقتي؛ النقل متوقف." }
+        guard scan.complete else { return AppLanguage.text("مقدرناش نراجع الخدمات كلها دلوقتي؛ النقل متوقف.", "Could not review all services. Moving is blocked.") }
         // Service-only items carry the single selected proof but validate their own identity below.
         if proof.match == .service {
             guard let service = expected.first, expected.count == 1, scan.services.contains(service) else {
-                return "الخدمة أو ملكيتها اتغيرت بعد المراجعة."
+                return AppLanguage.text("الخدمة أو ملكيتها اتغيرت بعد المراجعة.", "Service or its ownership changed after review.")
             }
-        } else if scan.services != expected { return "قائمة الخدمات اتغيرت بعد الفحص؛ راجع التطبيق تاني." }
+        } else if scan.services != expected { return AppLanguage.text("قائمة الخدمات اتغيرت بعد الفحص؛ راجع التطبيق تاني.", "Service list changed after scanning. Review the app again.") }
         return nil
     }
 
@@ -320,45 +320,45 @@ enum UninstallServices {
                      process: (Int32) -> UninstallServiceProcess? = UninstallServiceProcess.read,
                      gone: (UninstallServiceProcess) -> Bool = UninstallServiceProcess.gone) -> String? {
         guard service.canStop, service.snapshot.matches(service.plist),
-              service.programSnapshot?.matches(service.program) == true else { return "الخدمة أو ملفها التنفيذي اتغيروا؛ الإيقاف متنفذش." }
+              service.programSnapshot?.matches(service.program) == true else { return AppLanguage.text("الخدمة أو ملفها التنفيذي اتغيروا؛ الإيقاف متنفذش.", "Service or its executable changed. No stop was performed.") }
         let domain = service.domain
         // bootout takes this exact reviewed path, not a broad domain or a vendor prefix.
         // Only a successful bootout followed by an explicit no-such-service code
         // and a readable domain counts. Permission errors/timeouts are not absence.
         guard runner(["print", domain])?.status == 0,
-              let current = runner(["print", domain + "/" + service.label]) else { return "مقدرناش نتحقق من نطاق الخدمة؛ الإيقاف متنفذش." }
+              let current = runner(["print", domain + "/" + service.label]) else { return AppLanguage.text("مقدرناش نتحقق من نطاق الخدمة؛ الإيقاف متنفذش.", "Could not verify service scope. No stop was performed.") }
         if current.status == 113 { return nil }
         guard current.status == 0, registeredPath(current.output, key: "path") == service.plist.path,
               registeredPath(current.output, key: "program") == service.program.path else {
-            return "تسجيل الخدمة مش مطابق لمسارها وملفها التنفيذي؛ الإيقاف متنفذش."
+            return AppLanguage.text("تسجيل الخدمة مش مطابق لمسارها وملفها التنفيذي؛ الإيقاف متنفذش.", "Service registration does not match its path and executable. No stop was performed.")
         }
         let active: UninstallServiceProcess?
         if let rawPID = registeredPath(current.output, key: "pid") {
             guard let pid = Int32(rawPID), let identity = process(pid), identity.uid == (service.requiresAdministrator ? 0 : geteuid()),
                   identity.path == service.program.path else {
-                return "هوية عملية الخدمة مش مؤكدة؛ الإيقاف متنفذش."
+                return AppLanguage.text("هوية عملية الخدمة مش مؤكدة؛ الإيقاف متنفذش.", "Service-process identity unverified. No stop was performed.")
             }
             active = identity
         } else {
             guard let state = registeredPath(current.output, key: "state"),
                   ["not running", "waiting", "spawn scheduled"].contains(state) else {
-                return "حالة عملية الخدمة مش معروفة؛ الإيقاف متنفذش."
+                return AppLanguage.text("حالة عملية الخدمة مش معروفة؛ الإيقاف متنفذش.", "Service-process state unknown. No stop was performed.")
             }
             active = nil
         }
         guard service.snapshot.matches(service.plist),
-              service.programSnapshot?.matches(service.program) == true else { return "ملفات الخدمة اتغيرت قبل الإيقاف." }
-        guard runner(["bootout", domain, service.plist.path])?.status == 0 else { return "إيقاف الخدمة أو إلغاء تسجيلها فشل؛ ملفاتها متشالتش." }
+              service.programSnapshot?.matches(service.program) == true else { return AppLanguage.text("ملفات الخدمة اتغيرت قبل الإيقاف.", "Service files changed before stopping.") }
+        guard runner(["bootout", domain, service.plist.path])?.status == 0 else { return AppLanguage.text("إيقاف الخدمة أو إلغاء تسجيلها فشل؛ ملفاتها متشالتش.", "Service stop or unregister failed. Its files were preserved.") }
         guard runner(["print", domain + "/" + service.label])?.status == 113,
               runner(["print", domain])?.status == 0 else {
-            return "مقدرناش نثبت إن الخدمة اتشالت من التسجيل؛ الإزالة متوقفة."
+            return AppLanguage.text("مقدرناش نثبت إن الخدمة اتشالت من التسجيل؛ الإزالة متوقفة.", "Could not verify service unregistration. Removal is blocked.")
         }
         if let active {
             for _ in 0..<40 {
                 if gone(active) { return nil }
                 Thread.sleep(forTimeInterval: 0.05)
             }
-            return "تسجيل الخدمة اتشال، لكن عمليتها لسه موجودة أو تعذر التحقق؛ الملفات محفوظة."
+            return AppLanguage.text("تسجيل الخدمة اتشال، لكن عمليتها لسه موجودة أو تعذر التحقق؛ الملفات محفوظة.", "Service unregistered, but its process still exists or cannot be verified. Files are preserved.")
         }
         return nil
     }
@@ -395,19 +395,19 @@ extension UninstallServices {
             guard let services = proof.services else { continue }
             // An unselectable service cannot be silently ignored while deleting its app.
             if let unsafe = services.first(where: { !$0.canStop }) {
-                blocked[key] = "الخدمة " + unsafe.label + " محفوظة: " + (unsafe.refusal ?? "الإيقاف غير متاح.")
+                blocked[key] = AppLanguage.text("الخدمة ", "Service ") + unsafe.label + AppLanguage.text(" محفوظة: ", " preserved: ") + (unsafe.refusal ?? AppLanguage.text("الإيقاف غير متاح.", "Stopping is unavailable."))
                 continue
             }
             // Never send a privileged bootout from the ordinary worker.
             if services.contains(where: { $0.requiresAdministrator && (!systemAuthorizationComplete || !absent($0, runner: runner)) }) {
                 administration.insert(key)
-                blocked[key] = "الخدمات المحددة محتاجة صلاحية مؤقتة من نافذة النظام قبل أي نقل."
+                blocked[key] = AppLanguage.text("الخدمات المحددة محتاجة صلاحية مؤقتة من نافذة النظام قبل أي نقل.", "Selected services require temporary authorization through macOS before any move.")
                 continue
             }
             for service in services {
                 let id: UUID
                 do { id = try journal.planService(service, batchID: batchID) }
-                catch { blocked[key] = "حفظ سجل إيقاف الخدمة فشل؛ الإيقاف والنقل متنفذوش."; break }
+                catch { blocked[key] = AppLanguage.text("حفظ سجل إيقاف الخدمة فشل؛ الإيقاف والنقل متنفذوش.", "Could not save service-stop checkpoint. No stop or move was performed."); break }
                 // Revalidate all chosen identities again after the durable checkpoint.
                 if let refusal = SafetyGuard.runningApplicationReason(proof.ownerURL, runningBundles: runningBundles()) {
                     try? journal.failed(id, message: refusal); blocked[key] = refusal; break
@@ -416,15 +416,15 @@ extension UninstallServices {
                     try? journal.failed(id, message: refusal); blocked[key] = refusal; break
                 }
                 if let failure = stop(service, runner: runner) {
-                    try? journal.uncertain(id, message: failure + " ممكن الإيقاف حصل جزئيًا؛ مفيش نقل ملفات.")
+                    try? journal.uncertain(id, message: failure + AppLanguage.text(" ممكن الإيقاف حصل جزئيًا؛ مفيش نقل ملفات.", " Stopping may have partly succeeded. No files moved."))
                     blocked[key] = failure; break
                 }
                 do { try journal.serviceStopped(id) }
                 catch {
-                    blocked[key] = "الخدمة وقفت لكن حفظ النتيجة فشل؛ النقل متوقف. راجع السجل."
+                    blocked[key] = AppLanguage.text("الخدمة وقفت لكن حفظ النتيجة فشل؛ النقل متوقف. راجع السجل.", "Service stopped, but the result could not be saved. Moving is blocked. Review History.")
                     break
                 }
-                warnings.append("الخدمة " + service.label + " مش مسجلة دلوقتي. استرجاع ملفها مش بيعيد تشغيلها أو تسجيلها تلقائيًا.")
+                warnings.append(AppLanguage.text("الخدمة ", "Service ") + service.label + AppLanguage.text(" مش مسجلة دلوقتي. استرجاع ملفها مش بيعيد تشغيلها أو تسجيلها تلقائيًا.", " is currently unregistered. Restoring its file does not automatically restart or register it."))
             }
         }
         return (blocked, warnings, administration)
@@ -458,7 +458,7 @@ extension UninstallServices {
         if let refusal = fresh(proof) { return refusal }
         for service in services {
             guard service.canStop, absent(service, runner: runner) else {
-                return "الخدمة " + service.label + " لسه مسجلة أو حالتها مش مؤكدة؛ النقل متوقف."
+                return AppLanguage.text("الخدمة ", "Service ") + service.label + AppLanguage.text(" لسه مسجلة أو حالتها مش مؤكدة؛ النقل متوقف.", " is still registered or its state is uncertain. Moving is blocked.")
             }
         }
         return nil
@@ -553,22 +553,22 @@ enum UninstallPersonalData {
     /// Conservative document/project detection for data folders, independent of
     /// SafetyGuard's rebuildable-cache exception. Unreadable content is not "safe".
     static func refusal(_ url: URL) -> String? {
-        if extensions.contains(url.pathExtension.lowercased()) { return "مشروع أو مستند محتمل؛ محفوظ من الإزالة." }
-        guard let identity = try? FileSnapshot.read(url) else { return "تعذر التحقق من البيانات." }
+        if extensions.contains(url.pathExtension.lowercased()) { return AppLanguage.text("مشروع أو مستند محتمل؛ محفوظ من الإزالة.", "Possible project or document. Preserved.") }
+        guard let identity = try? FileSnapshot.read(url) else { return AppLanguage.text("تعذر التحقق من البيانات.", "Could not verify data.") }
         guard identity.isDirectory else { return nil }
         var unreadable = false, count = 0
         guard let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil,
-                errorHandler: { _, _ in unreadable = true; return false }) else { return "تعذرت مراجعة محتويات البيانات." }
+                errorHandler: { _, _ in unreadable = true; return false }) else { return AppLanguage.text("تعذرت مراجعة محتويات البيانات.", "Could not review data contents.") }
         for case let child as URL in walker {
             count += 1
-            if count > 20_000 { return "حجم المراجعة أكبر من الحد؛ البيانات محفوظة." }
-            guard let childIdentity = try? FileSnapshot.read(child) else { return "تعذرت قراءة جزء من البيانات؛ محفوظة." }
+            if count > 20_000 { return AppLanguage.text("حجم المراجعة أكبر من الحد؛ البيانات محفوظة.", "Review exceeds the limit. Data is preserved.") }
+            guard let childIdentity = try? FileSnapshot.read(child) else { return AppLanguage.text("تعذرت قراءة جزء من البيانات؛ محفوظة.", "Part of the data is unreadable. Preserved.") }
             if childIdentity.isSymbolicLink { walker.skipDescendants(); continue }
             if extensions.contains(child.pathExtension.lowercased())
                 || ["Documents", "Desktop", "Pictures", "Movies", "Music", "Projects"].contains(child.lastPathComponent) {
-                return "فيه مشروع أو مستند أو مجلد شخصي محتمل؛ البيانات محفوظة."
+                return AppLanguage.text("فيه مشروع أو مستند أو مجلد شخصي محتمل؛ البيانات محفوظة.", "Possible project, document, or personal folder. Data is preserved.")
             }
         }
-        return unreadable ? "تعذرت قراءة جزء من البيانات؛ محفوظة." : nil
+        return unreadable ? AppLanguage.text("تعذرت قراءة جزء من البيانات؛ محفوظة.", "Part of the data is unreadable. Preserved.") : nil
     }
 }

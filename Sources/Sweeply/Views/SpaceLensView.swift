@@ -49,18 +49,18 @@ struct SpaceLensView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .spaceLens) {
-                Button { chooseFolder() } label: { Label("اختار فولدر", systemImage: "folder") }
-                Button { claimContentFocus = true; load(selecting: focusedID) } label: { Label("تحديث", systemImage: "arrow.clockwise") }.disabled(stillMeasuring)
+                Button { chooseFolder() } label: { Label(AppLanguage.text("اختار فولدر", "Choose folder"), systemImage: "folder") }
+                Button { claimContentFocus = true; load(selecting: focusedID) } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }.disabled(stillMeasuring)
             }
             ScanExclusionsView()
             ScanStatusView(scan: scanJob, coverageNotes: scanJob.report?.value.workLimitReached == true
-                           ? ["الفحص وصل لحد القراءة. فيه عناصر أحجامها ما اتقاستش."] : [])
+                           ? [AppLanguage.text("الفحص وصل لحد القراءة. فيه عناصر أحجامها ما اتقاستش.", "The scan reached its reading limit. Some item sizes were not measured.")] : [])
             breadcrumb
             notes
             if stillMeasuring && entries.isEmpty {
-                ScanningView(text: "بحسب أحجام المجلدات؛ تقدر تلغي الفحص من فوق…")
+                ScanningView(text: AppLanguage.text("بحسب أحجام المجلدات؛ تقدر تلغي الفحص من فوق…", "Measuring folder sizes. You can cancel above…"))
             } else if entries.isEmpty {
-                EmptyStateView(symbol: "folder", title: wasCancelled ? "الفحص اتلغى" : "مفيش نتائج في النطاق اللي اتقرا", message: scanJob.report?.outcome == .partial ? "فيه مشكلة قراءة؛ راجع تفاصيل الفحص فوق." : "المسارات المستثناة مش بتظهر. تقدر تختار مجلد تاني أو تعيد الفحص.")
+                EmptyStateView(symbol: "folder", title: wasCancelled ? AppLanguage.text("الفحص اتلغى", "Scan cancelled") : AppLanguage.text("مفيش نتائج في النطاق اللي اتقرا", "No results in the readable scope"), message: scanJob.report?.outcome == .partial ? AppLanguage.text("فيه مشكلة قراءة؛ راجع تفاصيل الفحص فوق.", "A reading problem occurred. Review scan details above.") : AppLanguage.text("المسارات المستثناة مش بتظهر. تقدر تختار مجلد تاني أو تعيد الفحص.", "Excluded locations are hidden. Choose another folder or scan again."))
             } else {
                 switch mode {
                 case .map:
@@ -138,18 +138,18 @@ struct SpaceLensView: View {
     private var noteLines: [String] {
         var lines: [String] = []
         if let reusedAge {
-            let age = reusedAge < 60 ? "أقل من دقيقة" : "\(Int(reusedAge / 60)) دقيقة"
-            lines.append("نتيجة سابقة من \(age)، للعرض بس؛ المراجعة والنقل متوقفين لحد فحص جديد.")
+            let age = reusedAge < 60 ? AppLanguage.text("أقل من دقيقة", "Under a minute") : AppLanguage.text("\(Int(reusedAge / 60)) دقيقة", "\(Int(reusedAge / 60)) minutes")
+            lines.append(AppLanguage.text("نتيجة سابقة من \(age)، للعرض بس؛ المراجعة والنقل متوقفين لحد فحص جديد.", "Previous result from \(age), for review only. Selection and moving are locked until a new scan."))
         } else if wasCancelled, !entries.isEmpty {
-            lines.append("الفحص اتلغى؛ ده اللي اتقاس قبل الإلغاء بس، ومش كل محتوى الفولدر.")
+            lines.append(AppLanguage.text("الفحص اتلغى؛ ده اللي اتقاس قبل الإلغاء بس، ومش كل محتوى الفولدر.", "Scan cancelled. These sizes cover only items measured before cancellation."))
         }
         guard let listing, reusedAge == nil else { return lines }
         if listing.omittedCount > 0 {
-            let unknown = listing.omittedIncomplete > 0 ? "، ومنهم \(listing.omittedIncomplete) قياسهم جزئي" : ""
-            lines.append("بنعرض \(listing.entries.count) عنصر بالأسماء؛ \(listing.omittedCount) عنصر تاني محسوب في المجموع من غير أسماء\(unknown).")
+            let unknown = listing.omittedIncomplete > 0 ? AppLanguage.text("، ومنهم \(listing.omittedIncomplete) قياسهم جزئي", ", including \(listing.omittedIncomplete) partially measured") : ""
+            lines.append(AppLanguage.text("بنعرض \(listing.entries.count) عنصر بالأسماء؛ \(listing.omittedCount) عنصر تاني محسوب في المجموع من غير أسماء\(unknown).", "Showing \(listing.entries.count) named items. Another \(listing.omittedCount) items are included in the total without names\(unknown)."))
         }
-        if listing.workLimitReached { lines.append("وصلنا لحد الفحص قبل قياس كل حاجة، فالأحجام أقل من الحقيقة.") }
-        if listing.skippedVolumes > 0 { lines.append("اتخطينا \(listing.skippedVolumes) وحدة تخزين تانية، ومش محسوبة في الأحجام.") }
+        if listing.workLimitReached { lines.append(AppLanguage.text("وصلنا لحد الفحص قبل قياس كل حاجة، فالأحجام أقل من الحقيقة.", "The scan stopped at its limit before everything was measured. Sizes may be understated.")) }
+        if listing.skippedVolumes > 0 { lines.append(AppLanguage.text("اتخطينا \(listing.skippedVolumes) وحدة تخزين تانية، ومش محسوبة في الأحجام.", "Skipped \(listing.skippedVolumes) other volumes. Their sizes are excluded.")) }
         return lines
     }
 
@@ -161,21 +161,21 @@ struct SpaceLensView: View {
 
     private var breadcrumb: some View {
         HStack(spacing: 8) {
-            Button { goUp() } label: { Label("لفوق", systemImage: "chevron.right") }
+            Button { goUp() } label: { Label(AppLanguage.text("لفوق", "Up"), systemImage: "chevron.right") }
                 .disabled(path.count < 2)
                 .keyboardShortcut(.upArrow, modifiers: .command)
-                .help("ارجع للفولدر اللي فوق (Command مع السهم لفوق)")
+                .help(AppLanguage.text("ارجع للفولدر اللي فوق (Command مع السهم لفوق)", "Go to parent folder (Command-Up)"))
             crumbs
             if mode == .list {
-                Picker("رتّب القايمة حسب", selection: $listOrder) {
-                    ForEach(ListOrder.allCases) { Text($0.rawValue).tag($0) }
+                Picker(AppLanguage.text("رتّب القايمة حسب", "Sort list by"), selection: $listOrder) {
+                    ForEach(ListOrder.allCases) { Text(AppLanguage.localized($0.rawValue)).tag($0) }
                 }
                 .labelsHidden()
                 .frame(width: 90)
                 .onChange(of: listOrder) { rebuildRows() }
             }
-            Picker("طريقة العرض", selection: Binding(get: { mode }, set: { switchMode($0) })) {
-                ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+            Picker(AppLanguage.text("طريقة العرض", "View"), selection: Binding(get: { mode }, set: { switchMode($0) })) {
+                ForEach(Mode.allCases) { Text(AppLanguage.localized($0.rawValue)).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -191,7 +191,7 @@ struct SpaceLensView: View {
             HStack(spacing: 4) {
                 ForEach(Array(path.enumerated()), id: \.offset) { index, url in
                     if index > 0 { Image(systemName: "chevron.left").font(.caption).foregroundStyle(.tertiary) }
-                    Button(url == FS.home ? "الرئيسية" : url.lastPathComponent) {
+                    Button(url == FS.home ? AppLanguage.text("الرئيسية", "Home") : url.lastPathComponent) {
                         let child = index + 1 < path.count ? path[index + 1].standardizedFileURL.path : focusedID
                         path = Array(path.prefix(index + 1))
                         claimContentFocus = true
@@ -203,7 +203,7 @@ struct SpaceLensView: View {
                 }
                 if stillMeasuring {
                     ProgressView().controlSize(.small).padding(.leading, 8)
-                    Text("بحسب الأحجام…").font(.caption).foregroundStyle(.secondary)
+                    Text(AppLanguage.text("بحسب الأحجام…", "Measuring…")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -220,12 +220,12 @@ struct SpaceLensView: View {
                     get: { selected.contains(entry.id) },
                     set: { if $0 { selected.insert(entry.id) } else { selected.remove(entry.id) } }))
                     .toggleStyle(.checkbox).labelsHidden()
-                    .accessibilityLabel("ضيف " + entry.url.lastPathComponent + " لمراجعة النقل للسلة")
+                    .accessibilityLabel(AppLanguage.text("ضيف ", "Add ") + entry.url.lastPathComponent + AppLanguage.text(" لمراجعة النقل للسلة", " to Trash review"))
                     .disabled(reviewLocked)
             } else {
                 Image(systemName: "lock.fill").foregroundStyle(.tertiary).frame(width: 14)
-                    .help(entry.isReused ? "نتيجة سابقة؛ استنى الفحص الجديد" : entry.complete ? (SafetyGuard.reason(entry.url) ?? "") : "الحجم المقاس جزئي؛ أعد الفحص بعد مراجعة مشاكل القراءة")
-                    .accessibilityLabel(entry.isReused ? "نتيجة سابقة، مش متاحة للنقل" : entry.complete ? "محمي من النقل" : "حجم جزئي، مش متاح للنقل")
+                    .help(entry.isReused ? AppLanguage.text("نتيجة سابقة؛ استنى الفحص الجديد", "Previous result. Wait for the new scan") : entry.complete ? (SafetyGuard.reason(entry.url) ?? "") : AppLanguage.text("الحجم المقاس جزئي؛ أعد الفحص بعد مراجعة مشاكل القراءة", "Partial size. Review reading problems and scan again"))
+                    .accessibilityLabel(entry.isReused ? AppLanguage.text("نتيجة سابقة، مش متاحة للنقل", "Previous result, unavailable to move") : entry.complete ? AppLanguage.text("محمي من النقل", "Protected from moving") : AppLanguage.text("حجم جزئي، مش متاح للنقل", "Partial size, unavailable to move"))
             }
             Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
@@ -241,17 +241,17 @@ struct SpaceLensView: View {
                 .accessibilityHidden(true)
             }
             Group {
-                Text(entry.size.bytes + (entry.complete ? "" : " — جزئي")).monospacedDigit()
+                Text(entry.size.bytes + (entry.complete ? "" : AppLanguage.text(" — جزئي", " — partial"))).monospacedDigit()
             }
             .frame(width: 80, alignment: .trailing)
             if entry.isDirectory {
                 Button { open(entry.url) } label: { Image(systemName: "chevron.left.circle.fill") }
-                    .buttonStyle(.borderless).help("افتح الفولدر")
-                    .accessibilityLabel("افتح الفولدر " + entry.url.lastPathComponent)
+                    .buttonStyle(.borderless).help(AppLanguage.text("افتح الفولدر", "Open folder"))
+                    .accessibilityLabel(AppLanguage.text("افتح الفولدر ", "Open folder ") + entry.url.lastPathComponent)
             } else {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) } label: { Image(systemName: "magnifyingglass") }
-                    .buttonStyle(.borderless).help("اعرضه في Finder")
-                    .accessibilityLabel("اعرض " + entry.url.lastPathComponent + " في Finder")
+                    .buttonStyle(.borderless).help(AppLanguage.text("اعرضه في Finder", "Show in Finder"))
+                    .accessibilityLabel(AppLanguage.text("اعرض ", "Show ") + entry.url.lastPathComponent + AppLanguage.text(" في Finder", " in Finder"))
             }
         }
         .padding(.vertical, 6)
@@ -275,6 +275,7 @@ struct SpaceLensView: View {
 
     private func chooseFolder() {
         let panel = NSOpenPanel()
+        panel.prompt = AppLanguage.text("اختار", "Choose")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         if panel.runModal() == .OK, let url = panel.url {
@@ -335,7 +336,7 @@ struct SpaceLensView: View {
             // An empty result draws nothing that can take focus, and a stale claim must not fire later.
             if entries.isEmpty { claimContentFocus = false }
             guard announce else { return }
-            AccessibilityNotification.Announcement(dir.lastPathComponent + "، \(entries.count) عنصر").post()
+            AccessibilityNotification.Announcement(dir.lastPathComponent + AppLanguage.text("، \(entries.count) عنصر", ", \(entries.count) items")).post()
         }
     }
 }

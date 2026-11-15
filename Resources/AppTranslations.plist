@@ -1,0 +1,2678 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>
+
+{0} عنصر متنقلش:
+</key>
+	<string>
+
+{0} items did not move:
+</string>
+	<key>
+
+{0} عنصر مفيش صلاحية كافية لنقله:
+</key>
+	<string>
+
+{0} items need additional permission to move:
+</string>
+	<key>
+
+{0} عنصر نتيجته غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة:
+</key>
+	<string>
+
+{0} items have uncertain outcomes. Review Trash and History before trying again:
+</string>
+	<key>
+
+تقدر تراجع وجهة كل عنصر والاسترجاع المتاح من سجل التنظيف.</key>
+	<string>
+
+Review each item's destination and available recovery in Cleanup History.</string>
+	<key>
+
+للتطبيقات المملوكة للمدير وملفات خدمات الطرف الثالث المثبتة، تقدر تطلب صلاحية مؤقتة للإيقاف والنقل المحددين فقط. النظام هو اللي بيعرض نافذة التأكيد وكلمة السر؛ التطبيق مش بيشوفها، ومفيش خدمة دائمة. المسارات المحمية تفضل مرفوضة.</key>
+	<string>
+
+For administrator-owned apps and verified third-party service files, you can request temporary authorization for the specified stop and move only. macOS displays the password prompt. Sweeply never reads the password and installs no persistent service. Protected paths remain blocked.</string>
+	<key>
+
+ممكن تطلب من النظام صلاحية مؤقتة للاسترجاع فقط، من غير استبدال أي ملف موجود.</key>
+	<string>
+
+You can request temporary system authorization to restore without replacing any existing file.</string>
+	<key>
+تعذّر حفظ النتيجة في السجل: </key>
+	<string>
+Could not save the result to History: </string>
+	<key>
+مسار الاسترجاع </key>
+	<string>
+Restore destination </string>
+	<key>
+مقدرناش نسجل العملية في السجل.</key>
+	<string>
+Could not save the action to History.</string>
+	<key>
+هنعيد التحقق من الهوية قبل طلب عادي واحد. مفيش إغلاق بالقوة أو إغلاق لمجموعة عمليات.</key>
+	<string>
+Identity is checked again before one normal quit request. No forced quit or process-group quit is sent.</string>
+	<key> شغال دلوقتي. اقفله وبعدين جرّب تاني.</key>
+	<string> is running. Quit it and try again.</string>
+	<key> شغال دلوقتي؛ اقفله وافحص الكاش تاني.</key>
+	<string> is running. Quit it and scan cache again.</string>
+	<key> في Finder</key>
+	<string> in Finder</string>
+	<key> لسه مسجلة أو حالتها مش مؤكدة؛ النقل متوقف.</key>
+	<string> is still registered or its state is uncertain. Moving is blocked.</string>
+	<key> لمراجعة النقل للسلة</key>
+	<string> to Trash review</string>
+	<key> محفوظة: </key>
+	<string> preserved: </string>
+	<key> مش مسجلة دلوقتي. استرجاع ملفها مش بيعيد تشغيلها أو تسجيلها تلقائيًا.</key>
+	<string> is currently unregistered. Restoring its file does not automatically restart or register it.</string>
+	<key> مش مسجلة دلوقتي. الاسترجاع لا يعيد تسجيلها تلقائيًا.</key>
+	<string> is currently unregistered. Restoring does not automatically register it.</string>
+	<key> ممكن الإيقاف حصل جزئيًا؛ مفيش نقل ملفات.</key>
+	<string> Stopping may have partly succeeded. No files moved.</string>
+	<key> — الحجم جزئي</key>
+	<string> — partial size</string>
+	<key> — جزئي</key>
+	<string> — partial</string>
+	<key> — ده مش قياس لمساحة فضيت على القرص.</key>
+	<string> — this does not measure freed disk space.</string>
+	<key> — فيه مجلدات عميقة لتطبيقات تانية ما اتقراتش، فتأكد قبل النقل</key>
+	<string> — deep folders for other apps were unreadable. Review before moving.</string>
+	<key> — مملوك للمدير؛ ممكن يحتاج نافذة صلاحية مؤقتة.</key>
+	<string> — root-owned. Temporary administrator authorization may be needed.</string>
+	<key>. افتح القايمة</key>
+	<string>. Open list</string>
+	<key>12 ساعة</key>
+	<string>12 hours</string>
+	<key>3 أيام</key>
+	<string>3 days</string>
+	<key>6 ساعات</key>
+	<string>6 hours</string>
+	<key>Login Items في الإعدادات</key>
+	<string>Login Items in Settings</string>
+	<key>macOS بيحمي السلة. علشان نعرض حجمها، ادّي Sweeply صلاحية Full Disk Access من System Settings ← Privacy &amp; Security. التفريغ بيشتغل من غيرها.</key>
+	<string>macOS protects Trash. To display its size, grant Sweeply Full Disk Access in System Settings, then Privacy &amp; Security. Emptying Trash works without it.</string>
+	<key>macOS هيشغّلها تاني لوحده لما يحتاجها.</key>
+	<string>macOS may start it again when needed.</string>
+	<key>{0} {1}، رقم {2}</key>
+	<string>{0} {1}, process ID {2}</string>
+	<key>{0} أنوية</key>
+	<string>{0} cores</string>
+	<key>{0} أيام</key>
+	<string>{0} days</string>
+	<key>{0} ثانية</key>
+	<string>{0} seconds</string>
+	<key>{0} دقيقة</key>
+	<string>{0} minutes</string>
+	<key>{0} ساعة و{1} دقيقة</key>
+	<string>{0} hours {1} minutes</string>
+	<key>{0} شغال دلوقتي. اقفله وبعدين جرّب تاني.</key>
+	<string>{0} is running. Quit it and try again.</string>
+	<key>{0} عنصر أصغر</key>
+	<string>{0} smaller items</string>
+	<key>{0} عنصر حجمه صفر</key>
+	<string>{0} zero-byte items</string>
+	<key>{0} عنصر صغير متجمعين</key>
+	<string>{0} grouped small items</string>
+	<key>{0} عنصر للمراجعة</key>
+	<string>{0} items to review</string>
+	<key>{0} عنصر مباشر حجمهم المقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرض العناصر المحتفظة بأسمائها.</key>
+	<string>{0} immediate items measure zero bytes, so no tiles can be drawn. Use arrow keys or the list to review their names.</string>
+	<key>{0} عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر، و Command مع السهم لفوق بيرجعك لفوق.</key>
+	<string>{0} immediate items. Click a tile to preview it. Double-click a folder to open it. Arrow keys move from larger to smaller items. Command-Up goes to the parent.</string>
+	<key>{0} عنصر مقدرناش نقيسه ومش ظاهر على الخريطة</key>
+	<string>{0} items could not be measured and are absent from the map</string>
+	<key>{0} عنصر هيتنقلوا لسلة المهملات ({1}). مفيش حاجة هتتمسح نهائي، وتقدر ترجّع أي حاجة من السلة.</key>
+	<string>{0} items will move to Trash ({1}). Nothing is permanently deleted. You can restore items from Trash.</string>
+	<key>{0} فاضي</key>
+	<string>{0} free</string>
+	<key>{0} فاضي من {1}</key>
+	<string>{0} free of {1}</string>
+	<key>{0} في المية</key>
+	<string>{0} percent</string>
+	<key>{0} لسه شغال بعد أمر الإيقاف؛ ممكن يفضل شغال لحد تسجيل الخروج.</key>
+	<string>{0} remains active after the stop command. It may persist until logout.</string>
+	<key>{0} لفة</key>
+	<string>{0} RPM</string>
+	<key>{0} لفة في الدقيقة</key>
+	<string>{0} RPM</string>
+	<key>{0} من {1}</key>
+	<string>{0} of {1}</string>
+	<key>{0} من مجموع المقاس هنا، مش من الديسك</key>
+	<string>{0} of the total measured here, not of the disk</string>
+	<key>{0} نسخ متطابقة</key>
+	<string>{0} identical copies</string>
+	<key>{0} يوم</key>
+	<string>{0} days</string>
+	<key>{0} — رقم {1}
+</key>
+	<string>{0} — process ID {1}
+</string>
+	<key>{0} — رقم {1}
+الإيقاف ممكن يقطع تحديث أو تنزيل أو مزامنة جارية. هنراجع الهوية والمسار والمالك قبل طلب إيقاف عادي واحد. النظام ممكن يشغّل الخدمة من جديد عند الحاجة.</key>
+	<string>{0} — process ID {1}
+Stopping may interrupt an update, download, or sync. Identity, path, and owner are checked before sending one normal quit request. macOS may restart the service when needed.</string>
+	<key>{0}%، {1}</key>
+	<string>{0}%, {1}</string>
+	<key>{0}: متوسطه قبل {1} وبعد {2} في المية.</key>
+	<string>{0}: average before {1}, after {2} percent.</string>
+	<key>{0}٪</key>
+	<string>{0}%</string>
+	<key>{0}٪ · </key>
+	<string>{0}% · </string>
+	<key>»، مع مراجعة ملكيتها.</key>
+	<string>”, with ownership review.</string>
+	<key>، </key>
+	<string>, </string>
+	<key>، {0} عنصر</key>
+	<string>, {0} items</string>
+	<key>، {0} عنصر صغير متجمعين</key>
+	<string>, {0} grouped small items</string>
+	<key>، افتح القايمة</key>
+	<string>, open list</string>
+	<key>، ومنهم {0} قياسهم جزئي</key>
+	<string>, including {0} partially measured</string>
+	<key>؛ </key>
+	<string>; </string>
+	<key>؛ الاسترجاع للسلة بيرجّع الملف فقط، مش تسجيل الخدمة.</key>
+	<string>; file restoration does not register the service.</string>
+	<key>؛ وأسباب أخرى</key>
+	<string>; and other reasons</string>
+	<key>آخر استخدام</key>
+	<string>Last used</string>
+	<key>آخر الإيقافات</key>
+	<string>Recent stops</string>
+	<key>آخر تحديث: </key>
+	<string>Last updated: </string>
+	<key>آخر فحص</key>
+	<string>Latest scan</string>
+	<key>آخر فحص اتلغى؛ نتائجه مش أساس لتنفيذ تنظيف.</key>
+	<string>The last scan was cancelled and cannot authorize cleanup.</string>
+	<key>آخر فحص جزئي؛ فيه أماكن متقريتش، والحجم مش إجمالي الجهاز.</key>
+	<string>The last scan was partial. Some locations were unreadable. Its size is not a device total.</string>
+	<key>آخر فحص مكتمل في نطاقه وجد {0} للمراجعة، مش وعد بمساحة هتتحرر.</key>
+	<string>The last completed in-scope scan found {0} to review. This does not promise freed disk space.</string>
+	<key>آخر قراءة لاستهلاك الجهاز: </key>
+	<string>Last device reading: </string>
+	<key>آخر نتيجة محفوظة — مش قراءة حالية</key>
+	<string>Last saved result — not a current reading</string>
+	<key>أحدث تعديل بين الملفات: {0}</key>
+	<string>Latest file modification: {0}</string>
+	<key>أدلة القياس وحدوده</key>
+	<string>Measurement evidence and limits</string>
+	<key>أدوبي ممكن تشارك الكاش ده بين أكتر من برنامج. لو غيّرت مكانه، راجع مكانه الحالي من إعدادات كاش الوسائط في بريمير.</key>
+	<string>Adobe may share this cache across apps. If you changed its location, check the current path in Premiere's Media Cache settings.</string>
+	<key>أسبوع</key>
+	<string>One week</string>
+	<key>أعلى إشارة ضغط ذاكرة أقل في القياس التاني؛ ده اختلاف بين نافذتين، مش إثبات لسبب التحسن.</key>
+	<string>Highest memory-pressure signal was lower in the second interval. This does not prove what caused the difference.</string>
+	<key>أعلى إشارة ضغط ذاكرة زادت من {0} إلى {1}؛ انخفاض المعالج لوحده مش تحسن عام.</key>
+	<string>Highest memory-pressure signal rose from {0} to {1}. Lower CPU alone is not an overall improvement.</string>
+	<key>أعلى إشارة ضغط ذاكرة متقاربة بين القياسين.</key>
+	<string>Highest memory-pressure signal was similar between measurements.</string>
+	<key>أعلى إشارة ضغط ذاكرة وصلت من النظام أثناء القياس: {0}.</key>
+	<string>Highest memory-pressure signal during measurement: {0}.</string>
+	<key>أعلى حالة حرارة من النظام: {0}. التبديل والمضغوط وحدهم مش قياس لضغط الذاكرة.</key>
+	<string>Highest system thermal state: {0}. Swap and compressed memory alone do not measure memory pressure.</string>
+	<key>أعلى عينة للمعالج {0} في المية؛ العينة الواحدة ممكن تكون قفزة مؤقتة.</key>
+	<string>Peak CPU sample {0} percent. One sample may be a temporary spike.</string>
+	<key>أقدم من 3 شهور</key>
+	<string>Older than 3 months</string>
+	<key>أقدم من 6 شهور</key>
+	<string>Older than 6 months</string>
+	<key>أقدم من سنة</key>
+	<string>Older than a year</string>
+	<key>أقدم من سنتين</key>
+	<string>Older than 2 years</string>
+	<key>أقصى</key>
+	<string>Maximum</string>
+	<key>أقل من دقيقة</key>
+	<string>Under a minute</string>
+	<key>أقل من يوم</key>
+	<string>Less than a day</string>
+	<key>أكتر برنامج شغال دلوقتي هو {0}.</key>
+	<string>Highest CPU use: {0}.</string>
+	<key>أكتر من سجل نقل لنفس المسار؛ راجع كل عنصر لوحده لتجنب استرجاع غير مقصود.</key>
+	<string>Multiple transfer records reference this path. Review each individually to avoid an unintended restore.</string>
+	<key>أنواع كاش الوسائط المعروفة في مكان أدوبي الافتراضي.</key>
+	<string>Known media-cache types at Adobe's default location.</string>
+	<key>أوقف العمليات المسموح بيها تلقائيًا لو فضلت عالقة أكتر من {0} دقيقة</key>
+	<string>Automatically stop allowed processes stuck for over {0} minutes</string>
+	<key>أوقف بعد العنصر الجاري</key>
+	<string>Stop after current item</string>
+	<key>أوقفها</key>
+	<string>Stop it</string>
+	<key>أي ملف تاني مش بيتحرك غير لما تختاره وتأكد، وبيروح السلة وتقدر ترجعه.</key>
+	<string>Other files move only after you select and confirm them. They go to Trash with recovery available.</string>
+	<key>أي وقت</key>
+	<string>Any time</string>
+	<key>إثبات ملكية الخدمة ناقص.</key>
+	<string>Service ownership evidence is incomplete.</string>
+	<key>إحدى النسختين فيها بيانات غير نصية أو ترميز غير مدعوم.</key>
+	<string>A copy contains non-text data or an unsupported encoding.</string>
+	<key>إخفاء Sweeply والاستمرار في الخلفية</key>
+	<string>Hide Sweeply and continue in background</string>
+	<key>إزالة استثناء {0}</key>
+	<string>Remove exclusion for {0}</string>
+	<key>إزالة الاستثناء</key>
+	<string>Remove exclusion</string>
+	<key>إزالة التطبيقات</key>
+	<string>App Uninstaller</string>
+	<key>إزالة تطبيق شغّالة. استنى النتيجة قبل ما تختار تطبيق تاني.</key>
+	<string>An app removal is in progress. Wait for the result before choosing another app.</string>
+	<key>إعدادات</key>
+	<string>Preferences</string>
+	<key>إعدادات الجهاز</key>
+	<string>Machine preferences</string>
+	<key>إغلاق</key>
+	<string>Close</string>
+	<key>إغلاقها ممكن يوقف التصدير ويخلّف ملف غير مكتمل. اقفلها بس لو متأكد إن المهمة مش محتاجها.</key>
+	<string>Quitting may interrupt an export and leave an incomplete file. Stop only if you no longer need that task.</string>
+	<key>إلغاء</key>
+	<string>Cancel</string>
+	<key>إلغاء الفحص</key>
+	<string>Cancel scan</string>
+	<key>إلغاء القياس</key>
+	<string>Cancel measurement</string>
+	<key>إنهاء Sweeply</key>
+	<string>Quit Sweeply</string>
+	<key>إنهاء Sweeply بالكامل؛ قفل الشباك لوحده بيسيبه شغال في الخلفية</key>
+	<string>Quit Sweeply completely. Closing the window keeps it running in the background.</string>
+	<key>إنهاء التطبيق</key>
+	<string>Quit App</string>
+	<key>إيقاف الخدمة أو إلغاء تسجيلها فشل؛ ملفاتها متشالتش.</key>
+	<string>Service stop or unregister failed. Its files were preserved.</string>
+	<key>إيقاف الخدمة مش مؤكد؛ مفيش نقل ملفات.</key>
+	<string>Service stop is unconfirmed. No files moved.</string>
+	<key>إيقاف بصلاحية المدير من نافذة النظام، وبعده نقل العناصر المختارة فقط.</key>
+	<string>Stop with administrator authorization through macOS, then move selected items only.</string>
+	<key>إيقاف خدمات مسجل: {0}. استرجاع الملف مش بيعيد تشغيل الخدمة.</key>
+	<string>Recorded service stops: {0}. Restoring a file does not restart its service.</string>
+	<key>إيقاف خدمة — </key>
+	<string>Service stop — </string>
+	<key>إيقاف خدمة: </key>
+	<string>Service stop: </string>
+	<key>إيقاف وإلغاء تسجيل؛ النقل متوقف لو فشل التحقق.</key>
+	<string>Stop and unregister. Moving is blocked if verification fails.</string>
+	<key>إيه اللي عايز تحسّنه؟</key>
+	<string>What would you like to improve?</string>
+	<key>ابدأ الفحص</key>
+	<string>Start scan</string>
+	<key>ابدأ الفحص لعرض الكاش والسجلات وملفات التثبيت مع أسبابها، وبعدها راجع الاختيار قبل أي نقل.</key>
+	<string>Scan to list cache, logs, and installers with their reasons. Review selections before any move.</string>
+	<key>ابدأ القياس أثناء ظهور البطء، وبعده راجع العمليات بدل افتراض إن التنظيف هو الحل.</key>
+	<string>Measure while the slowdown occurs, then review processes before deciding whether cleanup helps.</string>
+	<key>ابدأ بالاسترجاع المباشر. لو الماك منع قراءة السلة، جهّز النقل بفايندر ثم اضغط تحقق من نقل الملف.</key>
+	<string>Try direct restore first. If macOS blocks Trash access, prepare the Finder move, then choose Verify file move.</string>
+	<key>ابدأ قياس {0}</key>
+	<string>Start {0} measurement</string>
+	<key>اتأكدنا إن العملية خرجت. مفيش إغلاق بالقوة أو حذف ملفات.</key>
+	<string>Process exit verified. No force quit or file deletion was performed.</string>
+	<key>اتبعت من غير صوت، لأن صوت إشعارات Sweeply مقفول في إعدادات النظام.</key>
+	<string>Sent without sound because Sweeply notification sound is disabled in System Settings.</string>
+	<key>اتبعت. لو ما سمعتش صوت، اتأكد إن Focus مقفول وإن صوت التنبيهات عالي.</key>
+	<string>Sent. If you heard no sound, check Focus and notification volume.</string>
+	<key>اتثبت الملف بس مش بيرد، والمراوح لسه مع النظام.</key>
+	<string>The executable was installed but does not respond. macOS still controls the fans.</string>
+	<key>اتخطينا {0} وحدة تخزين تانية، ومش محسوبة في الأحجام.</key>
+	<string>Skipped {0} other volumes. Their sizes are excluded.</string>
+	<key>اتخطّى بطلبك؛ طلب صلاحية المدير ما اتنفّذش.</key>
+	<string>Skipped at your request. Administrator authorization was not requested.</string>
+	<key>اترجع</key>
+	<string>Restored</string>
+	<key>اترجع العنصر باسم: </key>
+	<string>Restored as: </string>
+	<key>اترجع من الملفات المسجلة: {0}</key>
+	<string>Recorded files restored: {0}</string>
+	<key>اترجع: {0} · مترجعش: {1} · غير مؤكد: {2} · محتاج إجراء فردي: {3}</key>
+	<string>Restored: {0} · Not restored: {1} · Uncertain: {2} · Needs individual action: {3}</string>
+	<key>اتغيّر أثناء الفحص</key>
+	<string>Changed during scan</string>
+	<key>اتغيّر أثناء القياس. حدّث الفحص.</key>
+	<string>Changed during measurement. Scan again.</string>
+	<key>اتقفلت</key>
+	<string>Exited</string>
+	<key>اتقفلت ورجعت مشغولة تاني</key>
+	<string>Stopped but returned busy</string>
+	<key>اتقفلت ورجعت هادية</key>
+	<string>Stopped and returned calm</string>
+	<key>اتقفلت ولسه ما رجعتش</key>
+	<string>Not running at the last check</string>
+	<key>اتلغى طلب صلاحية المدير؛ النقل متنفذش.</key>
+	<string>Administrator request cancelled. No move was performed.</string>
+	<key>اتنسخ</key>
+	<string>Copied</string>
+	<key>اتنقل {0} عنصر للسلة بحجم {1}. المساحة بتتحرر بعد تفريغ السلة.</key>
+	<string>Moved {0} items to Trash, totaling {1}. Disk space is released after deleting items from Trash.</string>
+	<key>اتنقل التطبيق، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.</key>
+	<string>The app moved, but its recovery record could not be updated. Review its destination before retrying.</string>
+	<key>اتنقل العنصر، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.</key>
+	<string>The item moved, but its recovery record could not be updated. Review the destination before another attempt.</string>
+	<key>اتنقل جزء من العناصر</key>
+	<string>Some items moved</string>
+	<key>اتنقل للسلة</key>
+	<string>Moved to Trash</string>
+	<key>اتنقل للسلة، لكن مقدرناش نحفظ وجهة مؤكدة للاسترجاع.</key>
+	<string>Moved to Trash, but a confirmed recovery destination could not be saved.</string>
+	<key>اتنقل وقت التنفيذ: {0} · فشل: {1} · محتاج صلاحية: {2} · غير محسوم: {3}</key>
+	<string>Moved at execution: {0} · Failed: {1} · Needs permission: {2} · Uncertain: {3}</string>
+	<key>اتنقل؛ الاسترجاع التلقائي غير متاح</key>
+	<string>Moved; automatic recovery unavailable</string>
+	<key>اتنقلوا للسلة</key>
+	<string>Moved to Trash</string>
+	<key>اتنقلوا للسلة مع تحذير</key>
+	<string>Moved to Trash with a warning</string>
+	<key>احذف برنامج</key>
+	<string>delete program</string>
+	<key>احفظ شغلك الأول. هنطلب منه يقفل بالطريقة العادية؛ ممكن يسألك عن حفظ ملفات.</key>
+	<string>Save your work first. A normal quit request may ask you to save files.</string>
+	<key>احفظ شغلك واقفله من البرنامج نفسه.</key>
+	<string>Save your work and quit from the app itself.</string>
+	<key>اختار التطبيق واقفله قبل الإزالة. البيانات والإعدادات باختيار يدوي.</key>
+	<string>Choose the app and quit it before removal. Select its data and settings manually.</string>
+	<key>اختار الحجم والعمر ودوس افحص. مفيش حاجة بتتعلّم لوحدها هنا، انت اللي بتختار.</key>
+	<string>Choose size and age, then scan. Nothing is selected automatically.</string>
+	<key>اختار الكل</key>
+	<string>Select all</string>
+	<key>اختار المجلدات. المقارنة بالمحتوى، والتحقق من نسخة باقية بيتكرر قبل النقل.</key>
+	<string>Choose folders. Contents are compared, and a surviving copy is revalidated before moving.</string>
+	<key>اختار تطبيق</key>
+	<string>Choose an app</string>
+	<key>اختار عملية من السجل</key>
+	<string>Choose an operation from History</string>
+	<key>اختار فولدر</key>
+	<string>Choose folder</string>
+	<key>اختار كل عناصر {0}</key>
+	<string>Select all {0} items</string>
+	<key>اختار نسخة بعد التثبيت</key>
+	<string>Choose after-installation copy</string>
+	<key>اختار نسخة قبل التثبيت</key>
+	<string>Choose before-installation copy</string>
+	<key>اختار نسختين محفوظتين من ملف أسماء المضيفين، واحدة قبل تثبيت {0} وواحدة بعده. المقارنة بتعرض فرق السطور، ومين عمل التغيير محتاج دليل مستقل. المراجعة للقراءة فقط.</key>
+	<string>Choose two saved hosts files, one from before installing {0} and one from after. The comparison shows changed lines. Identifying who made the changes requires separate evidence. This review is read-only.</string>
+	<key>اختراق</key>
+	<string>intrusion</string>
+	<key>اخترت كل نسخ "{0}". لازم تسيب نسخة واحدة على الأقل في كل مجموعة.</key>
+	<string>Every copy of "{0}" is selected. Keep at least one copy in each group.</string>
+	<key>اختصار غير مدعوم</key>
+	<string>Unsupported alias</string>
+	<key>اختلاف البرامج المفتوحة يؤثر على النتيجة؛ المقارنة مش إثبات إن الخطوة وحدها سببت التغيير.</key>
+	<string>Different open apps affect results. The comparison does not prove that one step caused the change.</string>
+	<key>اختياري. من غيره الفحص بيعدّي الأماكن المحمية ويقول إن النتيجة جزئية.</key>
+	<string>Optional. Without it, scans skip protected locations and report partial results.</string>
+	<key>اخفي نتيجة الاسترجاع</key>
+	<string>Hide restore outcome</string>
+	<key>ارجع للفولدر اللي فوق (Command مع السهم لفوق)</key>
+	<string>Go to parent folder (Command-Up)</string>
+	<key>ازاله تطبيق</key>
+	<string>uninstall app</string>
+	<key>استثناءات الفحص</key>
+	<string>Scan exclusions</string>
+	<key>استثناءات الفحص: {0}</key>
+	<string>Scan exclusions: {0}</string>
+	<key>استثني ملف أو مجلد</key>
+	<string>Exclude file or folder</string>
+	<key>استرجاع الجلسة: {0} من {1}</key>
+	<string>Restoring session: {0} of {1}</string>
+	<key>استرجاع الملفات من السجل مش بيعيد تشغيل الخدمات أو تسجيلها تلقائيًا. النتيجة تخص العناصر المختارة فقط.</key>
+	<string>Restoring files from History does not automatically restart or register services. Results cover selected items only.</string>
+	<key>استرجاع خدمة المدير محتاج التطبيق الأصلي بهويته الأول، ومن غير تعارض في اسم الخدمة.</key>
+	<string>Restoring an administrator service requires the original app identity and no service-name conflict.</string>
+	<key>استرجاع ملف خدمة المدير محتاج التطبيق الأصلي، وممكن يتوقف لو النظام منع قراءة الملف في السلة.</key>
+	<string>Restoring an administrator service file requires the original app and may be blocked if macOS prevents reading the file in Trash.</string>
+	<key>استرجع العناصر المتاحة</key>
+	<string>Restore available items</string>
+	<key>استرجع المحدد بدون استبدال</key>
+	<string>Restore selected without replacement</string>
+	<key>استرجع الملف المتحقق منه</key>
+	<string>Restore verified file</string>
+	<key>استرجع بدون استبدال</key>
+	<string>Restore without replacement</string>
+	<key>استرجع بصلاحية المدير</key>
+	<string>Restore with administrator authorization</string>
+	<key>استكشف أحجام المجلدات</key>
+	<string>Explore folder sizes</string>
+	<key>استكشف أحجام المجلدات خطوة بخطوة</key>
+	<string>Explore folder sizes one level at a time</string>
+	<key>استهلاك المعالج والذاكرة والديسك لحظة بلحظة</key>
+	<string>Live CPU, memory, and disk readings</string>
+	<key>اسم الخدمة موجود؛ الاسترجاع متوقف من غير استبدال أو تسجيل مكرر.</key>
+	<string>Service name exists. Restoration is blocked without replacement or duplicate registration.</string>
+	<key>اسم سجل غير معروف</key>
+	<string>Unrecognized record name</string>
+	<key>اسم ملخص غير معروف</key>
+	<string>Unrecognized summary name</string>
+	<key>اسم ملف شخصي طويل جدًا؛ الاسم المعروض مختصر.</key>
+	<string>Profile name is too long. Display name is truncated.</string>
+	<key>اسمها زي عملية نظام، لكن مكانها مختلف، فمش هنوقفها.</key>
+	<string>Its name resembles a system process, but its path differs. It will not be stopped.</string>
+	<key>اشيل تطبيق</key>
+	<string>remove app</string>
+	<key>اضغط لعرض أو إخفاء تفاصيل ملفات العملية</key>
+	<string>Show or hide operation file details</string>
+	<key>اطلب إغلاق البرنامج</key>
+	<string>Request app quit</string>
+	<key>اطلب إغلاق العملية</key>
+	<string>Request process quit</string>
+	<key>اطلب إيقاف {0}</key>
+	<string>Request stop for {0}</string>
+	<key>اطلب إيقاف العملية</key>
+	<string>Request process stop</string>
+	<key>اطلب الإغلاق</key>
+	<string>Request quit</string>
+	<key>اطلب الإيقاف</key>
+	<string>Request stop</string>
+	<key>اطلب صلاحية المدير وانقل للسلة</key>
+	<string>Request administrator access and move to Trash</string>
+	<key>اعرض </key>
+	<string>Show </string>
+	<key>اعرض Sweeply في شريط القوائم</key>
+	<string>Show Sweeply in the menu bar</string>
+	<key>اعرض {0} في Finder</key>
+	<string>Show {0} in Finder</string>
+	<key>اعرض العنصر المسترجع</key>
+	<string>Show restored item</string>
+	<key>اعرض تفاصيل {0}</key>
+	<string>Show {0} details</string>
+	<key>اعرض تفاصيل المراوح</key>
+	<string>Show fan details</string>
+	<key>اعرض في القايمة</key>
+	<string>Show in list</string>
+	<key>اعرض ملف {0} في Finder</key>
+	<string>Show {0} file in Finder</string>
+	<key>اعرض ملف الخدمة في فايندر</key>
+	<string>Show service file in Finder</string>
+	<key>اعرضه في Finder</key>
+	<string>Show in Finder</string>
+	<key>اعرف مساحة كاش الوسائط ومكانه</key>
+	<string>Check media cache size and location</string>
+	<key>اعمل ريستارت للجهاز وقت ما تفضى.</key>
+	<string>Restart your Mac when convenient.</string>
+	<key>افتح Activity Monitor</key>
+	<string>Open Activity Monitor</string>
+	<key>افتح Sweeply</key>
+	<string>Open Sweeply</string>
+	<key>افتح إعدادات الخصوصية</key>
+	<string>Open privacy settings</string>
+	<key>افتح إعدادات صلاحيات القراءة</key>
+	<string>Open read-access settings</string>
+	<key>افتح الأداة</key>
+	<string>Open tool</string>
+	<key>افتح التفاصيل</key>
+	<string>Open details</string>
+	<key>افتح السلة في Finder</key>
+	<string>Open Trash in Finder</string>
+	<key>افتح الفولدر</key>
+	<string>Open folder</string>
+	<key>افتح الفولدر </key>
+	<string>Open folder </string>
+	<key>افتح تفاصيل العملية لنتيجة كل عنصر ومحاولاته ووجهته والاسترجاع المتاح.</key>
+	<string>Open operation details for each item's attempts, destination, and available recovery.</string>
+	<key>افتح سجل العملية</key>
+	<string>Open operation log</string>
+	<key>افتح صفحة الإذن في إعدادات النظام</key>
+	<string>Open permission page in System Settings</string>
+	<key>افتح مجلد الاسترجاع</key>
+	<string>Open recovery folder</string>
+	<key>افتحه في Activity Monitor وشوف بيعمل إيه، أو اعمل ريستارت للجهاز.</key>
+	<string>Review it in Activity Monitor, or restart when convenient.</string>
+	<key>افحص</key>
+	<string>Scan</string>
+	<key>افحص الكاش</key>
+	<string>Scan cache</string>
+	<key>افحص الكاش والسجلات؛ التطبيق هيوضح أي نقص في القراءة.</key>
+	<string>Scan cache and logs. Reading gaps will be shown.</string>
+	<key>افحص الملفات الزايدة تلقائي ونبّهني</key>
+	<string>Scan junk automatically and notify me</string>
+	<key>افحص الملفات المكررة</key>
+	<string>Scan duplicate files</string>
+	<key>افحص تاني</key>
+	<string>Scan again</string>
+	<key>افحص ملفات التنظيف</key>
+	<string>Scan cleanup files</string>
+	<key>افحص ملفات التنظيف وراجع السبب قبل أي نقل.</key>
+	<string>Scan cleanup files and review reasons before moving.</string>
+	<key>افحص من جديد</key>
+	<string>Scan again</string>
+	<key>افحص من جديد عشان تختار</key>
+	<string>Scan again to select</string>
+	<key>اقرأ التفاصيل كاملة</key>
+	<string>Read full details</string>
+	<key>اقفل</key>
+	<string>Close</string>
+	<key>اقفل Sweeply وافتحه تاني.</key>
+	<string>Quit Sweeply and reopen it.</string>
+	<key>اقفل التفاصيل</key>
+	<string>Close details</string>
+	<key>الأحجام مساحة مقاسة للعناصر اللي اتقرت، مش وعد بمساحة هتتحرر. الملفات المشتركة والنسخ على APFS ممكن تتحسب أكتر من مرة، واللقطات ممكن تمسك المساحة، والنقل للسلة مش بيحرر قبل تفريغها.</key>
+	<string>Sizes measure readable items and do not promise freed space. Shared files and APFS clones may be counted more than once. Snapshots may retain space. Moving to Trash does not free space until items are deleted from Trash.</string>
+	<key>الأدلة</key>
+	<string>Evidence</string>
+	<key>الأصل (الأقدم) — هيفضل</key>
+	<string>Original (oldest) — preserved</string>
+	<key>الأصلية قفلت، لكن قراءة النسخة الجديدة اتقطعت أو هويتها اتغيرت؛ مش هنقول إنها هديت.</key>
+	<string>The original exited, but the replacement reading was interrupted or its identity changed. A calm state cannot be claimed.</string>
+	<key>الأكثر استهلاكًا للمعالج</key>
+	<string>Highest CPU use</string>
+	<key>الأنوية المنطقية</key>
+	<string>Logical cores</string>
+	<key>الإجمالي</key>
+	<string>Total</string>
+	<key>الإشعارات مقفولة لـ Sweeply. فتحتلك صفحتها، فعّلها وجرب تاني.</key>
+	<string>Notifications are disabled for Sweeply. Its notification settings were opened. Enable notifications and try again.</string>
+	<key>الإعدادات</key>
+	<string>Settings</string>
+	<key>الإغلاق ممكن يقطع المهمة اللي شغّلت المتصفح. راجع البرنامج الأب الأول.</key>
+	<string>Quitting may interrupt the task that started the browser. Review its parent app first.</string>
+	<key>الإغلاق ممكن يقطع شغل جاري.</key>
+	<string>Quitting may interrupt work in progress.</string>
+	<key>الإغلاق من هنا غير متاح لحماية النظام أو البرنامج التابع له. دي مش توصية إنك توقفها بأداة تانية.</key>
+	<string>Closing here is unavailable to protect the system or parent app. This is not a recommendation to stop it with another tool.</string>
+	<key>الإلغاء وقف بدء العنصر ده؛ مفيش محاولة استرجاع اتنفّذت له.</key>
+	<string>Cancellation prevented starting this item. No restore attempt ran.</string>
+	<key>الإيقاف التلقائي شغال</key>
+	<string>Auto-stop on</string>
+	<key>الإيقاف غير متاح</key>
+	<string>Stop unavailable</string>
+	<key>الإيقاف غير متاح.</key>
+	<string>Stopping is unavailable.</string>
+	<key>الإيقاف غير متاح؛ النقل متوقف.</key>
+	<string>Stopping is unavailable. Moving is blocked.</string>
+	<key>الإيقاف فشل</key>
+	<string>Stop failed</string>
+	<key>الاختيار بيغيّر تنبيهات حالة الجهاز ونصوص إيقاف العمليات.</key>
+	<string>Changes the language of device alerts and process-stop controls.</string>
+	<key>الاختيار مقفول في النتيجة المحفوظة؛ الملفات ممكن تكون اتغيّرت. افحص من جديد، وبعد ما يخلص راجع العناصر المتاحة واختار بنفسك.</key>
+	<string>Selection is locked in saved results because files may have changed. Scan again, review available items, and make your choices.</string>
+	<key>الاختيار مقفول لأن دي نتيجة محفوظة والملفات ممكن تكون اتغيّرت. اضغط «افحص من جديد عشان تختار»؛ الفحص وحده مش بينقل أي ملف.</key>
+	<string>These saved results may no longer match the files. Choose Scan again to select. Scanning alone does not move files.</string>
+	<key>الاختيار مقفول لحد فحص جديد</key>
+	<string>Selection is locked until a new scan</string>
+	<key>الاستثناءات اتغيّرت بعد الفحص. اعمل فحص جديد قبل التنفيذ.</key>
+	<string>Exclusions changed after scanning. Scan again before taking action.</string>
+	<key>الاستثناءات اتغيّرت بعد الفحص، فالنتيجة للقراءة بس. حدّث الفحص قبل أي نقل.</key>
+	<string>Exclusions changed after the scan. Results are read-only. Scan again before moving anything.</string>
+	<key>الاستثناءات اتغيّرت بعد الفحص؛ افحص تاني قبل التنفيذ.</key>
+	<string>Exclusions changed after scanning. Scan again before taking action.</string>
+	<key>الاستثناءات اتغيّرت. افحص تاني قبل مراجعة أي نقل.</key>
+	<string>Exclusions changed. Scan again before reviewing a move.</string>
+	<key>الاستخدام الحالي</key>
+	<string>Current usage</string>
+	<key>الاسترجاع متنفذش؛ العنصر لسه في السلة.</key>
+	<string>Restoration did not run. The item remains in Trash.</string>
+	<key>الاسترجاع متنفذش؛ الملف لسه في مجلد الاسترجاع.</key>
+	<string>Restoration did not run. The file remains in the recovery folder.</string>
+	<key>الاسترجاع محتاج مراجعة — قد يكون اتقطع</key>
+	<string>Review restore — it may have been interrupted</string>
+	<key>الاستهلاك العالي ممكن يكون شغل طبيعي. هنبعت طلب إيقاف عادي (SIGTERM)، وده ممكن يقطع مزامنة أو فهرسة جارية. النظام ممكن يرجّعها عند الحاجة؛ رجوعها مش مضمون. Sweeply مش بينقل أو يمسح ملفات في العملية دي.</key>
+	<string>High usage may be normal work. One normal quit request (SIGTERM) may interrupt syncing or indexing. macOS may restart the service when needed. A restart is not guaranteed. Sweeply does not move or delete files in this action.</string>
+	<key>الاسم</key>
+	<string>Name</string>
+	<key>الاسم يشير لأداة معالجة فيديو وصوت؛ ممكن تكون بتصدّر شغلك دلوقتي.</key>
+	<string>The name suggests an audio or video processor. It may be exporting your work.</string>
+	<key>الاسم يشير لمتصفح في الخلفية؛ ممكن يكون بيشغّل اختبارات أو بيجهز صور وفيديو.</key>
+	<string>The name suggests a background browser. It may run tests or prepare images and video.</string>
+	<key>البرنامج خرج قبل وصول طلب الإغلاق.</key>
+	<string>The app exited before receiving the quit request.</string>
+	<key>البرنامج ما قبلش طلب الإغلاق. مفيش إغلاق بالقوة.</key>
+	<string>The app refused the quit request. No force quit was attempted.</string>
+	<key>البرنامج مش موجود</key>
+	<string>Executable missing</string>
+	<key>البطارية</key>
+	<string>Battery</string>
+	<key>البيانات ناقصة أو محتاجة تحديث</key>
+	<string>Evidence is incomplete or needs refreshing</string>
+	<key>التبديل المستخدم أعلى بمقدار {0} عند نهاية القياس التاني؛ مش دليل منفرد على ضغط الذاكرة.</key>
+	<string>Used swap was {0} higher at the end of the second measurement. This alone does not prove memory pressure.</string>
+	<key>التبديل: {0}</key>
+	<string>Swap: {0}</string>
+	<key>التحكم</key>
+	<string>Control</string>
+	<key>الترتيب</key>
+	<string>Sort by</string>
+	<key>التشغيل والمتابعة</key>
+	<string>Startup and Monitoring</string>
+	<key>التطبيق أو بيانات هويته اتغيرت بعد المراجعة؛ افحصه تاني.</key>
+	<string>The app or its identity metadata changed after review. Scan again.</string>
+	<key>التطبيق بيعلن معرّف المساعد في بيانات الحزمة</key>
+	<string>The app declares the helper identifier in its bundle metadata</string>
+	<key>التطبيق شغال — اقفله الأول</key>
+	<string>App is running — quit it first</string>
+	<key>التطبيق محمي من الإزالة حسب قواعد سويبلي.</key>
+	<string>The app is protected by Sweeply's removal policy.</string>
+	<key>التطبيق مينفعش يشتغل كمدير.</key>
+	<string>Sweeply must not run as administrator.</string>
+	<key>التطبيق نفسه — إزالة ضمن النطاق المفحوص فقط</key>
+	<string>The app itself — removal within the scanned scope only</string>
+	<key>التطبيق نفسه — الحاويات المشتركة وخدمات بدء التشغيل مش ضمن الاقتراحات</key>
+	<string>The app itself. Shared containers and startup services are excluded.</string>
+	<key>التطبيق نفسه — حصر مالكي البيانات غير مكتمل، فالبواقي مش متاحة للإزالة في الفحص ده. </key>
+	<string>The app itself. Data-owner inventory is incomplete, so leftovers are unavailable to remove in this scan. </string>
+	<key>التطبيق وبياناته، بحدود ملكية واضحة</key>
+	<string>An app and its data, with clear ownership limits</string>
+	<key>التطبيقات في مجلدات البحث عن التطبيقات وحجم الحزم المتاحة.</key>
+	<string>Apps within the application search folders and sizes of available bundles.</string>
+	<key>التغطية</key>
+	<string>Coverage</string>
+	<key>التغطية كاملة للمسارات المدعومة</key>
+	<string>Full coverage of supported locations</string>
+	<key>التغطية محدودة بالمسارات المقروءة. بيانات الدعم والمشاريع والحاويات المشتركة محفوظة. الاستثناء لخدمات نظام الطرف الثالث المثبتة فقط. خدمات كل المستخدمين والتسجيلات المدمجة غير المدعومة محفوظة؛ مش بنعرضها كإزالة مكتملة.</key>
+	<string>Coverage is limited to readable paths. Support data, projects, and shared containers are preserved. Only verified third-party system services qualify for the exception. All-user services and unsupported embedded registrations remain preserved and are not reported as fully removed.</string>
+	<key>التغيير محتاج إذن مرة واحدة بكلمة سر الجهاز. لحد ما تفعّله، النظام هو اللي بيتحكم.</key>
+	<string>Changing fan control requires one-time administrator authorization. macOS controls the fans until you enable it.</string>
+	<key>التفاصيل لقطة وقت فتح النافذة؛ الحالة ممكن تتغيّر. الاختيار والنقل من القائمة بعد إغلاقها.</key>
+	<string>Details reflect the moment this window opened and may change. Select and move items from the list after closing it.</string>
+	<key>التفاصيل مفتوحة</key>
+	<string>Details expanded</string>
+	<key>التفاصيل مقفولة</key>
+	<string>Details collapsed</string>
+	<key>التفاصيل وسبب الحماية</key>
+	<string>Details and protection reason</string>
+	<key>الجهاز بدأ يتقل</key>
+	<string>Memory pressure</string>
+	<key>الجهاز ده من غير مراوح</key>
+	<string>This Mac has no fans</string>
+	<key>الجهاز رفض التغيير، والمراوح رجعت للنظام.</key>
+	<string>The Mac refused the change. Fan control returned to macOS.</string>
+	<key>الجهاز سخن</key>
+	<string>High temperature</string>
+	<key>الجهاز سخن، فرجعنا المراوح للنظام.</key>
+	<string>Your Mac is hot. Fan control returned to macOS.</string>
+	<key>الجهاز شغال من {0}. اعمل ريستارت وقت ما تفضى، وسيف شغلك الأول.</key>
+	<string>Your Mac has been running for {0}. Save your work and restart when convenient.</string>
+	<key>الجهاز محتاج ريستارت</key>
+	<string>Restart suggested</string>
+	<key>الجهاز ممكن يبطأ. اقفل اللي مش محتاجه من البرامج التقيلة.</key>
+	<string>Your Mac may slow down. Quit heavy apps you no longer need.</string>
+	<key>الحاجات اللي بتشتغل لوحدها مع الماك</key>
+	<string>Items that start automatically with your Mac</string>
+	<key>الحالة</key>
+	<string>State</string>
+	<key>الحالة دلوقتي</key>
+	<string>Current state</string>
+	<key>الحجم</key>
+	<string>Size</string>
+	<key>الحجم المقاس جزئي — راجع صلاحيات القراءة</key>
+	<string>Partially measured size — review read permissions</string>
+	<key>الحجم المقاس جزئي؛ أعد الفحص بعد مراجعة مشاكل القراءة</key>
+	<string>Partial size. Review reading problems and scan again</string>
+	<key>الحجم المقاس: </key>
+	<string>Measured size: </string>
+	<key>الحجم المكتشف</key>
+	<string>Detected size</string>
+	<key>الحجم غير مقاس</key>
+	<string>Size not measured</string>
+	<key>الحجم مش معروف</key>
+	<string>Size unknown</string>
+	<key>الحجم مقاس وقت الفحص، والمتصفح بيبني الكاش تاني وقت التصفح، فده مش وعد بمساحة دايمة.</key>
+	<string>Size was measured during the scan. Browsers rebuild cache as you browse, so this does not promise permanent freed space.</string>
+	<key>الحجم وقت الفحص</key>
+	<string>Size when scanned</string>
+	<key>الحمل دلوقتي</key>
+	<string>Current load</string>
+	<key>الحمل مرتفع خلال معظم القياس. راجع العمليات المقاسة والمهام الجارية؛ اسم العملية وحده مش كفاية لإيقافها.</key>
+	<string>Load stayed high through most of the measurement. Review measured processes and active tasks. A name alone cannot authorize stopping.</string>
+	<key>الخدمات المحددة محتاجة صلاحية مؤقتة من نافذة النظام قبل أي نقل.</key>
+	<string>Selected services require temporary authorization through macOS before any move.</string>
+	<key>الخدمات قبل نقل الملفات</key>
+	<string>Services before file moves</string>
+	<key>الخدمة </key>
+	<string>Service </string>
+	<key>الخدمة أو ملفها التنفيذي اتغيروا؛ الإيقاف متنفذش.</key>
+	<string>Service or its executable changed. No stop was performed.</string>
+	<key>الخدمة أو ملكيتها اتغيرت بعد المراجعة.</key>
+	<string>Service or its ownership changed after review.</string>
+	<key>الخدمة بتغيّر جذر التنفيذ؛ الملكية التنفيذية مش مؤكدة.</key>
+	<string>Service changes its execution root. Executable ownership is uncertain.</string>
+	<key>الخدمة مرتبطة بأكتر من تطبيق؛ محفوظة.</key>
+	<string>Service associated with multiple apps. Preserved.</string>
+	<key>الخدمة مش مطابقة لخطة الإزالة.</key>
+	<string>Service does not match the removal plan.</string>
+	<key>الخدمة وقفت لكن حفظ النتيجة فشل؛ النقل متوقف. راجع السجل.</key>
+	<string>Service stopped, but the result could not be saved. Moving is blocked. Review History.</string>
+	<key>الخدمة وقفت واتلغى تسجيلها؛ ده مش نقل ملف</key>
+	<string>Service stopped and unregistered. No file was moved by this event.</string>
+	<key>الخطوات دي اقتراحات للمراجعة، مش تشخيص مؤكد للسبب.</key>
+	<string>These steps are suggestions for review, not a confirmed diagnosis.</string>
+	<key>الخطوة الجاية</key>
+	<string>Next step</string>
+	<key>الديسك</key>
+	<string>Disk</string>
+	<key>الذاكرة</key>
+	<string>Memory</string>
+	<key>الذاكرة (RAM)</key>
+	<string>Memory (RAM)</string>
+	<key>الذاكرة: </key>
+	<string>Memory: </string>
+	<key>الرئيسية</key>
+	<string>Home</string>
+	<key>الرقم مش إجمالي المجلد. راجع تفاصيل الفحص فوق.</key>
+	<string>This is not the entire folder size. Review scan details above.</string>
+	<key>السجل ده مفيهوش عنصر مؤكَّد قابل للاسترجاع.</key>
+	<string>This record has no confirmed restorable item.</string>
+	<key>السعة القصوى</key>
+	<string>Maximum capacity</string>
+	<key>السلة أو الفولدر الأصلي اتغير أو أصبح مستثنى.</key>
+	<string>Trash or original folder changed or became excluded.</string>
+	<key>الشحن</key>
+	<string>Charge</string>
+	<key>الشغل جاري</key>
+	<string>Working</string>
+	<key>الصحة {0}%</key>
+	<string>Health {0}%</string>
+	<key>الصحة {0}% و{1} دورة</key>
+	<string>Health {0}%, {1} cycles</string>
+	<key>الصحة مش معروفة</key>
+	<string>Battery health unknown</string>
+	<key>الطاقة</key>
+	<string>Power</string>
+	<key>العمليات الأكثر استهلاكًا</key>
+	<string>Processes using the most resources</string>
+	<key>العمليات العالقة</key>
+	<string>Stuck processes</string>
+	<key>العملية {0} بتستخدم جزء كبير من الذاكرة.</key>
+	<string>{0} is using a large share of memory.</string>
+	<key>العملية {0} بتستهلك معالج كتير من فترة.</key>
+	<string>{0} has been using a lot of CPU for a while.</string>
+	<key>العملية الأب: {0} — رقم {1}</key>
+	<string>Parent process: {0} — process ID {1}</string>
+	<key>العملية الأصلية خرجت. أي نسخة جديدة محتاجة مراجعة جديدة.</key>
+	<string>The original process exited. Any replacement needs a new review.</string>
+	<key>العملية تخص النظام أو مستخدم تاني.</key>
+	<string>This process belongs to the system or another user.</string>
+	<key>العملية دي مش ضمن العمليات اللي سويبلي بيسمح بإيقافها.</key>
+	<string>Sweeply does not support stopping this process.</string>
+	<key>العملية قفلت قبل وصول الطلب.</key>
+	<string>The process exited before receiving the request.</string>
+	<key>العملية كانت خرجت لوحدها قبل طلب الإغلاق.</key>
+	<string>The process had already exited before the quit request.</string>
+	<key>العملية كانت قفلت لوحدها قبل الإيقاف.</key>
+	<string>The process had already exited.</string>
+	<key>العملية محتاجة مراجعة — قد تكون اتقطعت</key>
+	<string>Review required — operation may have been interrupted</string>
+	<key>العناصر اللي هنجرب نرجعها</key>
+	<string>Files to attempt restoring</string>
+	<key>العنصر اترجع فعلًا، لكن تحديث سجل الاسترجاع فشل. راجع المسار ده قبل أي محاولة تانية: </key>
+	<string>The item was restored, but its journal update failed. Review this path before another attempt: </string>
+	<key>العنصر اترجع قبل كده؛ مش هنرجعه مرتين.</key>
+	<string>Already restored. It will not be restored twice.</string>
+	<key>العنصر اتغير أو اختفى بعد الفحص. افحصه تاني.</key>
+	<string>Item changed or disappeared after scanning. Scan again.</string>
+	<key>العنصر في مسار السلة اتغيّر؛ استرجاعه مقفول لحماية ملفاتك.</key>
+	<string>Item at the Trash path changed. Restoration is blocked to protect your files.</string>
+	<key>العينات مش كفاية لتقييم الحمل؛ أعد القياس.</key>
+	<string>Insufficient samples to assess load. Measure again.</string>
+	<key>الـ Keychain محمي</key>
+	<string>Keychain is protected</string>
+	<key>الفحص اتلغى</key>
+	<string>Scan cancelled</string>
+	<key>الفحص اتلغى، فالنتيجة ناقصة وللقراءة بس. حدّث الفحص قبل أي نقل.</key>
+	<string>Scan cancelled. Results are incomplete and read-only. Scan again before moving anything.</string>
+	<key>الفحص اتلغى؛ ده اللي اتقاس قبل الإلغاء بس، ومش كل محتوى الفولدر.</key>
+	<string>Scan cancelled. These sizes cover only items measured before cancellation.</string>
+	<key>الفحص اتوقف قبل ما يكمل. النتيجة دي مش متاحة للتنظيف.</key>
+	<string>The scan stopped early. These results cannot be used for cleanup.</string>
+	<key>الفحص اكتمل في الأماكن المحددة</key>
+	<string>Scan complete within selected locations</string>
+	<key>الفحص التلقائي</key>
+	<string>Automatic Scanning</string>
+	<key>الفحص التلقائي بيحسب بس. عمره ما بينقل أو يمسح حاجة لوحده، ولازم انت تراجع وتأكد.</key>
+	<string>Automatic scans only measure. Review and confirm before any file move.</string>
+	<key>الفحص الذكي</key>
+	<string>Smart Scan</string>
+	<key>الفحص بيقيس ملفات الكاش المعروفة. لو شلتها من إعدادات بريمير، البرنامج هيعيد بناء اللي يحتاجه وقت فتح المشروع.</key>
+	<string>The scan measures known cache files. When you remove them through Premiere settings, Premiere rebuilds what it needs as projects open.</string>
+	<key>الفحص جزئي — فيه أماكن مقدرناش نقراها</key>
+	<string>Partial scan — some locations could not be read</string>
+	<key>الفحص جزئي. راجع تفاصيل القراءة قبل تغيير الفلاتر.</key>
+	<string>Partial scan. Review reading details before changing filters.</string>
+	<key>الفحص جزئي. فيه أماكن أو ملفات مقدرناش نقراها.</key>
+	<string>Partial scan. Some locations or files could not be read.</string>
+	<key>الفحص خلص في الأماكن المحددة. راجع الأسباب والاختيارات قبل ما تقرر.</key>
+	<string>Scan complete within selected locations. Review reasons and selections before deciding.</string>
+	<key>الفحص خلص، لكن فيه أماكن في المتصفحات ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف.</key>
+	<string>The scan finished, but some browser locations could not be covered or read. Unknown locations are not considered clean.</string>
+	<key>الفحص شغال</key>
+	<string>Scan in progress</string>
+	<key>الفحص شغال دلوقتي.</key>
+	<string>Scan in progress.</string>
+	<key>الفحص شغال، والاختيار بيتفتح لما يخلص.</key>
+	<string>Scanning. Selection becomes available when the scan finishes.</string>
+	<key>الفحص شغّال</key>
+	<string>Scanning</string>
+	<key>الفحص شغّال، اتراجع {0} عنصر</key>
+	<string>Scanning, {0} items inspected</string>
+	<key>الفحص لسه شغّال. الأرقام مؤقتة لحد ما يخلص.</key>
+	<string>The scan is running. Counts are provisional until it finishes.</string>
+	<key>الفحص لوحده مش بينقل ملفات. لما تنفذ نقل للسلة بعد المراجعة هتظهر نتيجة كل عنصر هنا.</key>
+	<string>Scanning alone does not move files. Once you review and move items to Trash, each outcome appears here.</string>
+	<key>الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ سويبلي هيعيد التحقق منها قبل النقل.</key>
+	<string>The scan did not cover every location. Review the available items. Sweeply revalidates them before moving.</string>
+	<key>الفحص متاح حاليًا، لكن تعذر حفظه للجلسة الجاية. </key>
+	<string>The scan is available, but could not be saved for the next session. </string>
+	<key>الفحص ملقاش عناصر تنظيف في الأماكن اللي اتقرت. ده مش تقييم شامل لحالة الجهاز.</key>
+	<string>No cleanup items found in readable locations. This is not a complete assessment of your Mac.</string>
+	<key>الفحص ملقاش عناصر تنظيف في الأماكن المحددة. ده مش تقييم شامل لحالة الجهاز.</key>
+	<string>No cleanup items found within selected locations. This is not a full assessment of your Mac.</string>
+	<key>الفحص وصل لحد القراءة. الحجم المعروض للجزء اللي اتقرا.</key>
+	<string>Reading limit reached. Displayed size covers only readable items.</string>
+	<key>الفحص وصل لحد القراءة. العناصر اللي ما اتقاستش مش متاحة للمراجعة.</key>
+	<string>The scan reached its reading limit. Unmeasured items cannot be selected for review.</string>
+	<key>الفحص وصل لحد القراءة. فيه عناصر أحجامها ما اتقاستش.</key>
+	<string>The scan reached its reading limit. Some item sizes were not measured.</string>
+	<key>الفحص وصل لحده قبل قياس كل حاجة. اللي ماتقاسش مجهول، ومش معناه إنه نضيف.</key>
+	<string>The scan reached its limit. Unmeasured locations remain unknown, not clean.</string>
+	<key>الفحص وقف قبل ما يقيسه، فحجمه مش معروف. ده مش معناه إنه نضيف.</key>
+	<string>The scan stopped before measurement. Size is unknown. This does not mean it is clean.</string>
+	<key>الفهرس مش ملف عادي، فمش بنقراه: </key>
+	<string>Index is not a regular file and is not read: </string>
+	<key>الفولدر</key>
+	<string>Folder</string>
+	<key>الفولدر الأصلي اتغير أثناء المراجعة؛ الاسترجاع متوقف.</key>
+	<string>Original folder changed during review. Restoration is blocked.</string>
+	<key>الفولدر الأصلي مش متاح أو مساره اتغير. راجع المسار قبل الاسترجاع.</key>
+	<string>Original folder is unavailable or its path changed. Review the path before restoring.</string>
+	<key>الفولدر فاضي، فمفيش حاجة تتنقل.</key>
+	<string>The folder is empty. There is nothing to move.</string>
+	<key>الفولدر فيه ملفات أكتر من الحد، فبنعرض أول {0} بس.</key>
+	<string>The folder exceeds the file limit. Showing the first {0} files only.</string>
+	<key>الفولدر فيه ملفات مهمة جدًا، فما اتنقلش.</key>
+	<string>The folder contains critical files. It was not moved.</string>
+	<key>الفولدر كبير جدًا ومقدرناش نتأكد إنه مفيهوش ملفات مهمة، فما اتنقلش.</key>
+	<string>The folder is too large to verify that it contains no critical files. It was not moved.</string>
+	<key>الفولدر مش موجود.</key>
+	<string>The folder does not exist.</string>
+	<key>القراءات بتتحدّث بعد ما توقف التمرير. نسبة 100٪ تعادل نواة منطقية واحدة؛ النسبة ممكن تعدّيها مع استخدام أكتر من نواة. ارتفاع الاستهلاك لوحده مش دليل إن العملية غير مهمة.</key>
+	<string>Readings update when scrolling stops. 100% equals one logical CPU core. Usage may exceed it across multiple cores. High usage alone does not show that a process is unnecessary.</string>
+	<key>القياس اتلغى؛ العينات الجزئية اتستبعدت. قراءة النظام الجارية ممكن تتأخر في الرجوع، وأي نتيجة معروضة تحت لسه بتاريخها.</key>
+	<string>Measurement cancelled. Partial samples were discarded. An in-progress system reading may take time to return. Any result below retains its original date.</string>
+	<key>القياس الأول: {0} ثانية</key>
+	<string>Baseline: {0} seconds</string>
+	<key>القياس القصير سجّل متوسط معالج {0} في المية؛ ده قياس وقتي مش اختبار شامل.</key>
+	<string>The short measurement averaged {0} percent CPU. This is a temporary reading, not an exhaustive test.</string>
+	<key>القياس القصير متاح تحت؛ اعمله أثناء ظهور البطء. مساحة الكاش أو الذاكرة المستخدمة لوحدها مش دليل على السبب.</key>
+	<string>Use the short measurement below while the slowdown occurs. Cache size or memory use alone does not identify the cause.</string>
+	<key>القياس المعروض</key>
+	<string>Displayed measurement</string>
+	<key>القياس جزئي؛ الحجم الفعلي ممكن يكون أكبر، والعنصر مش متاح للنقل.</key>
+	<string>Measurement is partial. Actual size may be larger. This item cannot be moved.</string>
+	<key>القياس عينة زمنية؛ مش اختبار شامل أو إثبات لسبب البطء، ومش بيمثل حمل كل نواة بشكل منفصل.</key>
+	<string>A measurement is a time sample, not a comprehensive test or proof of a cause. It does not separately represent every core's load.</string>
+	<key>القياس قديم أو توقيته غير صالح؛ أعده قبل تقييم الحمل الحالي أو تثبيته.</key>
+	<string>This measurement is old or its timing is invalid. Measure again before assessing current load or saving a baseline.</string>
+	<key>القياس ماكملش؛ العينات الجزئية اتستبعدت. أعد القياس.</key>
+	<string>Measurement incomplete. Partial samples were discarded. Measure again.</string>
+	<key>القياس مش إثبات لسبب المشكلة.</key>
+	<string>The measurement does not prove the cause.</string>
+	<key>القياس مش بيؤكد حمل معالج مرتفع مستمر؛ كرره أثناء ظهور البطء وراجع حدود بيانات الذاكرة والعمليات.</key>
+	<string>The measurement does not confirm sustained high CPU load. Repeat during slowdown and review memory and process-data limits.</string>
+	<key>الكاش زاد</key>
+	<string>Cache has grown</string>
+	<key>الكاش زاد عن آخر مرة. افتح Sweeply وراجعه.</key>
+	<string>Cache has grown since the previous reading. Open Sweeply to review it.</string>
+	<key>الكاش والسجلات وملفات التثبيت، مع سبب كل عنصر</key>
+	<string>Cache, logs, and installers, with a reason for each item</string>
+	<key>اللغة</key>
+	<string>Language</string>
+	<key>اللي اتقاس</key>
+	<string>What was measured</string>
+	<key>اللي عندنا عليه بيانات</key>
+	<string>Available readings</string>
+	<key>اللي لسه محتاج تحقق</key>
+	<string>Still needs verification</string>
+	<key>الماك بطيء</key>
+	<string>My Mac is slow</string>
+	<key>المالك: النظام أو مستخدم آخر</key>
+	<string>Owner: system or another user</string>
+	<key>المالك: حسابك</key>
+	<string>Owner: your account</string>
+	<key>المتاح أقل من عُشر الديسك؛ دي عتبة تنبيه للمراجعة، مش تشخيص لعطل.</key>
+	<string>Less than one tenth of the disk is available. This is a review threshold, not a fault diagnosis.</string>
+	<key>المتاح حاليًا {0} من {1} على ديسك النظام.</key>
+	<string>Currently {0} free of {1} on the system disk.</string>
+	<key>المتاحة</key>
+	<string>Available</string>
+	<key>المتصفح</key>
+	<string>Browser</string>
+	<key>المتصفح شغال</key>
+	<string>Browser running</string>
+	<key>المتصفح شغال دلوقتي. اقفله وحدّث الفحص.</key>
+	<string>The browser is running. Quit it and scan again.</string>
+	<key>المتصفح شغال، وعناصره مقفولة لحد ما تقفله وتحدّث الفحص.</key>
+	<string>Browser running. Its items stay locked until you quit it and scan again.</string>
+	<key>المجلد اتغيّر أثناء الفحص أو فيه رابط لمسار تاني.</key>
+	<string>Folder changed during scanning or contains a link to another location.</string>
+	<key>المجلد الأب مترجعش لمساره الأصلي بشكل مؤكد؛ راجع وجهته قبل استرجاع ملفات جواه.</key>
+	<string>Parent folder was not verified at its original path. Review its destination before restoring children.</string>
+	<key>المجلد الأب مش متاح للاسترجاع الجماعي لمساره الأصلي؛ راجع مساره الأول.</key>
+	<string>Parent folder is unavailable for batch restoration to its original path. Review its location first.</string>
+	<key>المجلد اللي هنفحصه</key>
+	<string>Folder to scan</string>
+	<key>المحدد للعملية: {0} عنصر</key>
+	<string>Selected for this operation: {0} items</string>
+	<key>المراوح</key>
+	<string>Fans</string>
+	<key>المراوح شغالة على الآخر</key>
+	<string>Fans running at full speed</string>
+	<key>المروحة {0}</key>
+	<string>Fan {0}</string>
+	<key>المساحة بتخلص</key>
+	<string>Running out of space</string>
+	<key>المساحة قربت تخلص</key>
+	<string>Low disk space</string>
+	<key>المساحة والتطبيقات</key>
+	<string>Storage and Apps</string>
+	<key>المسار</key>
+	<string>Path</string>
+	<key>المسار أو إعدادات الحماية اتغيرت أثناء طلب الصلاحية.</key>
+	<string>Path or protection settings changed during authorization.</string>
+	<key>المسار اتغير قبل التنفيذ.</key>
+	<string>Path changed before execution.</string>
+	<key>المسار الفعلي</key>
+	<string>Executable path</string>
+	<key>المسار مش موجود</key>
+	<string>Path missing</string>
+	<key>المسارات المحددة للفحص</key>
+	<string>Locations selected for scanning</string>
+	<key>المسارات المستثناة مش بتظهر. تقدر تختار مجلد تاني أو تعيد الفحص.</key>
+	<string>Excluded locations are hidden. Choose another folder or scan again.</string>
+	<key>المسارات المستثناة وقت الفحص</key>
+	<string>Paths excluded when scanned</string>
+	<key>المسارات دي ومحتوياتها بتتخطى الفحص، ونقل أي مجلد يحتوي عليها بيتمنع كمان. تغييرها يحتاج فحص جديد. الاستثناءات ما بتمنحش صلاحيات قراءة.</key>
+	<string>These paths and their contents are skipped. Moving a parent folder that contains them is blocked too. Changing exclusions requires a new scan. Exclusions do not grant read access.</string>
+	<key>المساعد الحالي متخصص في المساحة والملفات والتطبيقات وبدء التشغيل. مفيش هنا محرك فيروسات أو تشخيص شبكة أو إصلاح أعطال إقلاع.</key>
+	<string>This assistant covers storage, files, apps, and startup items. It does not provide malware scanning, network diagnosis, or startup repair.</string>
+	<key>المساعد خارج حزمة التطبيق؛ العلاقة مش كفاية لإثبات الملكية الحصرية.</key>
+	<string>Helper is outside the app bundle. The relationship does not establish exclusive ownership.</string>
+	<key>المستخدم</key>
+	<string>User</string>
+	<key>المستخدم من الإجمالي</key>
+	<string>Share used</string>
+	<key>المستخدمة</key>
+	<string>Used</string>
+	<key>المشكلة محتاجة تشخيص متخصص</key>
+	<string>This issue requires specialist diagnosis</string>
+	<key>المصدر قبل المحاولة</key>
+	<string>Source before attempt</string>
+	<key>المصدر مش محدد</key>
+	<string>Source unspecified</string>
+	<key>المضغوط: {0}</key>
+	<string>Compressed: {0}</string>
+	<key>المعالج</key>
+	<string>CPU</string>
+	<key>المعالج (CPU)</key>
+	<string>Processor (CPU)</string>
+	<key>المعالج مشغول من فترة</key>
+	<string>Sustained CPU load</string>
+	<key>المعالج: %.1f٪</key>
+	<string>CPU: %.1f%</string>
+	<key>المقارنة محتاجة قياسين كاملين بالترتيب، بفاصل أقل من نص ساعة وقياس أخير حديث.</key>
+	<string>Comparison needs two completed measurements in order, less than half an hour apart, with a recent final result.</string>
+	<key>المقارنة محتاجة نفس مدة القياس قبل وبعد؛ أعد القياس بنفس الإعدادات.</key>
+	<string>Comparison requires the same duration before and after. Measure again with matching settings.</string>
+	<key>المقاس </key>
+	<string>Measured </string>
+	<key>المكتشف مش معناه إنه محدد للإزالة. راجع الملفات والخدمات قبل الاختيار؛ مفيش اختيار تلقائي، ومفيش حذف نهائي.</key>
+	<string>Detected does not mean selected for removal. Review files and services before selecting. Nothing is selected automatically or permanently deleted.</string>
+	<key>الملف الشخصي</key>
+	<string>Profile</string>
+	<key>الملف الشخصي {0}</key>
+	<string>Profile {0}</string>
+	<key>الملف الشخصي {0} رابط رمزي، فمش بنتابعه.</key>
+	<string>Profile {0} is a symbolic link and is not followed.</string>
+	<key>الملف الشخصي {0} مذكور بس فولدره مش متاح.</key>
+	<string>Profile {0} is listed but its folder is unavailable.</string>
+	<key>الملفات اللي تنطبق عليها شروط الحجم والعمر وقت الفحص.</key>
+	<string>Files matching selected size and age filters when scanned.</string>
+	<key>الملفات اللي واخدة مساحة كبيرة أو مستخدمتهاش من زمان</key>
+	<string>Review large files and files unused for a long time</string>
+	<key>الملفات المحفوظة والخدمات وحدود الفحص</key>
+	<string>Preserved files, services, and scan limits</string>
+	<key>النتائج بتغطي اللي اتقرا بس. مفيش عناصر مختارة تلقائيًا؛ راجع التفاصيل قبل الاختيار.</key>
+	<string>Results cover only what was readable. Nothing is selected automatically. Review details before choosing.</string>
+	<key>النتائج غير المكتملة مش متاحة للتنظيف. تقدر تبدأ فحص جديد.</key>
+	<string>Incomplete results cannot be used for cleanup. You can start a new scan.</string>
+	<key>النتيجة اتغيرت أو محتاجة فحص جديد. راجعها قبل التنفيذ.</key>
+	<string>Results changed or need a new scan. Review them before execution.</string>
+	<key>النتيجة اتغيرت؛ افحص وراجع العناصر تاني.</key>
+	<string>Results changed. Scan and review the items again.</string>
+	<key>النتيجة اتغيّرت. افحص التطبيق تاني قبل التنفيذ.</key>
+	<string>Results changed. Scan the app again before execution.</string>
+	<key>النتيجة بتغطي الجزء اللي اتقرا بس. ممكن تكون فيه ملفات أو أحجام إضافية في الأماكن اللي تعذّر قراءتها.</key>
+	<string>Results cover only what was readable. Additional files or sizes may exist in unreadable locations.</string>
+	<key>النتيجة بتغطي اللي اتقرا بس. راجع الأماكن غير المقروءة قبل الاختيار.</key>
+	<string>Results cover only readable locations. Review reading gaps before selecting.</string>
+	<key>النتيجة تخص الأماكن وقواعد البحث دي. الاستثناءات والأماكن خارج النطاق مش داخلة في الأرقام.</key>
+	<string>Results apply to these locations and search rules. Exclusions and locations outside this scope are not included.</string>
+	<key>النتيجة تخص المجلدات والملفات اللي اتفحصت بس.</key>
+	<string>Results cover only the scanned folders and files.</string>
+	<key>النتيجة تخص ملفات الخدمات في المسارات المحددة؛ راجع حالة الفحص ومشاكل القراءة فوق.</key>
+	<string>Results cover service files within the selected paths. Review scan state and reading issues above.</string>
+	<key>النتيجة غير المكتملة مش متاحة للتنظيف. تقدر تبدأ من جديد.</key>
+	<string>Incomplete results cannot be used for cleanup. You can start again.</string>
+	<key>النتيجة محتاجة مراجعة؛ مفيش إعادة محاولة تلقائية</key>
+	<string>Outcome needs review. Automatic retry unavailable</string>
+	<key>النتيجة محتاجة مراجعة؛ مفيش إعادة محاولة تلقائية.</key>
+	<string>The outcome needs review. Automatic retry is unavailable.</string>
+	<key>النتيجة: {0}</key>
+	<string>Result: {0}</string>
+	<key>النسخة المكررة مبقتش ملف عادي.</key>
+	<string>The duplicate is no longer a regular file.</string>
+	<key>النطاق اتغيّر</key>
+	<string>Scope changed</string>
+	<key>النظام أبلغ عن حالة حرارة مرتفعة أثناء القياس؛ ده مؤشر للمراجعة، مش قراءة درجة حرارة أو إثبات لعطل.</key>
+	<string>macOS reported an elevated thermal state during measurement. This is evidence to review, not a temperature reading or confirmed hardware fault.</string>
+	<key>النظام أبلغ عن حالة حرارة مرتفعة أثناء القياس؛ راجع التهوية وقلّل المهام الثقيلة لو تقدر، من غير إيقاف خدمات النظام.</key>
+	<string>macOS reported elevated thermal state. Review ventilation and reduce heavy tasks where possible.</string>
+	<key>النظام أبلغ عن حالة حرارة مرتفعة. راجع التهوية والمهام الثقيلة وكرر القياس؛ التنبيه مش إثبات لعطل في الجهاز، والتنظيف مش حل تلقائي ليه.</key>
+	<string>macOS reported elevated thermal state. Review ventilation and heavy tasks, then measure again. This does not establish a hardware fault or show cleanup will fix it.</string>
+	<key>النظام بيبرّد الجهاز بأقصى سرعة. غالبًا فيه شغل تقيل.</key>
+	<string>macOS is cooling at maximum fan speed, often due to heavy work.</string>
+	<key>النظام بيهدّي الأداء عشان يبرّد الجهاز. شوف إيه اللي شغال دلوقتي.</key>
+	<string>macOS is reducing performance to cool your Mac. Review active tasks.</string>
+	<key>النظام رجّع المراوح لتحكمه.</key>
+	<string>macOS took back fan control.</string>
+	<key>النظام رفض التنبيه: </key>
+	<string>macOS refused the notification: </string>
+	<key>النظام رفض طلب الصلاحية.</key>
+	<string>macOS refused authorization.</string>
+	<key>النظام ما زال بيبلغ عن حالة حرارة مرتفعة خلال القياس التاني.</key>
+	<string>macOS still reports elevated thermal state during the second measurement.</string>
+	<key>النقل للسلة مش بيفرّغ مساحة القرص؛ المساحة بتفضل مستخدمة لحد حذف العنصر من السلة.</key>
+	<string>Moving to Trash does not free disk space. Space remains used until items are deleted from Trash.</string>
+	<key>النقل متأكدش؛ العنصر لسه في مكانه من غير تغيير.</key>
+	<string>Move not verified. The item remains unchanged at its original location.</string>
+	<key>النقل متنفّذش</key>
+	<string>Move did not run</string>
+	<key>النقل متوقف لحماية الخدمة </key>
+	<string>Moving is blocked to protect service </string>
+	<key>النقل محتاج صلاحية المدير؛ لسه متنقلش.</key>
+	<string>Administrator authorization needed. Item has not moved.</string>
+	<key>النقل محتاج موافقتك</key>
+	<string>Move needs your approval</string>
+	<key>الهوية غير مؤكدة</key>
+	<string>Identity unverified</string>
+	<key>الوجهة المقصودة قبل المحاولة</key>
+	<string>Intended destination before attempt</string>
+	<key>الوصف إرشادي حسب الهوية والمسار المتاحين، ومش حكم إن العملية ملهاش لازمة. راجع شغلك قبل الإغلاق. مفيش إغلاق تلقائي من القائمة دي.</key>
+	<string>Descriptions are guidance based on available identity and path. They do not classify a process as unnecessary. Review your work before closing it. This list never closes processes automatically.</string>
+	<key>الوصف غير متاح.</key>
+	<string>Description unavailable.</string>
+	<key>الوصول الكامل للقرص</key>
+	<string>Full Disk Access</string>
+	<key>الوصول الكامل للقرص اختياري. ممكن يساعد في قراءة بعض الأماكن اللي النظام بيحميها. لو اخترت تفعّله، اعمل فحص جديد عشان تظهر نتيجة محدثة. بعض المشاكل ليها أسباب تانية.</key>
+	<string>Full Disk Access is optional and may help read some protected locations. If you enable it, scan again to refresh results. Some problems have other causes.</string>
+	<key>الوقت {0} من {1} ثانية — عينة {2} من {3}</key>
+	<string>{0} of {1} seconds — sample {2} of {3}</string>
+	<key>الوقت المخطط خلص؛ بنكمّل آخر قراءة قبل عرض النتيجة.</key>
+	<string>The planned time has elapsed. Finishing the last reading before showing results.</string>
+	<key>امسح القياس الأول المؤقت</key>
+	<string>Clear temporary baseline</string>
+	<key>امسح برنامج</key>
+	<string>delete app</string>
+	<key>انترنت</key>
+	<string>internet</string>
+	<key>انسخ التفاصيل</key>
+	<string>Copy details</string>
+	<key>انقل للسلة</key>
+	<string>Move to Trash</string>
+	<key>انقل نفس ملف الخدمة من السلة لمجلد الاسترجاع الأول.</key>
+	<string>Move the original service file from Trash to the recovery folder first.</string>
+	<key>اوصف المشكلة</key>
+	<string>Describe the problem</string>
+	<key>بتشتغل لوحدها</key>
+	<string>runs automatically</string>
+	<key>بتشحن</key>
+	<string>Charging</string>
+	<key>بتفتح لوحدها</key>
+	<string>opens automatically</string>
+	<key>بجمع التطبيقات…</key>
+	<string>Finding apps…</string>
+	<key>بجهّز الفحص…</key>
+	<string>Preparing scan…</string>
+	<key>بجهّز المراجعة…</key>
+	<string>Preparing review…</string>
+	<key>بجهّز النتيجة</key>
+	<string>Preparing results</string>
+	<key>بحدّث قائمة العمليات…</key>
+	<string>Refreshing processes…</string>
+	<key>بحسب </key>
+	<string>Measuring </string>
+	<key>بحسب أحجام المجلدات؛ تقدر تلغي الفحص من فوق…</key>
+	<string>Measuring folder sizes. You can cancel above…</string>
+	<key>بحسب الأحجام…</key>
+	<string>Measuring…</string>
+	<key>بحسب حجم </key>
+	<string>Measuring </string>
+	<key>بحسب حجم السلة</key>
+	<string>Measuring Trash</string>
+	<key>بحسب كاش المتصفحات؛ تقدر تلغي الفحص من فوق…</key>
+	<string>Measuring browser cache. You can cancel above…</string>
+	<key>بدء</key>
+	<string>startup</string>
+	<key>بدوّر على بواقي التطبيق…</key>
+	<string>Finding associated files…</string>
+	<key>براجع </key>
+	<string>Reviewing </string>
+	<key>براجع خدمات </key>
+	<string>Reviewing services for </string>
+	<key>براجع ملفات بدء التشغيل…</key>
+	<string>Reviewing startup files…</string>
+	<key>براجع ملكية بيانات التطبيقات</key>
+	<string>Reviewing app-data ownership</string>
+	<key>برامج بتفتح لوحدها</key>
+	<string>Apps start automatically</string>
+	<key>برنامج تجربة بيستهلك المعالج، شغّلناه بنفسنا للاختبار.</key>
+	<string>An owned CPU-consuming test program.</string>
+	<key>برنامج مفتوح</key>
+	<string>Open app</string>
+	<key>برّه المسارات المسموحة</key>
+	<string>Outside permitted paths</string>
+	<key>بطء</key>
+	<string>slowdown</string>
+	<key>بطاريه بتخلص</key>
+	<string>battery drain</string>
+	<key>بطي</key>
+	<string>slow</string>
+	<key>بعتنا الطلب، لكن تعذّر التأكد من الخروج. مفيش إعادة محاولة تلقائية.</key>
+	<string>Request sent, but exit could not be verified. Automatic retry is unavailable.</string>
+	<key>بعتنا طلب إيقاف عادي مرة واحدة، لكن العملية لسه موجودة. مفيش تصعيد لإغلاق بالقوة.</key>
+	<string>One normal quit request was sent, but the process remains. No force-quit escalation occurs.</string>
+	<key>بعتنا طلب الإيقاف، لكن تعذّر التأكد إن العملية خرجت؛ النتيجة مش مؤكدة.</key>
+	<string>Quit request sent, but exit could not be verified. The outcome is uncertain.</string>
+	<key>بعد النقل راجع وجهة كل عنصر والاسترجاع المتاح من السجل.</key>
+	<string>After moving, review each destination and available recovery in History.</string>
+	<key>بعد كده</key>
+	<string>Then</string>
+	<key>بعض البواقي مش متاحة للنقل لأن ملكيتها ما اتأكدتش.</key>
+	<string>Some leftovers cannot be moved because their ownership was not verified.</string>
+	<key>بفحص </key>
+	<string>Scanning </string>
+	<key>بفحص…</key>
+	<string>Scanning…</string>
+	<key>بقارن الملفات بالحجم وبعدين بالـ SHA-256…</key>
+	<string>Comparing file sizes, then SHA-256 contents…</string>
+	<key>بقارن محتوى الملفات</key>
+	<string>Comparing file contents</string>
+	<key>بقرأ سجل العمليات…</key>
+	<string>Reading operation history…</string>
+	<key>بقرأ محتوى </key>
+	<string>Reading contents of </string>
+	<key>بلف على Desktop و Documents و Downloads و Movies و Music و Pictures…</key>
+	<string>Scanning Desktop, Documents, Downloads, Movies, Music, and Pictures…</string>
+	<key>بمواعيد</key>
+	<string>On schedule</string>
+	<key>بنتحقق من النتيجة…</key>
+	<string>Checking the outcome…</string>
+	<key>بنتحقق من نتيجة الإيقاف…</key>
+	<string>Checking the stop result…</string>
+	<key>بنراجع الملفات في الأماكن المحددة…</key>
+	<string>Inspecting files in selected locations…</string>
+	<key>بنستنى قراءة القياس السابق تخلص؛ القياس الجديد لسه مابدأش.</key>
+	<string>Waiting for the previous reading to finish. The new measurement has not started.</string>
+	<key>بنعرض {0} عنصر بالأسماء؛ {1} عنصر تاني محسوب في المجموع من غير أسماء{2}.</key>
+	<string>Showing {0} named items. Another {1} items are included in the total without names{2}.</string>
+	<key>بنعرض {0} ملف شخصي من اللي قدرنا نراجعه؛ فيه ملفات زيادة خارج العرض.</key>
+	<string>Showing {0} reviewed profiles. Additional profiles are outside this view.</string>
+	<key>بنعرض ملفات launchd بس. التطبيقات اللي بتتسجل بنفسها بتظهر في إعدادات النظام، ومن هناك بتتحكم فيها.</key>
+	<string>Only launchd files are shown. Apps that register themselves are managed through System Settings.</string>
+	<key>بنقارن محتوى الملفات نفسه مش الأسماء بس. أقدم نسخة في كل مجموعة بتفضل، ومينفعش تشيل كل النسخ.</key>
+	<string>File contents are compared, not just names. The oldest copy in each group is preserved. At least one copy must remain.</string>
+	<key>بنقرأ الملفات في النطاق المحدد. تقدم الفحص بعدد العناصر، من غير نسبة اكتمال تقديرية.</key>
+	<string>Reading files within the selected scope. Progress shows inspected items without an estimated completion percentage.</string>
+	<key>بنقيس كاش الوسائط…</key>
+	<string>Measuring media cache…</string>
+	<key>بنوقف الفحص بأمان</key>
+	<string>Stopping scan safely</string>
+	<key>بنوقف بأمان</key>
+	<string>Stopping safely</string>
+	<key>بنوقفها ونستنى ترجع… حوالي نص دقيقة</key>
+	<string>Stopping and waiting for it to return… about half a minute</string>
+	<key>بوضوح</key>
+	<string>at a glance</string>
+	<key>بوقف الفحص…</key>
+	<string>Cancelling scan…</string>
+	<key>بوقف…</key>
+	<string>Cancelling…</string>
+	<key>بيانات</key>
+	<string>Data</string>
+	<key>بيانات اتغيرت أثناء القراءة، فالقراءة دي مش معتمدة: </key>
+	<string>Data changed during reading. This reading is invalid: </string>
+	<key>بيانات التحقق أكبر من الحد المسموح.</key>
+	<string>Verification payload exceeds the limit.</string>
+	<key>بيانات التطبيق</key>
+	<string>App data</string>
+	<key>بيانات الخدمة بتذكر معرّف التطبيق</key>
+	<string>Service metadata refers to the app identifier</string>
+	<key>بيانات تاريخية؛ لا تصف الحمل الحالي.</key>
+	<string>Historical readings do not describe the current load.</string>
+	<key>بيانات تصفح</key>
+	<string>Browsing data</string>
+	<key>بيانات تطبيق من Apple</key>
+	<string>Apple app data</string>
+	<key>بيانات حالة الحرارة ناقصة؛ مفيش حكم على تحسنها.</key>
+	<string>Thermal-state data is incomplete. Improvement cannot be assessed.</string>
+	<key>بيانات مشتركة؛ مش بننسبها لتطبيق واحد.</key>
+	<string>Shared data cannot be assigned to one app.</string>
+	<key>بيانات ملف شخصي مش متاحة أو فيها رابط رمزي: </key>
+	<string>Profile data unavailable or contains a symbolic link: </string>
+	<key>بيانات ويب</key>
+	<string>Web data</string>
+	<key>بيبدأ فحص جديد فقط، من غير اختيار أو نقل ملفات تلقائيًا.</key>
+	<string>Starts a new scan without selecting or moving files automatically.</string>
+	<key>بيتابع تحديثات وتنزيلات App Store في الخلفية.</key>
+	<string>Checks App Store updates and downloads in the background.</string>
+	<key>بيجهّز اقتراحات Siri من الإيميل والرسايل.</key>
+	<string>Prepares Siri suggestions from mail and messages.</string>
+	<key>بيحلل الصور علشان الوشوش والذكريات في تطبيق Photos.</key>
+	<string>Analyzes photos for faces and memories in Photos.</string>
+	<key>بيدوّر على تحديثات macOS وبينزّلها.</key>
+	<string>Finds and downloads macOS updates.</string>
+	<key>بيرتّب بيانات التطبيقات اللي بتظهر في بحث Spotlight.</key>
+	<string>Indexes app data shown in Spotlight search.</string>
+	<key>بيزامن بيانات التطبيقات مع iCloud.</key>
+	<string>Syncs app data with iCloud.</string>
+	<key>بيزامن ملفات iCloud Drive.</key>
+	<string>Syncs iCloud Drive files.</string>
+	<key>بيستنى في شريط القوائم من غير شباك، وبترجع نفس سرعة المراوح اللي اخترتها.</key>
+	<string>Starts in the menu bar without a window and restores your selected fan speed.</string>
+	<key>بيشتغل مع الدخول</key>
+	<string>Starts at login</string>
+	<key>بيطلب تأكيد الأول</key>
+	<string>Asks for confirmation first</string>
+	<key>بيفتح تأكيد فيه تأثير الإيقاف قبل أي تنفيذ</key>
+	<string>Shows what stopping the process could interrupt before you confirm</string>
+	<key>بيفضل شغال</key>
+	<string>Keeps running</string>
+	<key>بيقرا محتوى الملفات علشان البحث في Spotlight.</key>
+	<string>Reads file contents for Spotlight search.</string>
+	<key>بينبهك بصوت لو الجهاز تقل، أو الكاش زاد، أو برنامج بقى تقيل، أو الجهاز محتاج ريستارت. التنبيه عمره ما بيقفل أو يمسح حاجة.</key>
+	<string>Alerts you if your Mac slows down, cache grows, a process stays busy, or a restart is suggested. Alerts never quit apps or delete files.</string>
+	<key>بيهنج</key>
+	<string>hangs</string>
+	<key>تأثير الحدود على النتيجة</key>
+	<string>How limits affect the result</string>
+	<key>تابع اللي اتنفذ بالفعل بدل الاعتماد على رقم توفير تقديري.</key>
+	<string>Track confirmed actions rather than estimated savings.</string>
+	<key>تابع حالة الجهاز ونبّهني لو فيه مشكلة</key>
+	<string>Monitor device health and alert me to problems</string>
+	<key>تجاوز حد العناصر</key>
+	<string>Item limit exceeded</string>
+	<key>تجاوز عمق البحث</key>
+	<string>Search depth exceeded</string>
+	<key>تجربة التنبيه</key>
+	<string>Test notification</string>
+	<key>تحديث</key>
+	<string>Refresh</string>
+	<key>تحديث القراءات</key>
+	<string>Refresh readings</string>
+	<key>تحذير</key>
+	<string>Warning</string>
+	<key>تحقق من نقل الملف</key>
+	<string>Verify file move</string>
+	<key>تخزين</key>
+	<string>storage</string>
+	<key>تسجيل الخدمة اتشال، لكن عمليتها لسه موجودة أو تعذر التحقق؛ الملفات محفوظة.</key>
+	<string>Service unregistered, but its process still exists or cannot be verified. Files are preserved.</string>
+	<key>تسجيل الخدمة مش مطابق لمسارها وملفها التنفيذي؛ الإيقاف متنفذش.</key>
+	<string>Service registration does not match its path and executable. No stop was performed.</string>
+	<key>تسجيل داخل الحزمة؛ لازم إلغاء تسجيله من التطبيق الأصلي. مش بنعدّل قاعدة بيانات خدمات النظام.</key>
+	<string>Embedded registration must be unregistered through its original app. The system service database is not edited.</string>
+	<key>تطابق اسم الملف وحده مش دليل كافي للملكية؛ العنصر للمعلومة فقط.</key>
+	<string>A filename match alone does not prove ownership. This item is informational only.</string>
+	<key>تطابق اسم فقط — تأكد بنفسك من الملكية</key>
+	<string>Name match only. Verify ownership independently.</string>
+	<key>تطابق الاسم مش دليل كافي على الملكية.</key>
+	<string>A name match does not prove ownership.</string>
+	<key>تطابق معرّف التطبيق — راجع احتياجك للبيانات</key>
+	<string>App identifier match. Review whether you need this data.</string>
+	<key>تطبيق أو مكون من Apple؛ محمي من الإزالة.</key>
+	<string>Apple app or component. Removal is blocked.</string>
+	<key>تطبيق تاني بيعلن استخدام نفس المساعد؛ خدمة المدير محفوظة.</key>
+	<string>Another app declares the same helper. Its administrator service is preserved.</string>
+	<key>تطبيق نظام من Apple</key>
+	<string>Apple system app</string>
+	<key>تعذر التحقق من البيانات.</key>
+	<string>Could not verify data.</string>
+	<key>تعذر التحقق من العنصر.</key>
+	<string>Could not verify item.</string>
+	<key>تعذر تجهيز أمر النظام.</key>
+	<string>Could not prepare the system command.</string>
+	<key>تعذر تجهيز طلب الصلاحية.</key>
+	<string>Could not prepare authorization request.</string>
+	<key>تعذر تجهيز مراجعة الاسترجاع: </key>
+	<string>Could not prepare recovery review: </string>
+	<key>تعذر تحديث السجل؛ احتفظنا بنقطة العملية السابقة.</key>
+	<string>Could not update History. The previous checkpoint was preserved.</string>
+	<key>تعذر تحديث تخطي طلب المدير في السجل؛ الملفات متنقلتش بالطلب ده.</key>
+	<string>Could not record the skipped administrator request. No files were moved by that request.</string>
+	<key>تعذر تحديث ملخص العملية؛ راجع نتائج الملفات في السجل.</key>
+	<string>Could not update the operation summary. Review per-file outcomes in History.</string>
+	<key>تعذر تحديث نتيجة عنصر في السجل.</key>
+	<string>Could not update a file outcome in History.</string>
+	<key>تعذر حفظ بداية إعادة المحاولة؛ مفيش إجراء جديد اتنفّذ.</key>
+	<string>Could not save the retry checkpoint. No new action ran.</string>
+	<key>تعذر حفظ ملخص العملية؛ مفيش إجراء اتنفّذ: </key>
+	<string>Could not save the operation summary. No action ran: </string>
+	<key>تعذر حفظ نتيجة الرفض في السجل.</key>
+	<string>Could not record the refusal outcome.</string>
+	<key>تعذرت قراءة العنصر</key>
+	<string>Could not read item</string>
+	<key>تعذرت قراءة النتيجة المحفوظة؛ تقدر تبدأ فحص جديد. </key>
+	<string>Could not read the saved result. You can start a new scan. </string>
+	<key>تعذرت قراءة جزء من البيانات؛ محفوظة.</key>
+	<string>Part of the data is unreadable. Preserved.</string>
+	<key>تعذرت قراءة سجل العمليات</key>
+	<string>Could not read operation history</string>
+	<key>تعذرت قراءة محتوى ملف الخدمة. تقدر تجهّز استرجاعه بفايندر من سجل التنظيف.</key>
+	<string>Could not read the service file. Prepare recovery with Finder from Cleanup History.</string>
+	<key>تعذرت قراءة هوية ملف الخدمة.</key>
+	<string>Could not read service-file identity.</string>
+	<key>تعذرت قراءته</key>
+	<string>Unreadable</string>
+	<key>تعذرت مراجعة محتويات البيانات.</key>
+	<string>Could not review data contents.</string>
+	<key>تعذّر تحديث العمليات. مفيش بيانات حالية للإغلاق؛ جرّب تحديث القائمة.</key>
+	<string>Could not refresh processes. No current identity is available for closing. Refresh the list.</string>
+	<key>تعريف المتصفح مش مدعوم؛ افحصه تاني.</key>
+	<string>Unsupported browser definition. Scan again.</string>
+	<key>تغطية الخدمات مش مكتملة؛ افحص التطبيق تاني.</key>
+	<string>Service coverage incomplete. Scan the app again.</string>
+	<key>تغطية المعالج أو التوقيت مش كفاية؛ المتوسط مش متاح للتقييم.</key>
+	<string>CPU coverage or timing is insufficient to evaluate the average.</string>
+	<key>تغطية جزئية</key>
+	<string>Partial coverage</string>
+	<key>تغطية محدودة للمتصفحات</key>
+	<string>Limited browser coverage</string>
+	<key>تغطية ناقصة</key>
+	<string>Incomplete coverage</string>
+	<key>تفاصيل </key>
+	<string>Details </string>
+	<key>تفاصيل آخر فحص</key>
+	<string>Latest scan details</string>
+	<key>تفاصيل العنصر</key>
+	<string>Item details</string>
+	<key>تفاصيل النطاق مش متسجلة للنتيجة دي. افحص من جديد عشان تشوفها.</key>
+	<string>Scope details were not recorded for this result. Scan again to see them.</string>
+	<key>تفاصيل النطاق هتظهر أول ما الفحص يبدأ القراءة.</key>
+	<string>Scope details appear once reading starts.</string>
+	<key>تفاصيل الهوية غير المؤكدة</key>
+	<string>Unverified identity details</string>
+	<key>تفاصيل نتيجة الاسترجاع</key>
+	<string>Restore outcome details</string>
+	<key>تفضّي السلة نهائيًا؟</key>
+	<string>Permanently empty Trash?</string>
+	<key>تقدر تراجع نتيجة المحاولة في سجل التنظيف.</key>
+	<string>Review the attempt in Cleanup History.</string>
+	<key>تقدر تراجع وتشيل بتاعتك. هنحاول نوقفها وننقل ملفها للسلة، وخدمات Apple للعرض بس.</key>
+	<string>Review and remove your own items. Sweeply attempts to stop them and move their files to Trash. Apple services are read-only.</string>
+	<key>تقدر تعرض الحمل الحالي، لكنه مش اختبار أمان أو شبكة ولا تشخيص شامل.</key>
+	<string>Current load is available, but is not a security test, network test, or full diagnosis.</string>
+	<key>تقدم وقت القياس</key>
+	<string>Measurement progress</string>
+	<key>تلقائي</key>
+	<string>Automatic</string>
+	<key>تم</key>
+	<string>Done</string>
+	<key>تمام</key>
+	<string>OK</string>
+	<key>تنظيف</key>
+	<string>Cleanup</string>
+	<key>تهنيج</key>
+	<string>lag</string>
+	<key>توقف {0} وتسيب macOS يشغّلها من جديد؟</key>
+	<string>Stop {0} and let macOS start it again?</string>
+	<key>ثبّت القياس المعروض للمقارنة</key>
+	<string>Use this measurement as the comparison baseline</string>
+	<key>جاري الاسترجاع…</key>
+	<string>Restoring…</string>
+	<key>جاهز للفحص</key>
+	<string>Ready to scan</string>
+	<key>جاهز للمراجعة</key>
+	<string>Ready to review</string>
+	<key>جرّب الاسترجاع المباشر</key>
+	<string>Try direct restore</string>
+	<key>جرّب صوت التنبيه</key>
+	<string>Test alert sound</string>
+	<key>جزئي</key>
+	<string>Partial</string>
+	<key>جزئي أو ماتقاسش</key>
+	<string>Partial or unmeasured</string>
+	<key>جزئي: {0}</key>
+	<string>Partial: {0}</string>
+	<key>جزئية</key>
+	<string>Partial</string>
+	<key>جلسة الاسترجاع</key>
+	<string>Restore session</string>
+	<key>جهّز الاسترجاع بفايندر</key>
+	<string>Prepare recovery with Finder</string>
+	<key>حالة الجهاز</key>
+	<string>Device status</string>
+	<key>حالة الحرارة اللي أبلغ عنها النظام أعلى في القياس التاني؛ انخفاض المعالج مش كفاية للحكم على الأداء كله.</key>
+	<string>Reported thermal state was higher in the second interval. Lower CPU alone cannot establish overall improvement.</string>
+	<key>حالة النتيجة</key>
+	<string>Result state</string>
+	<key>حالة النوافذ</key>
+	<string>Saved window state</string>
+	<key>حالة بعض خدمات بدء التشغيل مش مؤكدة لأن قراءة سجل النظام تعذّرت.</key>
+	<string>Some startup-service states are uncertain because the system registry could not be read.</string>
+	<key>حالة عملية الخدمة مش معروفة؛ الإيقاف متنفذش.</key>
+	<string>Service-process state unknown. No stop was performed.</string>
+	<key>حالتها مش معروفة ومفيش إجراء ليها هنا.</key>
+	<string>Their state is unknown and no action is available here.</string>
+	<key>حاله</key>
+	<string>health</string>
+	<key>حاوية التطبيق</key>
+	<string>App container</string>
+	<key>حاوية مجموعة مذكورة في صلاحيات توقيع التطبيق</key>
+	<string>Group container declared by app signing entitlements</string>
+	<key>حجم إحدى النسختين أكبر من الحد المسموح للمقارنة (٦٤ كيلوبايت).</key>
+	<string>A copy exceeds the comparison limit of 64 KB.</string>
+	<key>حجم الكاش اللي اتقرا</key>
+	<string>Readable cache size</string>
+	<key>حجم الكاش المقاس على الديسك</key>
+	<string>Cache size measured on disk</string>
+	<key>حجم اللي قدرنا نقراه</key>
+	<string>Size of readable items</string>
+	<key>حجم المراجعة أكبر من الحد؛ البيانات محفوظة.</key>
+	<string>Review exceeds the limit. Data is preserved.</string>
+	<key>حجم المنقول وقت المراجعة: </key>
+	<string>Size recorded when reviewed: </string>
+	<key>حجم جزئي، مش متاح للنقل</key>
+	<string>Partial size, unavailable to move</string>
+	<key>حجم سلة المهملات دلوقتي</key>
+	<string>Current Trash size</string>
+	<key>حجم في النتيجة السابقة</key>
+	<string>Size in previous result</string>
+	<key>حدود الفحص</key>
+	<string>Scan Limits</string>
+	<key>حدود النتيجة</key>
+	<string>Result limits</string>
+	<key>حدّث قراءة مساحة القرص</key>
+	<string>Refresh disk capacity</string>
+	<key>حدّد الحجم والعمر؛ الاختيار بإيدك</key>
+	<string>Choose size and age. Selection is yours.</string>
+	<key>حرج</key>
+	<string>Critical</string>
+	<key>حرجة</key>
+	<string>Critical</string>
+	<key>حزمة مساعد داخل التطبيق</key>
+	<string>Helper bundle inside the app</string>
+	<key>حصر الخدمات ناقص؛ النقل متوقف. راجع تفاصيل الفحص وافحص التطبيق تاني.</key>
+	<string>Service inventory incomplete. Moving is blocked. Review scan details and scan the app again.</string>
+	<key>حصر مالكي البيانات غير مكتمل؛ العنصر محفوظ.</key>
+	<string>Data-owner inventory incomplete. Preserved.</string>
+	<key>حصر مالكي البيانات ناقص؛ البواقي محمية ومش متاحة للنقل. راجع تفاصيل الفحص.</key>
+	<string>Data-owner inventory is incomplete. Leftovers are protected and cannot be moved. Review scan details.</string>
+	<key>حصر مالكي خدمة المدير غير مكتمل؛ الاستثناء متوقف.</key>
+	<string>Administrator service owner inventory is incomplete. The exception is blocked.</string>
+	<key>حصلت مشكلة</key>
+	<string>A problem occurred</string>
+	<key>حفظ سجل إيقاف الخدمة فشل؛ الإيقاف والنقل متنفذوش.</key>
+	<string>Could not save service-stop checkpoint. No stop or move was performed.</string>
+	<key>حفظ سجل العملية فشل؛ النقل متنفذش.</key>
+	<string>Could not save the operation checkpoint. Moving did not run.</string>
+	<key>حفظ سجل طلب الصلاحية فشل؛ الإيقاف والنقل متنفذوش.</key>
+	<string>Could not save the authorization checkpoint. No service stop or file move ran.</string>
+	<key>حلّل المشكلة</key>
+	<string>Analyze problem</string>
+	<key>حماية الملفات المهمة</key>
+	<string>Important file protection</string>
+	<key>حمل المعالج أعلى</key>
+	<string>Higher CPU load</string>
+	<key>حمل المعالج أقل</key>
+	<string>Lower CPU load</string>
+	<key>حمل المعالج متقارب</key>
+	<string>Similar CPU load</string>
+	<key>حمل المعالج مرتفع خلال معظم فترة القياس؛ راجع العمليات أثناء ظهور البطء.</key>
+	<string>CPU load stayed high through most of the measurement. Review processes while slowdown occurs.</string>
+	<key>خارج نطاق النقل المسموح؛ محفوظ.</key>
+	<string>Outside the allowed move scope. Preserved.</string>
+	<key>خدمة المدير </key>
+	<string>Administrator service </string>
+	<key>خدمة كل المستخدمين؛ لازم نثبت حالة كل الجلسات قبل إزالة ملفها، فمحفوظة.</key>
+	<string>All-user service. State across all sessions must be established before removal. Preserved.</string>
+	<key>خدمة مستخدم — إيقاف وإلغاء تسجيل قبل النقل: </key>
+	<string>User service — stop and unregister before moving: </string>
+	<key>خدمة من Apple</key>
+	<string>Apple service</string>
+	<key>خدمة نظام</key>
+	<string>System Service</string>
+	<key>خدمة نظام بحساب مختلف؛ خارج الاستثناء المحدود.</key>
+	<string>System service uses another account. Outside the limited exception.</string>
+	<key>خدمة نظام لطرف ثالث — محتاجة نافذة صلاحية المدير: </key>
+	<string>Third-party system service — administrator authorization needed: </string>
+	<key>خريطة</key>
+	<string>Map</string>
+	<key>خريطة الأحجام المقاسة</key>
+	<string>Map of measured sizes</string>
+	<key>خريطة المساحة</key>
+	<string>Space Map</string>
+	<key>خلصنا قياس {0} عنصر مباشر</key>
+	<string>Measured {0} immediate items</string>
+	<key>خلّينا نشوف الموجود الأول</key>
+	<string>See what is there first</string>
+	<key>داخل عنصر أب محدد؛ مش هننقله مرتين.</key>
+	<string>Inside a selected parent item. It will not be moved twice.</string>
+	<key>دخول</key>
+	<string>login</string>
+	<key>ده اللي ظهر في نطاق الفحص الحالي. جرّب حجم أصغر أو عمر أقل.</key>
+	<string>These are the results within the current scope. Try a smaller size or shorter age.</string>
+	<key>ده برنامج انت فاتحه.</key>
+	<string>This is an app you opened.</string>
+	<key>ده برنامج مفتوح قدامك.</key>
+	<string>This is an app you have open.</string>
+	<key>ده تاريخ عمليات سويبلي، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.</key>
+	<string>This records Sweeply operations, not the current contents of Trash. Moving a file out of Trash does not remove its historical transfer event. Open Trash to view its current contents. Ordinary filename conflicts preserve both copies. Service files must return to their original names without replacement.</string>
+	<key>ده تنبيه تجريبي من Sweeply، ومفيش مشكلة حقيقية.</key>
+	<string>This is a test alert from Sweeply. No actual problem is reported.</string>
+	<key>ده رابط رمزي، ومش بنتابعه ولا بننقله.</key>
+	<string>This is a symbolic link. It is neither followed nor moved.</string>
+	<key>ده زر الإنهاء الكامل. تقدر كمان تستخدم الإنهاء الإجباري من النظام. إغلاق الماك أو إعادة تشغيله بيتم بشكل طبيعي.</key>
+	<string>Use this button to exit completely. You can also force quit from macOS. Shutdown and restart work normally.</string>
+	<key>ده يخص المسارات المدعومة بس، ومش معناه إن الجهاز مفيهوش كاش متصفحات.</key>
+	<string>This covers supported paths only and does not mean the Mac has no browser cache.</string>
+	<key>ده يخص المسارات المعروفة لكل متصفح بس، مش كل ملفات المتصفح على الجهاز.</key>
+	<string>This covers each browser's known paths, not every browser file on the Mac.</string>
+	<key>دورات الشحن</key>
+	<string>Charge cycles</string>
+	<key>دوّر على اللي واكل المساحة</key>
+	<string>Find what is taking space</string>
+	<key>دوّر على تطبيق</key>
+	<string>Search apps</string>
+	<key>دي الخطوة الوحيدة في Sweeply اللي بتمسح نهائي. أي حاجة في السلة مش هترجع تاني.</key>
+	<string>This is Sweeply's permanent-deletion step. Items deleted from Trash cannot be restored.</string>
+	<key>دي عملية Sweeply نفسه.</key>
+	<string>This is Sweeply itself.</string>
+	<key>دي عملية برنامج {0}.</key>
+	<string>A process belonging to {0}.</string>
+	<key>دي عملية برنامج مفتوح.</key>
+	<string>A process belonging to an open app.</string>
+	<key>دي مسؤولة عن عرض واجهة الماك؛ إيقافها ممكن يقفل الجلسة.</key>
+	<string>This process displays the Mac interface. Stopping it may end your session.</string>
+	<key>دي نتيجة القياس السابق؛ القياس الجديد لسه جاري.</key>
+	<string>This is the previous result. A new measurement is still running.</string>
+	<key>دي نتيجة محفوظة من فحص سابق. اعمل فحص جديد قبل اختيار ملفات للتنظيف. </key>
+	<string>Saved result from an earlier scan. Scan again before selecting files to clean. </string>
+	<key>دي نتيجة محفوظة والملفات ممكن تكون اتغيّرت. بعد الفحص تقدر تراجع العناصر المتاحة وتختار؛ مفيش نقل تلقائي للسلة.</key>
+	<string>These are saved results and files may have changed. Scan again, then review and select available items. Nothing is moved automatically.</string>
+	<key>ديسك</key>
+	<string>disk</string>
+	<key>رابط رمزي</key>
+	<string>Symbolic link</string>
+	<key>رابط رمزي، فمش بنتابعه</key>
+	<string>Symbolic link, not followed</string>
+	<key>راجع</key>
+	<string>Review</string>
+	<key>راجع استرجاع الجلسة</key>
+	<string>Review session restore</string>
+	<key>راجع اسم الخدمة ومسارها ونطاقها، واستخدم إعدادات النظام لما التحكم المباشر مش متاح.</key>
+	<string>Review service name, path, and scope. Use System Settings when direct control is unavailable.</string>
+	<key>راجع الأسباب والاختيارات. النقل للسلة خطوة مستقلة.</key>
+	<string>Review reasons and selections. Moving to Trash is a separate step.</string>
+	<key>راجع البرامج والخدمات اللي بتبدأ تلقائيًا؛ من غير إيقاف عشوائي.</key>
+	<string>Review automatic startup apps and services before stopping anything.</string>
+	<key>راجع التطبيق وملفاته المرتبطة قبل الإزالة</key>
+	<string>Review an app and its associated files before removal</string>
+	<key>راجع التطبيقات وبواقيها</key>
+	<string>Review apps and associated files</string>
+	<key>راجع الحمل الحالي؛ قراءة واحدة مش حكم شامل على صحة الجهاز.</key>
+	<string>Review current load. A single reading is not a complete health assessment.</string>
+	<key>راجع السجل والاسترجاع</key>
+	<string>Review History and recovery</string>
+	<key>راجع العملية</key>
+	<string>Review process</string>
+	<key>راجع العناصر المنقولة ووجهة استرجاعها لما تكون متاحة.</key>
+	<string>Review moved items and their recovery destinations when available.</string>
+	<key>راجع المساحة لو الديسك قريب من الامتلاء؛ التنظيف مش حل مضمون لكل بطء.</key>
+	<string>Review storage if the disk is nearly full. Cleanup cannot guarantee a fix for every slowdown.</string>
+	<key>راجع المسار والعملية الأب قبل الإغلاق؛ ممكن تكون بتنفّذ شغل محتاجه.</key>
+	<string>Review its path and parent before quitting. It may be doing work you need.</string>
+	<key>راجع المسار والعملية الأب؛ الإغلاق ممكن يوقف خادم أو مهمة شغالة.</key>
+	<string>Review its path and parent process. Quitting may stop a server or active task.</string>
+	<key>راجع الملفات</key>
+	<string>Review files</string>
+	<key>راجع الملفات الزايدة قبل ما الجهاز يبطأ.</key>
+	<string>Review unneeded files before the Mac slows down.</string>
+	<key>راجع الملفات الكبيرة</key>
+	<string>Review large files</string>
+	<key>راجع الملفات اللي حجمها كبير أو عمرها طويل، واختار اللي مش محتاجه.</key>
+	<string>Review large or old files and select what you no longer need.</string>
+	<key>راجع بدء التشغيل</key>
+	<string>Review startup items</string>
+	<key>راجع تغييرات الاتصال</key>
+	<string>Review connectivity changes</string>
+	<key>راجع شغلك قبل الإغلاق.</key>
+	<string>Review your work before closing.</string>
+	<key>راجع قبل إيقاف العملية</key>
+	<string>Review before stopping</string>
+	<key>راجع قبل الإغلاق</key>
+	<string>Review before closing</string>
+	<key>راجع قبل ما ننقل للسلة</key>
+	<string>Review before moving to Trash</string>
+	<key>راجع واطلب الإغلاق</key>
+	<string>Review and request quit</string>
+	<key>راجع وانقل للسلة</key>
+	<string>Review and move to Trash</string>
+	<key>راجعنا {0} عنصر حتى الآن. المدة بتعتمد على عدد الملفات وسرعة الديسك.</key>
+	<string>{0} items inspected so far. Duration depends on file count and disk speed.</string>
+	<key>راجعنا {0} عنصر. النتيجة تخص النطاق اللي اتفحص؛ راجع التفاصيل قبل اتخاذ قرار.</key>
+	<string>Inspected {0} items within the scanned scope. Review details before deciding.</string>
+	<key>راقب الحمل الحالي</key>
+	<string>Monitor current load</string>
+	<key>رتّب القايمة حسب</key>
+	<string>Sort list by</string>
+	<key>رجعت باستهلاك {0}٪ من نواة.</key>
+	<string>Returned using {0}% of a core.</string>
+	<key>رجعت بتستهلك {0}٪ من نواة. اعمل ريستارت للجهاز.</key>
+	<string>Returned using {0}% of a core. Restart when convenient.</string>
+	<key>رقم العملية بقى لبرنامج تاني، فمش هنقفل حاجة.</key>
+	<string>The process ID now belongs to another program.</string>
+	<key>رقم العملية: {0}</key>
+	<string>Process ID: {0}</string>
+	<key>رقم العملية: {0} · </key>
+	<string>Process ID: {0} · </string>
+	<key>سجل التنظيف</key>
+	<string>Cleanup History</string>
+	<key>سجل العنصر اتغير بعد مراجعة الجلسة؛ راجعه من جديد قبل الاسترجاع.</key>
+	<string>The item record changed after session review. Review again before restoring.</string>
+	<key>سجل الملفات والاسترجاع</key>
+	<string>File history and recovery</string>
+	<key>سجل سويبلي وبيانات الاسترجاع محمية</key>
+	<string>Sweeply history and recovery data are protected</string>
+	<key>سجلات</key>
+	<string>Logs</string>
+	<key>سجلات التطبيقات</key>
+	<string>App logs</string>
+	<key>سجلات بتساعد في تتبع الأخطاء</key>
+	<string>Logs used for troubleshooting</string>
+	<key>سرعة المراوح</key>
+	<string>Fan speed</string>
+	<key>سطور اتشالت في النسخة الأحدث</key>
+	<string>Lines removed in the newer copy</string>
+	<key>سطور اتضافت في النسخة الأحدث</key>
+	<string>Lines added in the newer copy</string>
+	<key>سلة المهملات</key>
+	<string>Trash</string>
+	<key>شاشه سودا</key>
+	<string>black screen</string>
+	<key>شروط الإيقاف اتغيرت قبل التنفيذ.</key>
+	<string>Stop conditions changed before execution.</string>
+	<key>شريط القوائم</key>
+	<string>Menu Bar</string>
+	<key>شغال من</key>
+	<string>Running for</string>
+	<key>شغال — اقفله الأول</key>
+	<string>Running — quit it first</string>
+	<key>شغالة بصلاحيات النظام، وSweeply مش بيوقف حاجة بصلاحيات أعلى منه.</key>
+	<string>Runs with system rights. Sweeply never stops processes with higher rights.</string>
+	<key>شغّل Sweeply مع الجهاز</key>
+	<string>Start Sweeply with your Mac</string>
+	<key>شغّل نفس المهام أثناء القياسين. البيانات محلية ومؤقتة، والقياس بيكمل لو فتحت أداة تانية داخل التطبيق. عينة البداية لتهيئة القياس.</key>
+	<string>Run the same tasks during both measurements. Readings are temporary and local. Measurement continues when you open another tool. The first sample initializes the measurement.</string>
+	<key>شوف</key>
+	<string>View</string>
+	<key>شوف أكتر البرامج استهلاك.</key>
+	<string>Review the processes using the most CPU.</string>
+	<key>شوف إيه اللي واكل الديسك فولدر فولدر</key>
+	<string>Explore folder sizes one level at a time</string>
+	<key>شوف حجم السلة وفضّيها</key>
+	<string>Review Trash size and empty it</string>
+	<key>شيل {0} من مراجعة النقل للسلة</key>
+	<string>Remove {0} from Trash review</string>
+	<key>شيل اختيار عناصر {0}</key>
+	<string>Deselect all {0} items</string>
+	<key>شيل الاختيار</key>
+	<string>Deselect</string>
+	<key>شيل مجلد {0} من الفحص</key>
+	<string>Remove folder {0} from the scan</string>
+	<key>صلاحية المدير متاحة فقط لتطبيق مملوك للمدير وغير محمي بالنظام.</key>
+	<string>Administrator authorization is only available for a root-owned app outside protected system paths.</string>
+	<key>صيغة سجل غير مدعومة؛ السجل محفوظ للمراجعة.</key>
+	<string>Unsupported record format. The record is preserved for review.</string>
+	<key>ضغط الذاكرة غير معروف في أحد القياسين على الأقل؛ مش هنقارن حالته أو نفترض تحسنها.</key>
+	<string>Memory pressure is unknown in at least one measurement. It cannot be compared or assumed improved.</string>
+	<key>ضغط الذاكرة غير معروف لحد وصول إشارة من النظام.</key>
+	<string>Memory pressure is unknown until macOS sends a signal.</string>
+	<key>ضيف </key>
+	<string>Add </string>
+	<key>ضيف {0} لمراجعة النقل للسلة</key>
+	<string>Add {0} to Trash review</string>
+	<key>ضيف فولدر</key>
+	<string>Add folder</string>
+	<key>ضيفه لمراجعة النقل للسلة</key>
+	<string>Add to Trash review</string>
+	<key>طبيعي</key>
+	<string>Normal</string>
+	<key>طبيعية</key>
+	<string>Normal</string>
+	<key>طريقة العرض</key>
+	<string>View</string>
+	<key>طلب إيقاف الخدمة مش مطابق للمراجعة.</key>
+	<string>The service stop request does not match the reviewed action.</string>
+	<key>طلب استرجاع مجلد الخدمة مش مطابق للسجل.</key>
+	<string>Service-folder restoration request does not match the journal.</string>
+	<key>طلب المدير خارج التطبيق أو ملف الخدمة المثبت.</key>
+	<string>Administrator request is outside the reviewed app or verified service file.</string>
+	<key>طلب صلاحية غير صالح.</key>
+	<string>Invalid authorization request.</string>
+	<key>طلب يدوي. </key>
+	<string>Manual request. </string>
+	<key>طلبات المدير والخدمات المحمية بتتكمل من الاسترجاع الفردي وخطواته الموجودة؛ مش هنفتح صلاحيات أو نعيد تسجيل خدمات تلقائيًا.</key>
+	<string>Administrator requests and protected services use the existing individual recovery flow. No authorization or service registration happens automatically.</string>
+	<key>طلبنا من البرنامج يقفل</key>
+	<string>App quit requested</string>
+	<key>طلبنا من البرنامج يقفل؛ ممكن يكون مستني ردك على حفظ ملفات. راجعه بنفسك.</key>
+	<string>The app was asked to quit. It may be waiting for you to save files. Check the app.</string>
+	<key>طلبنا منها تقفل بهدوء ومردتش. ريستارت للجهاز هيحلها.</key>
+	<string>The normal quit request was ignored. Restart when convenient.</string>
+	<key>ظاهر {0} من {1} مسار.</key>
+	<string>Showing {0} of {1} paths.</string>
+	<key>ظاهر أول {0} مشكلة من {1}.</key>
+	<string>Showing the first {0} of {1} problems.</string>
+	<key>ظاهر أول ٢٠ مسار من الاستثناءات.</key>
+	<string>Showing the first 20 excluded paths.</string>
+	<key>ظهر ارتفاع مؤقت للمعالج، لكن العينات مش بتثبت حملًا مرتفعًا مستمرًا.</key>
+	<string>A temporary CPU spike occurred, but the samples do not establish sustained high load.</string>
+	<key>ظهر ملف في مكان السلة المسجل. راجع المسارين.</key>
+	<string>A file appeared at the recorded Trash location. Review both paths.</string>
+	<key>عايز أراجع حالة الجهاز</key>
+	<string>Review device health</string>
+	<key>عايز أشيل تطبيق</key>
+	<string>Remove an app</string>
+	<key>عدد العناصر</key>
+	<string>Item count</string>
+	<key>عدد المشاكل المسجّلة: {0}</key>
+	<string>Recorded problems: {0}</string>
+	<key>عدد ملفات الكاش اللي ظهرت في الفحص: {0}</key>
+	<string>Cache files found: {0}</string>
+	<key>عدد ملفات بدء التشغيل عدى حد القراءة. بعض الملفات مش داخلة في النتيجة.</key>
+	<string>Startup files exceeded the reading limit. Some files are excluded from results.</string>
+	<key>على البطارية</key>
+	<string>On battery</string>
+	<key>على الشاحن</key>
+	<string>Connected to power</string>
+	<key>عملية {0}</key>
+	<string>Process {0}</string>
+	<key>عملية أساسية أو التطبيق نفسه؛ استخدم زر إنهاء التطبيق المخصص.</key>
+	<string>A core process or Sweeply itself. Use the app's dedicated Quit button.</string>
+	<key>عملية أساسية في النظام، وقفها يقفل الجلسة.</key>
+	<string>A core system process. Stopping it ends the session.</string>
+	<key>عملية تنظيف</key>
+	<string>Cleanup operation</string>
+	<key>عملية خلفية؛ معندناش دليل كافي نقول إنها غير مهمة.</key>
+	<string>A background process without sufficient evidence to classify it as unnecessary.</string>
+	<key>عملية عالقة: {0}</key>
+	<string>Stuck process: {0}</string>
+	<key>عملية في الخلفية، ومعندناش وصف موثوق ليها.</key>
+	<string>A background process without a verified description.</string>
+	<key>عملية محتاجة مراجعة</key>
+	<string>Operation needs review</string>
+	<key>عملية محمية.</key>
+	<string>Protected process.</string>
+	<key>عملية نظام أو جلسة دخول، مش مهمة تنظيف.</key>
+	<string>A system or login process, unrelated to cleanup.</string>
+	<key>عناصر بدء التشغيل</key>
+	<string>Startup Items</string>
+	<key>عناصر راجعها الفحص: {0}</key>
+	<string>Items inspected: {0}</string>
+	<key>عند الطلب</key>
+	<string>On demand</string>
+	<key>عنصر اتراجع</key>
+	<string>Items inspected</string>
+	<key>عنصر السلة أو مساره اتغير أثناء المراجعة.</key>
+	<string>Trash item or path changed during review.</string>
+	<key>عنصر السلة اختفى أو اتغير، أو السلة اتفضت. مقدرناش نسترجعه تلقائيًا.</key>
+	<string>Trash item disappeared, changed, or was deleted. Automatic restoration failed.</string>
+	<key>عنصر السلة مستثنى؛ الاسترجاع متوقف لحماية الاستثناء.</key>
+	<string>Trash item excluded. Restoration is blocked to preserve the exclusion.</string>
+	<key>عنصر السلة مش متاح.</key>
+	<string>Trash item unavailable.</string>
+	<key>عنصر مستثنى أو مجلد يحتوي على استثناء</key>
+	<string>Excluded item or a folder containing an exclusion</string>
+	<key>غالبًا ريستارت للجهاز هيحلها.</key>
+	<string>Restarting may help.</string>
+	<key>غير متاح</key>
+	<string>Unavailable</string>
+	<key>غير متاحة</key>
+	<string>Unavailable</string>
+	<key>فاضي</key>
+	<string>Empty</string>
+	<key>فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «تحقق من نقل الملف» في سجل التنظيف، وبعدين «استرجع الملف المتحقق منه».</key>
+	<string>Finder will select the service file. Copy it, open the recovery folder, and use Option-Command-V to move the original file. Then choose Verify file move in Cleanup History, followed by Restore verified file.</string>
+	<key>فترة القياس {0} ثانية، ومتوسط المعالج {1} في المية.</key>
+	<string>Measured {0} seconds. Average CPU {1} percent.</string>
+	<key>فترة مقاسة {0} ثانية — تغطية قراءات المعالج {1} في المائة</key>
+	<string>Measured for {0} seconds — CPU reading coverage {1} percent</string>
+	<key>فحص</key>
+	<string>scan</string>
+	<key>فحص تنظيف محدد وواضح</key>
+	<string>Review a clearly defined cleanup scope</string>
+	<key>فحص فقط؛ انت بتراجع وتختار قبل أي نقل.</key>
+	<string>Scan only. Review and select before any move.</string>
+	<key>فحص ملغي</key>
+	<string>Scan cancelled</string>
+	<key>فضلت فوق {0}٪ من نواة معالج لمدة {1} من غير ما تهدى.</key>
+	<string>Stayed above {0}% of a CPU core for {1} without settling.</string>
+	<key>فضّي السلة</key>
+	<string>Empty Trash</string>
+	<key>فضّيها نهائيًا</key>
+	<string>Empty permanently</string>
+	<key>فعّل التحكم</key>
+	<string>Enable control</string>
+	<key>فولدر</key>
+	<string>Folder</string>
+	<key>فولدر أساسي مينفعش يتشال</key>
+	<string>Essential folder cannot be removed</string>
+	<key>فولدرات كاش مش مربوطة بملف شخصي معروف، ومش بنعرضها للنقل: </key>
+	<string>Cache folders not linked to a known profile and unavailable to move: </string>
+	<key>فولدرات كاش مش مربوطة بملف شخصي، ومش معروضة للنقل</key>
+	<string>Cache folders not linked to a known profile and unavailable to move</string>
+	<key>فيروس</key>
+	<string>virus</string>
+	<key>فيه {0} سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.</key>
+	<string>Could not read {0} records. Files are preserved without replacement.</string>
+	<key>فيه {0} ملفات مقترحة للمراجعة في آخر فحص مكتمل. افتح Sweeply وراجع تأثير إزالتها.</key>
+	<string>The last completed scan found {0} files to review. Open Sweeply and review the effect of removing them.</string>
+	<key>فيه أماكن ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف.</key>
+	<string>Some locations could not be covered or read. Unknown locations are not considered clean.</string>
+	<key>فيه أماكن مقدرناش نقراها. راجع تفاصيل الفحص؛ النتيجة مش إجمالي الجهاز.</key>
+	<string>Some locations could not be read. Review scan details. Results do not cover the entire Mac.</string>
+	<key>فيه برنامج تقيل</key>
+	<string>High resource use</string>
+	<key>فيه تطبيق تاني ممكن يستخدم نفس البيانات؛ النقل اتوقف لحمايتها.</key>
+	<string>Another app may use the same data. Moving is blocked to preserve it.</string>
+	<key>فيه روابط بيانات إضافية خارج حد التحقق؛ نسبتها لملفات شخصية مش معروفة.</key>
+	<string>Additional data links exceed the verification limit. Their profile associations are unknown.</string>
+	<key>فيه سجلات تعذرت قراءتها. المراجعة دي تخص العناصر المقروءة بس، ومش تأكيد إنها كل ملفات العملية.</key>
+	<string>Some records could not be read. This review covers readable records and may not include every file from the operation.</string>
+	<key>فيه عناصر متنقلتش</key>
+	<string>Some items did not move</string>
+	<key>فيه عنصر في مسار السلة كمان؛ راجع المسارين قبل الاسترجاع.</key>
+	<string>An item also exists at the Trash path. Review both locations before restoring.</string>
+	<key>فيه فولدرات إضافية غير منسوبة خارج حد العرض؛ العدد الكلي مش معروض.</key>
+	<string>Additional unattributed folders exceed the display limit. The total count is not shown.</string>
+	<key>فيه محاولة نتيجتها غير محسومة لنفس المسار؛ راجع تفاصيلها ومكان الملف الأول.</key>
+	<string>Another attempt for this path has an uncertain outcome. Review its details and file locations first.</string>
+	<key>فيه مشاكل متعلقة بإذن القراءة ضمن التفاصيل الظاهرة.</key>
+	<string>The displayed details include reading-permission problems.</string>
+	<key>فيه مشروع أو مستند أو مجلد شخصي محتمل؛ البيانات محفوظة.</key>
+	<string>Possible project, document, or personal folder. Data is preserved.</string>
+	<key>فيه مشكلة قراءة؛ راجع تفاصيل الفحص فوق.</key>
+	<string>A reading problem occurred. Review scan details above.</string>
+	<key>فيه ملاحظات إضافية خارج حد العرض.</key>
+	<string>Additional notes exceed the display limit.</string>
+	<key>فيه ملف بالاسم ده في مجلد الاسترجاع. راجعه قبل أي نقل.</key>
+	<string>A file with this name exists in the recovery folder. Review it before moving anything.</string>
+	<key>فيه نسخة تانية من نفس التطبيق؛ خدمة المدير ممكن تكون مشتركة.</key>
+	<string>Another copy of this app exists. Its administrator service may be shared.</string>
+	<key>قائمة أسماء البيانات المحفوظة مختصرة، وكل البيانات دي تفضل خارج النقل.</key>
+	<string>The preserved-data name list is shortened. All such data stays excluded from moves.</string>
+	<key>قائمة الخدمات اتغيرت بعد الفحص؛ راجع التطبيق تاني.</key>
+	<string>Service list changed after scanning. Review the app again.</string>
+	<key>قارن النسختين</key>
+	<string>Compare copies</string>
+	<key>قايمة</key>
+	<string>List</string>
+	<key>قايمة التطبيقات</key>
+	<string>App list</string>
+	<key>قد يحتاج إعادة تنزيل أو بناء</key>
+	<string>May require downloading or rebuilding</string>
+	<key>قدرنا نقيس جزء منه بس، فحجمه الكامل مش معروف. ده مش معناه إنه نضيف.</key>
+	<string>Only part could be measured. Its full size is unknown. This does not mean it is clean.</string>
+	<key>قراءة البطارية مش متاحة دلوقتي.</key>
+	<string>Battery reading is unavailable.</string>
+	<key>قراءة العمليات جزئية؛ بعض العمليات انتهت أو رفض النظام قراءتها، ومفيش ترتيب شامل مضمون.</key>
+	<string>Process readings are partial. Some processes exited or were unreadable. A complete ranking cannot be guaranteed.</string>
+	<key>قراءة مساحة الديسك غير متاحة؛ مش هنستنتج حالة المساحة.</key>
+	<string>Disk capacity unavailable. No storage assessment can be made.</string>
+	<key>قراءة مساحة الديسك مش متاحة دلوقتي.</key>
+	<string>Disk capacity reading is unavailable.</string>
+	<key>قراءة مساحة القرص:</key>
+	<string>Disk capacity reading:</string>
+	<key>قفل الشباك أو اختصار الإنهاء بيسيبه شغال في الخلفية، حتى لو أخفيت أيقونة شريط القوائم. للإنهاء الكامل استخدم زر «إنهاء Sweeply».</key>
+	<string>Closing the window or using the quit shortcut keeps Sweeply running in the background, even when its menu bar icon is hidden. Use Quit Sweeply to exit completely.</string>
+	<key>قياس البطء قبل وبعد</key>
+	<string>Measure performance before and after</string>
+	<key>قياس الحمل ناقص أو قديم؛ أعده أثناء ظهور المشكلة قبل تقييم الحالة الحالية.</key>
+	<string>Load measurement is incomplete or old. Repeat it while the problem occurs before assessing current health.</string>
+	<key>قياس جزئي</key>
+	<string>Partial measurement</string>
+	<key>قياس حجم السلة اتلغى؛ تقدر تعيده من تحديث.</key>
+	<string>Trash measurement cancelled. Use Refresh to try again.</string>
+	<key>قياس حجم سلة المهملات لحساب المستخدم الحالي.</key>
+	<string>Measuring Trash size for the current account.</string>
+	<key>قياس حجم محتويات المجلد المختار.</key>
+	<string>Measuring the chosen folder's contents.</string>
+	<key>كاش</key>
+	<string>Cache</string>
+	<key>كاش أدوات المطورين</key>
+	<string>Developer tool cache</string>
+	<key>كاش التطبيقات</key>
+	<string>App cache</string>
+	<key>كاش المتصفحات</key>
+	<string>Browser Cache</string>
+	<key>كاش المحاكيات</key>
+	<string>Simulator cache</string>
+	<key>كاش بريمير</key>
+	<string>Premiere Cache</string>
+	<key>كاش وسجلات التطبيقات وأدوات المطورين، وملفات التثبيت في التنزيلات.</key>
+	<string>App and developer-tool caches and logs, plus installers in Downloads.</string>
+	<key>كاش وسجلات وملفات مؤقتة ممكن تتشال بأمان</key>
+	<string>Review cache, logs, and temporary files</string>
+	<key>كان جاهز وقت الفحص</key>
+	<string>Ready when scanned</string>
+	<key>كانت قفلت لوحدها.</key>
+	<string>It had already exited.</string>
+	<key>كل العناصر المقروءة هنا حجمها المقاس صفر. تقدر تشوفها في القايمة.</key>
+	<string>Every readable item here measures zero bytes. View them in the list.</string>
+	<key>كل المستخدمين</key>
+	<string>All Users</string>
+	<key>كل ثانيتين</key>
+	<string>Every 2 seconds</string>
+	<key>كل حاجة بتروح السلة وتقدر ترجعها</key>
+	<string>Items go to Trash with recovery available</string>
+	<key>كل قد إيه</key>
+	<string>Frequency</string>
+	<key>كل ملفات Safari</key>
+	<string>All Safari profiles</string>
+	<key>كل ١٠ ثواني</key>
+	<string>Every 10 seconds</string>
+	<key>كل ٥ ثواني</key>
+	<string>Every 5 seconds</string>
+	<key>كلمات السر والكوكيز والسجل والجلسات والعلامات المرجعية والإضافات وقواعد البيانات مش بتتعرض هنا ومش بتتنقل.</key>
+	<string>Passwords, cookies, history, sessions, bookmarks, extensions, and databases are excluded from this view and its file moves.</string>
+	<key>كله تمام</key>
+	<string>All clear</string>
+	<key>لأ، سيبهم</key>
+	<string>Leave them</string>
+	<key>لازم تسيب نسخة واحدة على الأقل خارج العناصر المختارة.</key>
+	<string>Keep at least one copy outside the selection.</string>
+	<key>لاقي النسخ المكررة</key>
+	<string>Find duplicate copies</string>
+	<key>لسه مفحصناش</key>
+	<string>Not scanned yet</string>
+	<key>لسه مفيش عمليات مسجلة</key>
+	<string>No operations recorded yet</string>
+	<key>لسه مفيش فحص تنظيف نقدر نبني عليه تقدير.</key>
+	<string>No cleanup scan is available for an estimate yet.</string>
+	<key>لسه مفيش قراءة بتأكد إن العملية مؤهلة للإيقاف.</key>
+	<string>No verified reading currently allows this process to be stopped.</string>
+	<key>لسه مفيش قراءة كاملة لاستهلاك الجهاز.</key>
+	<string>No complete device reading yet.</string>
+	<key>لسه مفيش مسارات مستثناة.</key>
+	<string>No excluded paths yet.</string>
+	<key>لسه مفيش نتيجة فحص.</key>
+	<string>No scan result yet.</string>
+	<key>لغة حالة الجهاز</key>
+	<string>Device status language</string>
+	<key>لفوق</key>
+	<string>Up</string>
+	<key>للعرض بس</key>
+	<string>Read-only</string>
+	<key>للعرض بس — بتاعة النظام كله ومحتاجة صلاحيات admin.</key>
+	<string>Read-only — applies to all users and requires administrator authorization.</string>
+	<key>للعرض بس — خدمات بتشتغل قبل تسجيل الدخول.</key>
+	<string>Read-only — services that start before login.</string>
+	<key>للقراءة بس</key>
+	<string>Read-only</string>
+	<key>لم تصل إشارة ضغط ذاكرة حديثة؛ الحالة غير معروفة، ومش هنفترض إنها طبيعية.</key>
+	<string>No recent memory-pressure signal arrived. State is unknown and is not assumed normal.</string>
+	<key>لم يظهر حمل مرتفع مستمر على المعالج في الفترة المقاسة؛ ده ما ينفيش سبب تاني للبطء.</key>
+	<string>No sustained high CPU load appeared in this interval. Other slowdown causes remain possible.</string>
+	<key>لما ملف يتغير</key>
+	<string>On file changes</string>
+	<key>لو البرنامج مش مطلوب، راجع إزالته وبياناته بدل حذف ملف مجهول.</key>
+	<string>If an app is unnecessary, review removing the app and its data instead of deleting an unknown file.</string>
+	<key>ليه مقفول</key>
+	<string>Why locked</string>
+	<key>ما اتفعلش التحكم، والمراوح لسه مع النظام.</key>
+	<string>Fan control was not enabled. macOS still controls the fans.</string>
+	<key>ما اتقفلتش للأمان</key>
+	<string>Not stopped for safety</string>
+	<key>ما استجابتش لطلب الإيقاف</key>
+	<string>Did not respond to the quit request</string>
+	<key>ماتقاسش</key>
+	<string>Unmeasured</string>
+	<key>ماكك نضيف وخفيف</key>
+	<string>Keep your Mac clean and light</string>
+	<key>مبني على البيانات المعروضة بس</key>
+	<string>Based only on the evidence shown</string>
+	<key>مبيفتحش</key>
+	<string>will not open</string>
+	<key>متابعة الحالة مش مقترحة إعادة تشغيل دلوقتي.</key>
+	<string>No restart is suggested by health watch right now.</string>
+	<key>متابعة الحالة مفيهاش تنبيهات دلوقتي.</key>
+	<string>No device alerts right now.</string>
+	<key>متاح على القرص</key>
+	<string>Available disk space</string>
+	<key>متاح على القرص {0} من {1}. القوس يمثل المساحة المتاحة، مش تقدير للتنظيف.</key>
+	<string>{0} available out of {1}. The arc shows free capacity, not an estimate of cleanup savings.</string>
+	<key>متاح للمحاولة: {0} عنصر · مش متاح للمحاولة: {1}</key>
+	<string>Available to attempt: {0} items · Unavailable: {1}</string>
+	<key>متاح للمراجعة</key>
+	<string>Available to review</string>
+	<key>متجربش بسبب الإلغاء</key>
+	<string>Not attempted after cancellation</string>
+	<key>متجربش بسبب الإلغاء: {0} · وقف لحماية المجلد الأب: {1} · غير متاح من المراجعة: {2}</key>
+	<string>Not attempted after cancellation: {0} · Parent-folder protection: {1} · Unavailable at review: {2}</string>
+	<key>متجربش لحماية مسار المجلد الأب</key>
+	<string>Not attempted to protect parent-folder path</string>
+	<key>متخطّي: {0} عنصر</key>
+	<string>Skipped: {0} items</string>
+	<key>مترجعش</key>
+	<string>Not restored</string>
+	<key>متصفح Safari مش بيفصل الكاش لكل ملف شخصي في المسارات دي، فالعرض مجمّع.</key>
+	<string>Safari does not separate profiles' caches in these locations. Cache is shown together.</string>
+	<key>متنقلش</key>
+	<string>Not moved</string>
+	<key>متوسط</key>
+	<string>Medium</string>
+	<key>متوسط المعالج: {0}</key>
+	<string>Average CPU: {0}</string>
+	<key>متوسطة</key>
+	<string>Moderate</string>
+	<key>متوقف</key>
+	<string>Disabled</string>
+	<key>متوقف من launchd</key>
+	<string>Disabled in launchd</string>
+	<key>مثال: المساحة بتخلص، أو الماك بطيء</key>
+	<string>For example: running out of space, or a slow Mac</string>
+	<key>مجلد استرجاع الخدمة اتغيّر أو صلاحياته مش مناسبة.</key>
+	<string>Recovery folder changed or its permissions are unsuitable.</string>
+	<key>مجلد استرجاع الخدمة غير متاح.</key>
+	<string>Recovery folder unavailable.</string>
+	<key>مجلد الاسترجاع اتغيّر أثناء طلب الصلاحية.</key>
+	<string>Recovery folder changed during authorization.</string>
+	<key>مجلد الاسترجاع فيه ملف مختلف عن الملف المسجّل. راجعه في فايندر.</key>
+	<string>Recovery folder contains a different file from the recorded one. Review it in Finder.</string>
+	<key>مجلد الاسترجاع مجهّز، لكن الملف الأصلي لسه مش متحقق منه جواه. انقل نفس الملف بفايندر ثم اضغط تحقق من نقل الملف.</key>
+	<string>The recovery folder is ready, but the original file is not verified inside it. Move the original with Finder, then choose Verify file move.</string>
+	<key>مجلد الاسترجاع مفيهوش نفس الملف المسجل. انقل الملف نفسه من فايندر.</key>
+	<string>The recovery folder does not contain the recorded original. Move the same file through Finder.</string>
+	<key>مجلد الكاش مستثنى من الفحص.</key>
+	<string>Cache folder is excluded from scanning.</string>
+	<key>مجلدات الكاش المعروفة للمتصفحات المدعومة وملفاتها الشخصية.</key>
+	<string>Known cache folders for supported browsers and their profiles.</string>
+	<key>مجموع المقاس هنا</key>
+	<string>Total measured here</string>
+	<key>محتاج إذن للقراءة</key>
+	<string>Read permission needed</string>
+	<key>محتاج استرجاع فردي بصلاحية المدير</key>
+	<string>Needs individual administrator restoration</string>
+	<key>محتاج تفويض مؤقت من نافذة النظام. هنوقفه ونتحقق قبل النقل؛ استرجاع ملفه محتاج التطبيق الأصلي الأول.</key>
+	<string>Temporary authorization is required through macOS. The service is stopped and verified before moving. Restoring its file requires the original app first.</string>
+	<key>محتاج ريستارت</key>
+	<string>Restart suggested</string>
+	<key>محتاج نظرة</key>
+	<string>Needs attention</string>
+	<key>محتاجين أداة تشخيص متخصصة للمشكلة دي</key>
+	<string>Specialist diagnosis is needed for this issue</string>
+	<key>محتواه مش متوقع لفولدر كاش، فاترفض كله.</key>
+	<string>Unexpected cache-folder contents. The entire location was refused.</string>
+	<key>محتوى الكاش أو ملفه الشخصي اتغير أو مقدرناش نتحقق منه بالكامل؛ افحصه تاني.</key>
+	<string>Cache contents or its profile changed or could not be fully verified. Scan again.</string>
+	<key>محتوى النسخة اتغير بعد المقارنة. افحص المكررات تاني.</key>
+	<string>Copy contents changed after comparison. Scan duplicates again.</string>
+	<key>محتوى غير متوقع</key>
+	<string>Unexpected contents</string>
+	<key>محتوى ملف الخدمة مش مطابق للملف الأصلي.</key>
+	<string>Service-file contents do not match the original.</string>
+	<key>محرك لتشغيل برامج أو خادم أو أدوات برمجة. الاسم لوحده مش بيحدد المهمة.</key>
+	<string>A runtime for apps, servers, or developer tools. Its name alone does not identify its task.</string>
+	<key>محفوظ ومش هيتلمس</key>
+	<string>Preserved and untouched</string>
+	<key>محفوظ ومش هيتلمس: </key>
+	<string>Preserved and untouched: </string>
+	<key>محفوظ: </key>
+	<string>Preserved: </string>
+	<key>محفوظ: {0}</key>
+	<string>Saved: {0}</string>
+	<key>محفوظة</key>
+	<string>Saved</string>
+	<key>محمي</key>
+	<string>Protected</string>
+	<key>محمي من النقل</key>
+	<string>Protected from moving</string>
+	<key>محمي — مش هيتلمس</key>
+	<string>Protected — untouched</string>
+	<key>محمية — سيبها</key>
+	<string>Protected — preserve</string>
+	<key>مدة التشغيل</key>
+	<string>Uptime</string>
+	<key>مدة القياس</key>
+	<string>Measurement duration</string>
+	<key>مراجعة الخدمات المرتبطة بالتطبيق مش كاملة. راجع تنبيهات الإزالة قبل النقل.</key>
+	<string>Review of associated services is incomplete. Check removal warnings before moving files.</string>
+	<key>مراجعة الملكية محدودة. راجع الأدلة قبل اختيار أي بواقي.</key>
+	<string>Ownership review is limited. Check the evidence before selecting leftovers.</string>
+	<key>مراجعة تغييرات الاتصال</key>
+	<string>Review connectivity changes</string>
+	<key>مراقب النظام</key>
+	<string>System Monitor</string>
+	<key>مرتفعة</key>
+	<string>High</string>
+	<key>مرفوض</key>
+	<string>Refused</string>
+	<key>مساحة التبديل المستخدمة زادت {0} خلال القياس؛ ده فرق حجم، مش معدل قراءة أو كتابة الديسك.</key>
+	<string>Used swap grew by {0} during measurement. This is a size difference, not a disk transfer rate.</string>
+	<key>مساحة القرص غير متاحة</key>
+	<string>Disk capacity unavailable</string>
+	<key>مساحتك</key>
+	<string>Your space</string>
+	<key>مساحتك بوضوح</key>
+	<string>Your space at a glance</string>
+	<key>مساحه</key>
+	<string>space</string>
+	<key>مسار اتغير أثناء الفحص</key>
+	<string>Path changed during scan</string>
+	<key>مسار ال{0} رابط رمزي، فمش بنتابعه.</key>
+	<string>The {0} path is a symbolic link and is not followed.</string>
+	<key>مسار ال{0} مش فولدر زي المتوقع.</key>
+	<string>The {0} path is not the expected folder.</string>
+	<key>مسار الاسترجاع المجهّز؛ اضغط تحديث للتحقق من مكان الملف</key>
+	<string>Prepared recovery path. Refresh to verify file location</string>
+	<key>مسار الاسترجاع المسجل غير مطابق لمجلد الخدمة.</key>
+	<string>Recorded restore path does not match the service folder.</string>
+	<key>مسار الاسترجاع غير مدعوم.</key>
+	<string>Unsupported recovery path.</string>
+	<key>مسار التطبيق مش مطابق لخطة الإزالة.</key>
+	<string>App path does not match the removal plan.</string>
+	<key>مسار بيانات غير آمن أو فيه رابط رمزي، فمش بنتابعه: </key>
+	<string>Unsafe data path or symbolic link, not followed: </string>
+	<key>مسار بيانات مستثنى، فمش بنقراه: </key>
+	<string>Excluded data path, not read: </string>
+	<key>مسار بيانات مشترك بمعرّف التطبيق</key>
+	<string>Shared data path matching the app identifier</string>
+	<key>مسار تنفيذي داخل الحزمة المراجعة</key>
+	<string>Executable path inside the reviewed bundle</string>
+	<key>مسار سكربتات بمعرّف التطبيق</key>
+	<string>App-identifier scripts path</string>
+	<key>مسار عنصر السلة غير صالح للاسترجاع.</key>
+	<string>Invalid Trash item path for restoration.</string>
+	<key>مسار مجلد استرجاع الخدمة غير صالح.</key>
+	<string>Invalid service recovery folder path.</string>
+	<key>مسار مجلد الاسترجاع اتغيّر.</key>
+	<string>Recovery folder path changed.</string>
+	<key>مسار مستثنى</key>
+	<string>Excluded path</string>
+	<key>مسار ملف شخصي غير صالح أو أطول من الحد، فمش بنتابعه.</key>
+	<string>Profile path is invalid or too long. It is not followed.</string>
+	<key>مسار نظام محمي</key>
+	<string>Protected system path</string>
+	<key>مسارات كاش معروفة لكل متصفح وملف شخصي، بمراجعتك اليدوية</key>
+	<string>Known browser and profile cache locations for your review</string>
+	<key>مساراته مش مدعومة، فكاشه مش معروف ومش معناه إنه نضيف.</key>
+	<string>Locations are unsupported. Cache is unknown and not considered clean.</string>
+	<key>مساعد حل المشاكل</key>
+	<string>Troubleshooting Assistant</string>
+	<key>مساعد خارجي ممكن يكون مشترك؛ محفوظ.</key>
+	<string>External helper may be shared. Preserved.</string>
+	<key>مساعد دخول مدمج؛ إلغاء تسجيله محتاج التطبيق الأصلي. محفوظ ومش بنتجاوز تسجيلات النظام.</key>
+	<string>Embedded login helper. Unregister through its original app. Preserved without bypassing system registrations.</string>
+	<key>مساعد محلي بقواعد ومؤشرات واضحة. سؤالك وأسماء ملفاتك مش بتترفع لخادم، ومفيش حذف تلقائي.</key>
+	<string>A local assistant using explicit rules and evidence. Questions and filenames are not uploaded. Nothing is deleted automatically.</string>
+	<key>مستثنى</key>
+	<string>Excluded</string>
+	<key>مستثنى من الفحص حسب إعداداتك.</key>
+	<string>Excluded according to your scan settings.</string>
+	<key>مستنيين القراءة الحالية ترجع؛ مفيش ملفات بتتنقل أثناء الفحص.</key>
+	<string>Waiting for the current read to return. No files are moved while scanning.</string>
+	<key>مستنيين عملية القراءة الحالية تقف؛ مفيش ملفات بتتشال.</key>
+	<string>Waiting for the current read to stop. No files are being removed.</string>
+	<key>مش بنفترض إن الملف قديم أو إن التطبيق اتثبت</key>
+	<string>Sweeply does not assume the file is old or its app is installed.</string>
+	<key>مش تبع حسابك، فمش هنوقفها.</key>
+	<string>Does not belong to your account. It will not be stopped.</string>
+	<key>مش قادر أتحقق من هوية العنصر. افحصه تاني.</key>
+	<string>Could not verify item identity. Scan again.</string>
+	<key>مش قادر أقرا حجم السلة</key>
+	<string>Could not read Trash size</string>
+	<key>مش قادرين نتحقق من وجود العنصر في السلة بسبب الوصول؛ ده مش دليل إنه اتحذف.</key>
+	<string>Trash presence could not be verified due to access restrictions. This does not prove deletion.</string>
+	<key>مش متاح</key>
+	<string>Unavailable</string>
+	<key>مش متاح للمراجعة في النتيجة دي.</key>
+	<string>Unavailable for review in this result.</string>
+	<key>مش متاحة</key>
+	<string>Unavailable</string>
+	<key>مش محتاج ريستارت</key>
+	<string>No restart suggested</string>
+	<key>مش مدعوم</key>
+	<string>Unsupported</string>
+	<key>مش مدعوم: </key>
+	<string>Unsupported: </string>
+	<key>مش مقروء</key>
+	<string>Unreadable</string>
+	<key>مش ملف خدمة طرف ثالث مباشر في المسار المسموح.</key>
+	<string>Not a direct third-party service file in the permitted location.</string>
+	<key>مش ملف عادي أو أكبر من الحد</key>
+	<string>Not a regular file or exceeds the limit</string>
+	<key>مش من العمليات اللي نعرف إن النظام بيرجّعها لوحده.</key>
+	<string>Not a service Sweeply knows macOS can restart.</string>
+	<key>مش موجود</key>
+	<string>Missing</string>
+	<key>مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف خارج سويبلي. واقعة النقل محفوظة في السجل.</key>
+	<string>Absent from its recorded Trash path. It may have been moved or deleted outside Sweeply. The transfer event is retained.</string>
+	<key>مش هتتحرك بالمحاولة الجماعية</key>
+	<string>Excluded from batch restore</string>
+	<key>مشاكل القراءة المسجّلة</key>
+	<string>Recorded reading problems</string>
+	<key>مشاكل متعلقة بإذن القراءة: {0}</key>
+	<string>Reading-permission problems: {0}</string>
+	<key>مشروع أو مستند محتمل؛ محفوظ من الإزالة.</key>
+	<string>Possible project or document. Preserved.</string>
+	<key>مشغولة من</key>
+	<string>Busy for</string>
+	<key>مضاف للمراجعة</key>
+	<string>Added for review</string>
+	<key>معاينة سريعة</key>
+	<string>Quick Look</string>
+	<key>معروض أول {0} سطر من المجموعة.</key>
+	<string>Showing the first {0} lines in this group.</string>
+	<key>معرّف الخدمة مسجل أو حالته غير مؤكدة؛ الاسترجاع متوقف لحماية الخدمات.</key>
+	<string>The service label is registered or its state is uncertain. Restoration is blocked to protect services.</string>
+	<key>مفاتيح الدخول وكلمات السر، وملفات iCloud والتخزين السحابي، والنسخ الاحتياطية، ومكتبات الصور والموسيقى، والبريد والرسايل، وقواعد بيانات XAMPP، وأي مشروع فيه تاريخ git: دي كلها Sweeply مش بينقلها أبدًا، حتى لو حد اختارها.</key>
+	<string>Sweeply never moves credentials, passwords, iCloud or cloud storage data, backups, photo or music libraries, mail or messages, XAMPP databases, or projects containing Git history.</string>
+	<key>مفتاح الخريطة: فولدر، ملف، جزئي، محمي</key>
+	<string>Map legend: folder, file, partial, protected</string>
+	<key>مفعّل</key>
+	<string>Enabled</string>
+	<key>مفيش أحجام نرسمها</key>
+	<string>No measured sizes to draw</string>
+	<key>مفيش بيانات كفاية لسه</key>
+	<string>Not enough evidence yet</string>
+	<key>مفيش بيانات مقروءة دلوقتي.</key>
+	<string>No readable evidence right now.</string>
+	<key>مفيش حاجة تتراجع في النتيجة دي.</key>
+	<string>Nothing to review in this result.</string>
+	<key>مفيش حدود مسجلة للبيانات المعروضة.</key>
+	<string>No limits recorded for the displayed evidence.</string>
+	<key>مفيش رد مؤكد من النظام.</key>
+	<string>No confirmed system response.</string>
+	<key>مفيش سجل نقل مؤكّد للعنصر؛ مش هيتحرك من ملخص العملية وحده.</key>
+	<string>No confirmed transfer record. An operation summary alone cannot authorize moving this file.</string>
+	<key>مفيش سجلات قابلة للعرض حاليًا</key>
+	<string>No records available to display</string>
+	<key>مفيش سطور اتضافت أو اتشالت بين النسختين.</key>
+	<string>No lines were added or removed between these copies.</string>
+	<key>مفيش عمليات ببيانات كفاية لإسناد استهلاك المعالج خلال معظم فترة القياس.</key>
+	<string>No process has enough data to attribute CPU usage across most of the measurement.</string>
+	<key>مفيش عمليات قابلة للعرض في القراءة دي.</key>
+	<string>No processes available in this reading.</string>
+	<key>مفيش عملية في الخلفية فضلت مشغولة أكتر من {0} دقايق. بنراجع كل 5 دقايق طول ما متابعة حالة الجهاز شغالة.</key>
+	<string>No background process has stayed busy for over {0} minutes. Checked every 5 minutes while health watch is on.</string>
+	<key>مفيش عناصر اتنقلت</key>
+	<string>No items moved</string>
+	<key>مفيش عناصر في النتيجة دي</key>
+	<string>No items in this result</string>
+	<key>مفيش عناصر للمراجعة</key>
+	<string>No items to review</string>
+	<key>مفيش قراءات مراوح متاحة.</key>
+	<string>No fan readings available.</string>
+	<key>مفيش كاش في المسارات المدعومة، وممكن النسخة دي بتخزنه في مكان تاني.</key>
+	<string>No cache found in supported locations. This browser version may store it elsewhere.</string>
+	<key>مفيش متصفح مدعوم ظهر</key>
+	<string>No supported browser found</string>
+	<key>مفيش مشاكل قراءة اتسجلت.</key>
+	<string>No reading problems recorded.</string>
+	<key>مفيش ملفات شخصية قدرنا نتعرف عليها.</key>
+	<string>No profiles could be identified.</string>
+	<key>مفيش نتائج بالمواصفات دي</key>
+	<string>No results matching these filters</string>
+	<key>مفيش نتائج في النطاق اللي اتقرا</key>
+	<string>No results in the readable scope</string>
+	<key>مفيش نتائج معروضة</key>
+	<string>No results displayed</string>
+	<key>مفيش نتيجة فحص حالية. حدّث الفحص الأول.</key>
+	<string>No current scan result. Refresh the scan first.</string>
+	<key>مفيش نتيجة مؤكدة مسجلة؛ راجع العنصر قبل أي محاولة تانية.</key>
+	<string>No confirmed outcome recorded. Review the item before another attempt.</string>
+	<key>مفيش نتيجة مسجلة للعنصر؛ راجع مكانه قبل أي محاولة تانية.</key>
+	<string>No outcome recorded for this item. Review its location before another attempt.</string>
+	<key>مفيش نتيجة مكتملة للعرض.</key>
+	<string>No completed measurement to show.</string>
+	<key>مفيش نسخة باقية سليمة قدرنا نتحقق منها. النقل اتوقف لحماية الملف.</key>
+	<string>No valid surviving copy could be verified. Moving was blocked to protect the file.</string>
+	<key>مفيش نقل مؤكد قابل للاسترجاع للعنصر ده.</key>
+	<string>No confirmed restorable transfer for this item.</string>
+	<key>مفيش نقل ملفات مؤكد</key>
+	<string>No confirmed file move</string>
+	<key>مقارنة محتوى الملفات المؤهلة في المجلدات المختارة.</key>
+	<string>Comparing eligible file contents within selected folders.</string>
+	<key>مقاس خلال الفحص</key>
+	<string>Measured during scan</string>
+	<key>مقدرناش نؤكد النقل؛ التطبيق لسه في مكانه.</key>
+	<string>Move unconfirmed. The app remains in its original location.</string>
+	<key>مقدرناش نتأكد إن {0} وقف؛ ممكن يفضل شغال لحد تسجيل الخروج.</key>
+	<string>Could not confirm {0} stopped. It may remain active until logout.</string>
+	<key>مقدرناش نتحقق من نطاق الخدمة؛ الإيقاف متنفذش.</key>
+	<string>Could not verify service scope. No stop was performed.</string>
+	<key>مقدرناش نثبت إن الخدمة اتشالت من التسجيل؛ الإزالة متوقفة.</key>
+	<string>Could not verify service unregistration. Removal is blocked.</string>
+	<key>مقدرناش نثبت هوية العنصر في وجهة داخل السلة.</key>
+	<string>Could not verify the original item's identity at a destination inside Trash.</string>
+	<key>مقدرناش نحدد نفس ملف الخدمة في السلة. ممكن يكون اتنقل أو اتغير.</key>
+	<string>Could not identify the original service file in Trash. It may have moved or changed.</string>
+	<key>مقدرناش نحفظ سجل العملية، فالنقل متنفذش: </key>
+	<string>Could not save the operation checkpoint. No move occurred: </string>
+	<key>مقدرناش نختار اسم آمن في السلة.</key>
+	<string>Could not choose an unused safe Trash name.</string>
+	<key>مقدرناش نختار اسم جديد للاسترجاع.</key>
+	<string>Could not choose an unused restore name.</string>
+	<key>مقدرناش نراجع الخدمات كلها دلوقتي؛ النقل متوقف.</key>
+	<string>Could not review all services. Moving is blocked.</string>
+	<key>مقدرناش نراجع كل التطبيقات في نطاق الملكية؛ النقل اتوقف لحماية البيانات. </key>
+	<string>Could not review every app in the ownership scope. Moving is blocked to protect data. </string>
+	<key>مقدرناش نعرف مكان الملف بتاعها.</key>
+	<string>Could not read its executable path.</string>
+	<key>مقدرناش نفتح الإعدادات؛ افتح System Settings ثم General ثم Login Items يدويًا.</key>
+	<string>Could not open settings. Open System Settings, General, then Login Items manually.</string>
+	<key>مقدرناش نقرأ هوية العملية؛ حدّث القائمة وراجع من جديد.</key>
+	<string>Could not read process identity. Refresh and review again.</string>
+	<key>مقدرناش نقرأ هوية العملية؛ مش هنوقفها.</key>
+	<string>Could not read process identity. It will not be stopped.</string>
+	<key>مقدرناش نقرأ هوية كاملة للعملية؛ حدّث القائمة قبل أي طلب إغلاق.</key>
+	<string>Could not read a complete process identity. Refresh before requesting a quit.</string>
+	<key>مقدرناش نقرا إحدى النسختين. اختار ملفًا عاديًا وثابتًا وجرّب تاني.</key>
+	<string>Could not read a copy. Choose a stable regular file and try again.</string>
+	<key>مقدرناش نقرا السجل: </key>
+	<string>Could not read the record: </string>
+	<key>مقدرناش نقرا الملف</key>
+	<string>Could not read file</string>
+	<key>مقدرناش نقرا بيانات المسار: </key>
+	<string>Could not read path data: </string>
+	<key>مقدرناش نقرا سجل launchd، فحالة الإيقاف من الملف نفسه وممكن تكون مختلفة.</key>
+	<string>Could not read the launchd registry. Disabled state comes from the file and may differ from the live state.</string>
+	<key>مقدرناش نقرا مساحة القرص</key>
+	<string>Could not read disk capacity</string>
+	<key>مقدرناش نقرا مسار ال{0}؛ غالبًا محتاج إذن Full Disk Access، فالنتيجة مش معروفة.</key>
+	<string>Could not read the {0} path. Full Disk Access may be needed. Its contents remain unknown.</string>
+	<key>مقدرناش نقراه</key>
+	<string>Unreadable</string>
+	<key>مقدرناش نقراه، فمحتواه وحجمه مش معروفين. ده مش معناه إنه نضيف.</key>
+	<string>The folder could not be read. Its contents and size are unknown. This does not mean it is clean.</string>
+	<key>مقدرناش نقيس المجلد. راجع تفاصيل الفحص فوق.</key>
+	<string>Could not measure the folder. Review scan details above.</string>
+	<key>مقفول لأن المتصفح شغال</key>
+	<string>Locked because browser is running</string>
+	<key>مقفول من الأول. بيشتغل مع متابعة حالة الجهاز على القائمة المسموح بيها فقط، وبيبعت تنبيه بنتيجة كل محاولة. الاستهلاك العالي مش دليل أكيد على التعليق؛ الإيقاف ممكن يقطع مزامنة أو فهرسة جارية.</key>
+	<string>Off by default. Requires health watch, uses only the allowed list, and notifies after each attempt. High CPU use does not prove a hang. Stopping may interrupt syncing or indexing.</string>
+	<key>مقفول: </key>
+	<string>Locked: </string>
+	<key>مكان الملف اتغير أو مش في القائمة المسموح بيها.</key>
+	<string>Its path changed or is outside the allowed list.</string>
+	<key>مكان ملف الخدمة قبل طلب الصلاحية </key>
+	<string>Service-file location before authorization </string>
+	<key>مكتشف: {0} عنصر • محدد: {1} • خدمات مرتبطة: {2}</key>
+	<string>Detected: {0} items • Selected: {1} • Associated services: {2}</string>
+	<key>مكتملة</key>
+	<string>Complete</string>
+	<key>مكرر</key>
+	<string>duplicate</string>
+	<key>مكوّن تابع لبرنامج أو خدمة. اقفله من البرنامج الأصلي بدل إيقاف المكوّن لوحده.</key>
+	<string>An app or service component. Quit it from its parent app.</string>
+	<key>ملاحظات</key>
+	<string>Notes</string>
+	<key>ملاحظات {0}</key>
+	<string>{0} notes</string>
+	<key>ملخص الاختيار والمتخطّي مش متاح؛ الأرقام تخص السجلات المقروءة بس</key>
+	<string>Selection and skip summary unavailable. Counts cover readable records only.</string>
+	<key>ملخص العملية غير مقروء؛ السجلات الأصلية محفوظة.</key>
+	<string>Operation summary unreadable. Original records are preserved.</string>
+	<key>ملخص العملية مش متاح؛ راجع السجل قبل أي طلب تاني.</key>
+	<string>Operation summary unavailable. Review History before another request.</string>
+	<key>ملخص العملية موجود بالفعل؛ مش هنستبدله.</key>
+	<string>Operation summary already exists. It will not be replaced.</string>
+	<key>ملف</key>
+	<string>File</string>
+	<key>ملف profiles.ini تالف، فمش بنخمّن الملفات الشخصية.</key>
+	<string>profiles.ini corrupt. Profiles are not guessed.</string>
+	<key>ملف profiles.ini مش متاح، فمش بنخمّن الملفات الشخصية.</key>
+	<string>profiles.ini unavailable. Profiles are not guessed.</string>
+	<key>ملف أسماء الملفات الشخصية تالف، فبنعرض أسماء الفولدرات.</key>
+	<string>Profile-name index is corrupt. Folder names are shown instead.</string>
+	<key>ملف التحكم في المراوح مش موجود في النسخة دي.</key>
+	<string>The fan-control executable is missing from this build.</string>
+	<key>ملف التطبيق مش متاح.</key>
+	<string>App executable unavailable.</string>
+	<key>ملف الخدمة اتغيّر أثناء القراءة.</key>
+	<string>Service file changed while reading.</string>
+	<key>ملف الخدمة غير متاح للتجهيز من السجل.</key>
+	<string>Service file unavailable for recovery preparation from this record.</string>
+	<key>ملف الخدمة مستثنى.</key>
+	<string>Service file excluded.</string>
+	<key>ملف الخدمة مش مملوك للمدير بشكل آمن، أو رابط/مشترك أو محمي.</key>
+	<string>The service file is not securely root-owned, or is linked, shared, or protected.</string>
+	<key>ملف تالف أو مقدرناش نقراه</key>
+	<string>File corrupt or unreadable</string>
+	<key>ملف تثبيت — الاحتياج ليه مش معروف؛ اختاره يدويًا</key>
+	<string>Installer file — need is unknown. Select manually.</string>
+	<key>ملف تنفيذي بتستخدمه الخدمة </key>
+	<string>Executable used by service </string>
+	<key>ملف خدمة محمي؛ كمّل استرجاعه الفردي وخطوة فايندر أو صلاحية المدير حسب الحاجة. الاسترجاع مش بيعيد تشغيل الخدمة.</key>
+	<string>Protected service file. Complete individual recovery using Finder or administrator authorization as needed. Restoring does not restart the service.</string>
+	<key>ملف شخصي خارج المسار المعتاد ومش مدعوم: </key>
+	<string>External profile path is unsupported: </string>
+	<key>ملف شخصي مكرر في الفهرس؛ بنعرضه مرة واحدة: </key>
+	<string>Duplicate profile entry shown once: </string>
+	<key>ملف مهم جدًا ومحمي. Sweeply مش بينقله أبدًا.</key>
+	<string>A critical protected file. Sweeply never moves it.</string>
+	<key>ملفات التثبيت</key>
+	<string>Installers</string>
+	<key>ملفات التطبيق</key>
+	<string>App files</string>
+	<key>ملفات الخدمة اتغيرت قبل الإيقاف.</key>
+	<string>Service files changed before stopping.</string>
+	<key>ملفات الدعم والخدمات اللي ممكن تكون مرتبطة بتطبيق «</key>
+	<string>Support files and services possibly associated with “</string>
+	<key>ملفات النظام الزايدة</key>
+	<string>System Junk</string>
+	<key>ملفات بناء إكس كود</key>
+	<string>Xcode build files</string>
+	<key>ملفات خدمات بدء التشغيل للمستخدم والجهاز.</key>
+	<string>User and machine startup-service files.</string>
+	<key>ملفات كبيرة وقديمة</key>
+	<string>Large and Old Files</string>
+	<key>ملفات مؤقتة للمحاكيات</key>
+	<string>Temporary simulator files</string>
+	<key>ملفات مؤقتة هتحتاج تتبني تاني</key>
+	<string>Temporary files that will need rebuilding</string>
+	<key>ملفات مقدرناش نفهمها</key>
+	<string>Unrecognized files</string>
+	<key>ملفات مكررة</key>
+	<string>Duplicate files</string>
+	<key>ملقيناش تكرار في الفحص الحالي</key>
+	<string>No duplicates found in this scan</string>
+	<key>ملقيناش مجلد الكاش الافتراضي.</key>
+	<string>Default cache folder not found.</string>
+	<key>ملكية العنصر مش مطابقة لخطة إزالة التطبيق.</key>
+	<string>Item ownership does not match the app-removal plan.</string>
+	<key>ملكية مشتركة أو حماية أو تعذر إثبات الهوية؛ العنصر محفوظ.</key>
+	<string>Shared ownership, protection, or unverified identity. Preserved.</string>
+	<key>مليان</key>
+	<string>full</string>
+	<key>ممكن يحتوي سكربتات المستخدم؛ محفوظ.</key>
+	<string>May contain user scripts. Preserved.</string>
+	<key>ممكن يحتوي على مستندات أو مشاريع؛ محفوظ ومش متاح للنقل الجماعي.</key>
+	<string>May contain documents or projects. Preserved and excluded from batch removal.</string>
+	<key>من </key>
+	<string>of </string>
+	<key>من {0}</key>
+	<string>From {0}</string>
+	<key>من العمليات المقاسة: {0}، بمتوسط {1} في المية من نواة واحدة. ده مؤشر للمراجعة، مش إثبات إنها سبب البطء.</key>
+	<string>Measured process: {0}, averaging {1} percent of one core. This is evidence to review, not proof of the slowdown's cause.</string>
+	<key>موجود في مكانه المسجل بالسلة؛ هنراجع هويته تاني قبل الاسترجاع.</key>
+	<string>Present at the recorded Trash location. Identity is checked again before restoration.</string>
+	<key>مينفعش نكمّل</key>
+	<string>Cannot continue</string>
+	<key>نبدأ بمراجعة خفيفة ومحددة</key>
+	<string>Start with a focused review</string>
+	<key>نبّهني لما توصل</key>
+	<string>Notify when size reaches</string>
+	<key>نتائج التنظيف قديمة أو توقيتها غير مؤكد؛ افحص تاني قبل اتخاذ قرار.</key>
+	<string>Cleanup results are old or their timing is uncertain. Scan again before deciding.</string>
+	<key>نتيجة استرجاع الجلسة</key>
+	<string>Session restore result</string>
+	<key>نتيجة استرجاع الجلسة — اترجع: {0} · مترجعش: {1} · غير مؤكد: {2}</key>
+	<string>Session restore — restored: {0} · Not restored: {1} · Uncertain: {2}</string>
+	<key>نتيجة الإيقاف مش مؤكدة</key>
+	<string>Stop outcome uncertain</string>
+	<key>نتيجة الاسترجاع غير مؤكدة؛ راجع السجل والمسارين قبل إعادة المحاولة.</key>
+	<string>Restore outcome uncertain. Review History and both paths before retrying.</string>
+	<key>نتيجة العملية</key>
+	<string>Operation outcome</string>
+	<key>نتيجة الفحص المعروضة فوق مش محسوبة كدليل حالي، لأنها محفوظة أو نطاقها اتغيّر.</key>
+	<string>The scan above is saved or its scope changed, so it is not current evidence.</string>
+	<key>نتيجة النقل</key>
+	<string>Move result</string>
+	<key>نتيجة النقل غير مؤكدة</key>
+	<string>Move outcome uncertain</string>
+	<key>نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة.</key>
+	<string>Move outcome uncertain. Review Trash and History before retrying.</string>
+	<key>نتيجة النقل غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة. </key>
+	<string>Move outcome uncertain. Review Trash and History before retrying. </string>
+	<key>نتيجة جزئية</key>
+	<string>Partial result</string>
+	<key>نتيجة جزئية للعملية</key>
+	<string>Partial operation result</string>
+	<key>نتيجة سابقة من {0}، للعرض بس؛ المراجعة والنقل متوقفين لحد فحص جديد.</key>
+	<string>Previous result from {0}, for review only. Selection and moving are locked until a new scan.</string>
+	<key>نتيجة سابقة، مش متاحة للنقل</key>
+	<string>Previous result, unavailable to move</string>
+	<key>نتيجة سابقة؛ استنى الفحص الجديد</key>
+	<string>Previous result. Wait for the new scan</string>
+	<key>نتيجة قياس سابق؛ مش نتيجة القياس الجاري</key>
+	<string>Previous measurement, separate from the active measurement</string>
+	<key>نتيجة كل عنصر والاسترجاع المتاح من السلة</key>
+	<string>Per-file outcomes and available Trash recovery</string>
+	<key>نتيجة للقراءة بس</key>
+	<string>Read-only result</string>
+	<key>نتيجة محاولة الإيقاف: {0}</key>
+	<string>Stop attempt result: {0}</string>
+	<key>نتيجة محفوظة</key>
+	<string>Saved result</string>
+	<key>نتيجة مكتملة للمسارات المدعومة</key>
+	<string>Complete result for supported paths</string>
+	<key>نحدد المجلدات الأكبر بدل حذف كاش عشوائي.</key>
+	<string>Locate the largest folders before deciding which files to remove.</string>
+	<key>نحدد مصدر المساحة الأول</key>
+	<string>Identify where space is used first</string>
+	<key>نراجع التطبيق وملكية بواقيه</key>
+	<string>Review the app and leftover ownership</string>
+	<key>نراجع الكاش والسجلات وملفات التثبيت. إنت بتراجع الاختيار قبل أي نقل للسلة.</key>
+	<string>Review cache, logs, and installers. Confirm your choices before any move to Trash.</string>
+	<key>نراجع مصدر البرامج اللي بتبدأ لوحدها</key>
+	<string>Review automatic startup sources</string>
+	<key>نربط هدفك بالبيانات المتاحة وخطوات قابلة للمراجعة</key>
+	<string>Review available evidence and suggested steps</string>
+	<key>نسخ مؤقتة؛ راجع تأثير إزالتها قبل الاختيار</key>
+	<string>Temporary copies. Review the effect of removal before selecting.</string>
+	<key>نسخ متشابهه</key>
+	<string>similar copies</string>
+	<key>نسخ متطابقة من نفس الملف</key>
+	<string>Identical copies of the same file</string>
+	<key>نسختين</key>
+	<string>two copies</string>
+	<key>نطاق الفحص</key>
+	<string>Scan scope</string>
+	<key>نظرة عامة</key>
+	<string>Overview</string>
+	<key>نفّذ خطوة مناسبة ثم أعد القياس بنفس المدة. اختلاف المهام يؤثر على المقارنة.</key>
+	<string>Make a relevant change, then measure again for the same duration. Different tasks affect the comparison.</string>
+	<key>نقارن المحتوى ونحافظ على نسخة سليمة</key>
+	<string>Compare contents and preserve a verified copy</string>
+	<key>نقل الملف لمجلد الاسترجاع اتأكد بهويته ومحتواه. استرجاعه محتاج تفويض المدير، والخدمة هتفضل متوقفة.</key>
+	<string>File identity and contents confirm the move to the recovery folder. Restoring requires administrator authorization. The service stays stopped.</string>
+	<key>نقل للسلة ضمن العناصر المسجلة</key>
+	<string>Moved to Trash within recorded items</string>
+	<key>نقل ملف الخدمة ما اتأكدش؛ سيبنا باقي الملفات والتطبيق في مكانهم.</key>
+	<string>Service-file move unconfirmed. Remaining files and the app were left in place.</string>
+	<key>نقيس الحمل قبل اقتراح تنظيف</key>
+	<string>Measure load before suggesting cleanup</string>
+	<key>نهاية العملية مش مسجلة؛ ممكن تكون لسه شغالة أو اتقطعت. راجع تفاصيل الملفات ومكانها قبل إعادة المحاولة.</key>
+	<string>No completion checkpoint recorded. The operation may still be running or may have been interrupted. Review file details and locations before retrying.</string>
+	<key>نهاية عملية النقل مش مسجلة؛ راجع حالة الملفات الأول. الاسترجاع الجماعي مش هيعيد محاولة غير محسومة.</key>
+	<string>No transfer completion recorded. Review file states first. Batch restore cannot retry uncertain operations.</string>
+	<key>نوع العملية اتغير قبل التنفيذ.</key>
+	<string>Process type changed before execution.</string>
+	<key>هنراجع سجل وهوية كل ملف وقت التنفيذ. لو الاسم موجود، الملف العادي يرجع باسم مختلف من غير استبدال. رجوع ملف خدمة مش بيشغّلها تاني. تقدر توقف بدء الملفات التالية؛ الملف الجاري ممكن يكمّل.</key>
+	<string>Each file's journal and identity are checked at execution. Ordinary files get a different name if the destination exists. Restoring a service file does not start the service. You can stop subsequent files; the current file may finish.</string>
+	<key>هنعرض التطبيق والملفات اللي قدرنا نربطها بيه للمراجعة. الملفات المشتركة أو غير المؤكدة مش بنقترح إزالتها. تطبيقات آبل مش بتظهر هنا.</key>
+	<string>Review the app and files with verified associations. Shared and unverified files are preserved. Apple apps are excluded.</string>
+	<key>هنوقف بعد العنصر الجاري</key>
+	<string>Stopping after the current item</string>
+	<key>هوية الخدمة غير صالحة أو محمية.</key>
+	<string>Invalid or protected service identity.</string>
+	<key>هوية العملية أو مالكها أو مسارها اتغير قبل التنفيذ.</key>
+	<string>Process identity, owner, or path changed before execution.</string>
+	<key>هوية العملية أو مالكها أو مسارها اتغير؛ حدّث القائمة وراجع من جديد.</key>
+	<string>Process identity, owner, or path changed. Refresh and review again.</string>
+	<key>هوية العملية مش مقروءة حاليًا؛ الإغلاق غير متاح لحد تحديث سليم.</key>
+	<string>Process identity is unreadable. Closing is unavailable until a valid refresh.</string>
+	<key>هوية العنصر أو السلة اتغيرت، أو النقل بين وحدتين؛ النقل متوقف.</key>
+	<string>Item or Trash identity changed, or the move crosses volumes. Moving is blocked.</string>
+	<key>هوية المالك ناقصة.</key>
+	<string>Owner identity is incomplete.</string>
+	<key>هوية المستخدم غير متطابقة.</key>
+	<string>User identity mismatch.</string>
+	<key>هوية الملف التنفيذي مش مؤكدة.</key>
+	<string>Executable identity unverified.</string>
+	<key>هوية تطبيق آخر اتغيرت أثناء مراجعة ملكية الخدمة؛ النقل متوقف.</key>
+	<string>Another app's identity changed during ownership review. Moving is blocked.</string>
+	<key>هوية تطبيق ناقصة أو غير صالحة</key>
+	<string>Incomplete or invalid app identity</string>
+	<key>هوية عملية الخدمة مش مؤكدة؛ الإيقاف متنفذش.</key>
+	<string>Service-process identity unverified. No stop was performed.</string>
+	<key>هوية ملف الخدمة اتغيّرت.</key>
+	<string>Service-file identity changed.</string>
+	<key>هوية وجهة السلة مختلفة عن العنصر المراجع؛ الاسترجاع التلقائي متوقف.</key>
+	<string>Trash destination identity differs from the reviewed item. Automatic restoration is blocked.</string>
+	<key>هيتوقف ويتلغى تسجيله قبل نقل أي ملف مرتبط. استرجاع الملف مش بيعيد تشغيل الخدمة تلقائيًا.</key>
+	<string>The service will be stopped and unregistered before any associated file moves. Restoring the file does not restart the service.</string>
+	<key>واقفة</key>
+	<string>Stopped</string>
+	<key>واي فاي</key>
+	<string>Wi-Fi</string>
+	<key>وجهة النقل مستثناة.</key>
+	<string>Move destination excluded.</string>
+	<key>وصل تنبيه ضغط ذاكرة من النظام؛ راجع تبويب الذاكرة في مراقب النشاط والبرامج المفتوحة قبل اقتراح تنظيف.</key>
+	<string>macOS reported memory pressure. Review Activity Monitor's Memory tab and open apps before suggesting cleanup.</string>
+	<key>وصل تنبيه ضغط ذاكرة. راجع الذاكرة والعمليات في مراقب النشاط، واحفظ شغلك قبل إغلاق برنامج مش محتاجه؛ مش هنفضّي الذاكرة تلقائيًا.</key>
+	<string>Memory pressure was reported. Review memory and processes in Activity Monitor. Save work before quitting an unneeded app. Memory is not cleared automatically.</string>
+	<key>وصلنا لحد الفحص قبل قياس كل العناصر؛ النتيجة جزئية.</key>
+	<string>Scan limit reached before all items were measured. Results are partial.</string>
+	<key>وصلنا لحد الفحص قبل قياس كل حاجة، فالأحجام أقل من الحقيقة.</key>
+	<string>The scan stopped at its limit before everything was measured. Sizes may be understated.</string>
+	<key>وصلنا لحد الفحص قبل قياس كل حاجة؛ العناصر اللي ماتقاستش مش متاحة للمراجعة.</key>
+	<string>The scan limit was reached before everything was measured. Unmeasured items cannot be selected.</string>
+	<key>وصلنا لحد الملفات الشخصية؛ الملفات الباقية ماتراجعتش.</key>
+	<string>Profile limit reached. Remaining profiles were not reviewed.</string>
+	<key>وصلنا لحد قراءة البيانات؛ الباقي مش معروف: </key>
+	<string>Data-reading limit reached. The remainder is unknown: </string>
+	<key>وصلنا لحد قراءة فهرس الملفات الشخصية؛ الباقي مش معروف.</key>
+	<string>Profile-index reading limit reached. The remainder is unknown.</string>
+	<key>وقت الفحص</key>
+	<string>Scan time</string>
+	<key>وقت المعالج الكلي</key>
+	<string>Total CPU time</string>
+	<key>وقت المقارنة فات؛ اعمل قياس أول جديد قبل المقارنة.</key>
+	<string>The comparison window expired. Take a new baseline measurement.</string>
+	<key>يدوي</key>
+	<string>Manual</string>
+	<key>يربط هدفك بالبيانات المتاحة، ويقولك إيه اللي لسه محتاج قياس</key>
+	<string>Connects your goal to available evidence and identifies what still needs measuring</string>
+	<key>يوم</key>
+	<string>One day</string>
+	<key>يومين</key>
+	<string>Two days</string>
+</dict>
+</plist>

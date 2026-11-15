@@ -26,14 +26,14 @@ struct SweeplyApp: App {
                     AutoScanner.shared.start(model: model)
                     model.startBackgroundWork()
                 }
-                .environment(\.layoutDirection, .rightToLeft)
+                .modifier(AppLanguageEnvironment())
                 .frame(minWidth: 1000, minHeight: 660)
         }
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands { ResidentAppCommands() }
 
         MenuBarExtra(isInserted: $menuBarEnabled) {
-            MenuBarView().environmentObject(model)
+            MenuBarView().environmentObject(model).modifier(AppLanguageEnvironment())
         } label: {
             MenuBarLabel(watcher: model.watcher)
                 .task {
@@ -44,7 +44,7 @@ struct SweeplyApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView().environmentObject(model)
+            SettingsView().environmentObject(model).modifier(AppLanguageEnvironment())
         }
     }
 }

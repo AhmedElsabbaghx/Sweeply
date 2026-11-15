@@ -21,18 +21,18 @@ struct SavedResultActionBar: View {
 
     private var explanation: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Label("الاختيار مقفول لحد فحص جديد", systemImage: "lock.circle")
+            Label(AppLanguage.text("الاختيار مقفول لحد فحص جديد", "Selection is locked until a new scan"), systemImage: "lock.circle")
                 .font(.headline)
-            Text("دي نتيجة محفوظة والملفات ممكن تكون اتغيّرت. بعد الفحص تقدر تراجع العناصر المتاحة وتختار؛ مفيش نقل تلقائي للسلة.")
+            Text(AppLanguage.text("دي نتيجة محفوظة والملفات ممكن تكون اتغيّرت. بعد الفحص تقدر تراجع العناصر المتاحة وتختار؛ مفيش نقل تلقائي للسلة.", "These are saved results and files may have changed. Scan again, then review and select available items. Nothing is moved automatically."))
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
 
     private var rescanButton: some View {
         Button(action: rescan) {
-            Label("افحص من جديد عشان تختار", systemImage: "arrow.clockwise")
+            Label(AppLanguage.text("افحص من جديد عشان تختار", "Scan again to select"), systemImage: "arrow.clockwise")
         }
         .buttonStyle(.borderedProminent).controlSize(.large)
-        .accessibilityHint("بيبدأ فحص جديد فقط، من غير اختيار أو نقل ملفات تلقائيًا.")
+        .accessibilityHint(AppLanguage.text("بيبدأ فحص جديد فقط، من غير اختيار أو نقل ملفات تلقائيًا.", "Starts a new scan without selecting or moving files automatically."))
     }
 }
