@@ -40,7 +40,7 @@ func stoppable(_ r: (KnownProcess?, RunawayAction)) -> Bool { r.1 == .stoppable 
 check(stoppable(RunawayClassifier.classify(name: "appstoreagent", facts: facts(appStorePath))), "own allowlisted helper is stoppable")
 check(!stoppable(RunawayClassifier.classify(name: "appstoreagent", facts: facts("/Users/x/Downloads/appstoreagent"))), "spoofed name is not stoppable")
 if case let .explainOnly(reason, _) = RunawayClassifier.classify(name: "appstoreagent", facts: facts("/Users/x/appstoreagent")).1 {
-    check(reason.contains("مكانها مختلف") || reason.contains("another place"), "spoof explains the different place")
+    check(reason.localized().contains("مكانها مختلف") || reason.localized().contains("another place"), "spoof explains the different place")
 } else { check(false, "spoof explains the different place") }
 check(RunawayClassifier.classify(name: "appstoreagent", facts: facts("/Users/x/appstoreagent")).0 == nil, "spoof gets no trusted description")
 check(!stoppable(RunawayClassifier.classify(name: "appstoreagent", facts: facts(appStorePath, uid: 0))), "root process explain only")
@@ -320,10 +320,13 @@ check(log.list().count == 2, "an unreadable record is skipped, not fatal")
 try? FileManager.default.removeItem(at: logDir)
 
 // MARK: Text
-check(!RunawayText.english, "text is Arabic by default, like the rest of the app")
-check(RunawayText.t("ع", "e") == "ع", "Arabic chosen without the QA argument")
+let englishRequested = CommandLine.arguments.dropFirst().elementsEqual(["-runawayLanguage", "en"])
+check(RunawayText.english == englishRequested, "Arabic by default; English when selected")
+check(RunawayText.t("ع", "e") == (englishRequested ? "e" : "ع"), "process labels use the selected language")
 check(RunawayText.duration(600).contains("10"), "duration text")
-check(RunawayText.duration(20) == "أقل من دقيقة" && RunawayText.cpuTime(5) == "أقل من دقيقة", "under a minute is not shown as 0")
+let underAMinute = englishRequested ? "under a minute" : "أقل من دقيقة"
+check(RunawayText.duration(20) == underAMinute && RunawayText.cpuTime(5) == underAMinute,
+      "under a minute uses the selected language and is not shown as zero")
 check(RunawayMonitor.displayName("background-helper-with-a-delibe", path: "/x/background-helper-with-a-deliberately-long-name")
       == "background-helper-with-a-deliberately-long-name", "a cut kernel name shows in full from its path")
 check(RunawayMonitor.displayName("bird", path: "/x/other") == "bird", "a different path never renames the process")

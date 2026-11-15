@@ -5,9 +5,11 @@ import AppKit
 
 struct MenuBarLabel: View {
     @ObservedObject var watcher: HealthWatcher
+    @AppStorage(RunawayText.languageKey) private var statusLanguage = "ar"
+
     var body: some View {
         Image(systemName: watcher.issues.isEmpty ? "sparkles" : "exclamationmark.triangle.fill")
-            .accessibilityLabel(watcher.issues.first?.title ?? "Sweeply")
+            .accessibilityLabel(watcher.issues.first?.localizedTitle(english: statusLanguage == "en") ?? "Sweeply")
     }
 }
 
@@ -17,17 +19,24 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(RunawayText.languageKey) private var statusLanguage = "ar"
     @State private var detail: PanelDetail?
     @State private var battery = BatteryInfo.status()
     @State private var batteryHealth: BatteryHealth?
     @AccessibilityFocusState private var detailFocused: Bool
     @FocusState private var closeFocused: Bool
+    private var statusEnglish: Bool { statusLanguage == "en" }
+
+    private func detailTitle(_ item: PanelDetail) -> String {
+        item == .status && statusEnglish ? "Device status" : item.title
+    }
+
     private let batteryTicks = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(spacing: 12) {
             header
-            PanelIssues(watcher: model.watcher) { showDetail(.status) }
+            PanelIssues(watcher: model.watcher, english: statusEnglish) { showDetail(.status) }
             RunawayPanelRow(monitor: model.watcher.runaway) { open(.monitor) }
             HStack(spacing: 10) {
                 detailButton(.cpu) {
@@ -92,7 +101,7 @@ struct MenuBarView: View {
             LogoMark(size: 28).accessibilityHidden(true)
             Text("Sweeply").font(.system(.headline, design: .rounded))
             Spacer()
-            detailButton(.status) { PanelStatus(watcher: model.watcher) }
+            detailButton(.status) { PanelStatus(watcher: model.watcher, english: statusEnglish) }
         }
     }
 
@@ -130,7 +139,7 @@ struct MenuBarView: View {
     private func detailButton<Content: View>(_ item: PanelDetail, @ViewBuilder content: () -> Content) -> some View {
         Button { showDetail(item) } label: { content().contentShape(Rectangle()) }
             .buttonStyle(.plain)
-            .help("اعرض تفاصيل \(item.title)")
+            .help(item == .status && statusEnglish ? "Show device status" : "اعرض تفاصيل \(item.title)")
     }
 
     private func showDetail(_ item: PanelDetail?) {
@@ -145,13 +154,22 @@ struct MenuBarView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label(item.title, systemImage: item.icon)
+                    Label(detailTitle(item), systemImage: item.icon)
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($detailFocused)
                     Spacer()
+                    if item == .status {
+                        Picker(statusEnglish ? "Status language" : "لغة حالة الجهاز", selection: $statusLanguage) {
+                            Text("العربية").tag("ar")
+                            Text("English").tag("en")
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
                     Button { showDetail(nil) } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("اقفل التفاصيل")
+                        .accessibilityLabel(item == .status && statusEnglish ? "Close details" : "اقفل التفاصيل")
                         .focused($closeFocused)
                         .keyboardShortcut(.cancelAction)
                 }
@@ -168,6 +186,7 @@ struct MenuBarView: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.glassEdge).allowsHitTesting(false))
             .shadow(color: .black.opacity(0.26), radius: 14, y: 5)
+            .environment(\.layoutDirection, item == .status && statusEnglish ? .leftToRight : .rightToLeft)
             .accessibilityAddTraits(.isModal)
             .onAppear { closeFocused = true; detailFocused = true }
         }
@@ -184,13 +203,13 @@ struct MenuBarView: View {
         switch item {
         case .status:
             if model.watcher.issues.isEmpty {
-                Text("متابعة الحالة مفيهاش تنبيهات دلوقتي.").font(.callout)
+                Text(statusEnglish ? "No device alerts right now." : "متابعة الحالة مفيهاش تنبيهات دلوقتي.").font(.callout)
             }
             ForEach(model.watcher.issues) { issue in
-                Text(issue.title).font(.callout.weight(.semibold))
-                Text(issue.detail).font(.caption).foregroundStyle(.secondary)
+                Text(issue.localizedTitle(english: statusEnglish)).font(.callout.weight(.semibold))
+                Text(issue.localizedDetail(english: statusEnglish)).font(.caption).foregroundStyle(.secondary)
                 if let processName = issue.processName {
-                    HealthProcessStopControl(processName: processName, monitor: model.watcher.runaway)
+                    HealthProcessStopControl(processName: processName, monitor: model.watcher.runaway, english: statusEnglish)
                 }
             }
         case .cpu:
@@ -328,9 +347,11 @@ private enum PanelDetail {
 
 private struct PanelStatus: View {
     @ObservedObject var watcher: HealthWatcher
+    let english: Bool
     var body: some View {
         let clear = watcher.issues.isEmpty
-        Label(clear ? "كله تمام" : "محتاج نظرة", systemImage: clear ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+        let title = english ? (clear ? "All clear" : "Needs attention") : (clear ? "كله تمام" : "محتاج نظرة")
+        Label(title, systemImage: clear ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
             .font(.caption.weight(.medium))
             .foregroundStyle(clear ? Theme.accent : Theme.warningText)
             .padding(.horizontal, 9).padding(.vertical, 4)
@@ -383,17 +404,19 @@ private struct PanelBattery: View {
 
 private struct PanelIssues: View {
     @ObservedObject var watcher: HealthWatcher
+    let english: Bool
     let showDetails: () -> Void
     var body: some View {
         ForEach(watcher.issues.filter { $0.kind != .restart }.prefix(3)) { issue in
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(issue.title).font(.callout.weight(.semibold))
-                    Text(issue.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(issue.localizedTitle(english: english)).font(.callout.weight(.semibold))
+                    Text(issue.localizedDetail(english: english)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
-                Button("شوف", action: showDetails)
+                Button(english ? "View" : "شوف", action: showDetails)
             }
+            .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
             .padding(10)
             .glass(radius: 14, tint: Theme.warningText)
         }
@@ -521,6 +544,7 @@ private struct TestAlarmRow: View {
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage(RunawayText.languageKey) private var statusLanguage = "ar"
     @AppStorage(Prefs.menuBar) private var menuBar = true
     @AppStorage(Prefs.autoScan) private var autoScan = true
     @AppStorage(Prefs.autoScanHours) private var hours = 24
@@ -530,6 +554,14 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("لغة حالة الجهاز") {
+                Picker("اللغة", selection: $statusLanguage) {
+                    Text("العربية").tag("ar")
+                    Text("English").tag("en")
+                }
+                Text("الاختيار بيغيّر تنبيهات حالة الجهاز ونصوص إيقاف العمليات.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("استثناءات الفحص") { ScanExclusionsView() }
             Section("شريط القوائم") {
                 Toggle("اعرض Sweeply في شريط القوائم", isOn: $menuBar)

@@ -203,46 +203,46 @@ struct ProcessFacts: Sendable, Equatable {
 
 enum RunawayAction: Sendable, Equatable {
     case stoppable
-    case explainOnly(reason: String, advice: String)
+    case explainOnly(reason: RunawayCopy, advice: RunawayCopy)
 }
 
 enum RunawayClassifier {
     static func classify(name: String, facts: ProcessFacts, catalog: [KnownProcess] = RunawayCatalog.entries,
                          roots: [String] = RunawayCatalog.allowedRoots) -> (KnownProcess?, RunawayAction) {
         let known = RunawayCatalog.entry(forPath: facts.path, catalog: catalog, roots: roots)
-        let monitor = RunawayText.t("افتحه في Activity Monitor وشوف بيعمل إيه، أو اعمل ريستارت للجهاز.",
+        let monitor = RunawayCopy("افتحه في Activity Monitor وشوف بيعمل إيه، أو اعمل ريستارت للجهاز.",
                                     "Look at it in Activity Monitor, or restart the Mac.")
         if facts.isSweeply {
-            return (nil, .explainOnly(reason: RunawayText.t("دي عملية Sweeply نفسه.", "This is Sweeply itself."),
-                                      advice: RunawayText.t("اقفل Sweeply وافتحه تاني.", "Quit and reopen Sweeply.")))
+            return (nil, .explainOnly(reason: RunawayCopy("دي عملية Sweeply نفسه.", "This is Sweeply itself."),
+                                      advice: RunawayCopy("اقفل Sweeply وافتحه تاني.", "Quit and reopen Sweeply.")))
         }
         if RunawayRules.neverStop.contains(name) {
-            return (known, .explainOnly(reason: RunawayText.t("عملية أساسية في النظام، وقفها يقفل الجلسة.",
+            return (known, .explainOnly(reason: RunawayCopy("عملية أساسية في النظام، وقفها يقفل الجلسة.",
                                                               "A core system process; stopping it ends your session."),
-                                        advice: RunawayText.t("اعمل ريستارت للجهاز وقت ما تفضى.", "Restart the Mac when you can.")))
+                                        advice: RunawayCopy("اعمل ريستارت للجهاز وقت ما تفضى.", "Restart the Mac when you can.")))
         }
         if facts.isUserFacingApp {
-            return (nil, .explainOnly(reason: RunawayText.t("ده برنامج انت فاتحه.", "This is an app you opened."),
-                                      advice: RunawayText.t("احفظ شغلك واقفله من البرنامج نفسه.", "Save your work and quit it from the app.")))
+            return (nil, .explainOnly(reason: RunawayCopy("ده برنامج انت فاتحه.", "This is an app you opened."),
+                                      advice: RunawayCopy("احفظ شغلك واقفله من البرنامج نفسه.", "Save your work and quit it from the app.")))
         }
         guard facts.path != nil else {
-            return (nil, .explainOnly(reason: RunawayText.t("مقدرناش نعرف مكان الملف بتاعها.", "Its executable path could not be read."),
+            return (nil, .explainOnly(reason: RunawayCopy("مقدرناش نعرف مكان الملف بتاعها.", "Its executable path could not be read."),
                                       advice: monitor))
         }
         guard let known else {
             if RunawayCatalog.entry(named: name, catalog: catalog) != nil {
-                return (nil, .explainOnly(reason: RunawayText.t("اسمها زي عملية نظام، لكن مكانها مختلف، فمش هنوقفها.",
+                return (nil, .explainOnly(reason: RunawayCopy("اسمها زي عملية نظام، لكن مكانها مختلف، فمش هنوقفها.",
                                                                 "It has a system process's name but runs from another place, so it is not stopped."),
                                           advice: monitor))
             }
-            return (nil, .explainOnly(reason: RunawayText.t("مش من العمليات اللي نعرف إن النظام بيرجّعها لوحده.",
+            return (nil, .explainOnly(reason: RunawayCopy("مش من العمليات اللي نعرف إن النظام بيرجّعها لوحده.",
                                                             "Not one of the helpers macOS is known to relaunch on its own."),
                                       advice: monitor))
         }
         guard let uid = facts.uid, uid == facts.currentUID, uid != 0 else {
-            return (known, .explainOnly(reason: RunawayText.t("شغالة بصلاحيات النظام، وSweeply مش بيوقف حاجة بصلاحيات أعلى منه.",
+            return (known, .explainOnly(reason: RunawayCopy("شغالة بصلاحيات النظام، وSweeply مش بيوقف حاجة بصلاحيات أعلى منه.",
                                                               "It runs with system rights; Sweeply never stops anything above its own rights."),
-                                        advice: RunawayText.t("غالبًا ريستارت للجهاز هيحلها.", "A restart usually fixes it.")))
+                                        advice: RunawayCopy("غالبًا ريستارت للجهاز هيحلها.", "A restart usually fixes it.")))
         }
         return (known, .stoppable)
     }
@@ -351,7 +351,8 @@ enum RunawayOutcome: String, Codable, Sendable {
 
 struct RunawayStopResult: Sendable, Equatable {
     let outcome: RunawayOutcome
-    let detail: String
+    let copy: RunawayCopy
+    var detail: String { copy.localized() }
     /// Share of one core after a relaunch, when one was measured.
     var shareAfter: Double? = nil
 }
@@ -389,25 +390,25 @@ enum RunawayStopper {
                      roots: [String] = RunawayCatalog.allowedRoots) async -> RunawayStopResult {
         guard let info = system.info(target.pid) else {
             if system.isAbsent(target.pid) {
-                return .init(outcome: .gone, detail: RunawayText.t("العملية كانت قفلت لوحدها قبل الإيقاف.", "It had already exited."))
+                return .init(outcome: .gone, copy: RunawayCopy("العملية كانت قفلت لوحدها قبل الإيقاف.", "It had already exited."))
             }
-            return refuse(RunawayText.t("مقدرناش نقرأ هوية العملية؛ مش هنوقفها.", "Its identity could not be read; it will not be stopped."))
+            return refuse(RunawayCopy("مقدرناش نقرأ هوية العملية؛ مش هنوقفها.", "Its identity could not be read; it will not be stopped."))
         }
         guard info.startSeconds == target.startSeconds, info.startMicroseconds == target.startMicroseconds else {
-            return refuse(RunawayText.t("رقم العملية بقى لبرنامج تاني، فمش هنقفل حاجة.", "The process ID now belongs to another program."))
+            return refuse(RunawayCopy("رقم العملية بقى لبرنامج تاني، فمش هنقفل حاجة.", "The process ID now belongs to another program."))
         }
         let path = system.path(target.pid)
         guard let path, path == target.path, RunawayCatalog.entry(forPath: path, catalog: catalog, roots: roots) != nil else {
-            return refuse(RunawayText.t("مكان الملف اتغير أو مش في القائمة المسموح بيها.", "Its path changed or is not on the allowed list."))
+            return refuse(RunawayCopy("مكان الملف اتغير أو مش في القائمة المسموح بيها.", "Its path changed or is not on the allowed list."))
         }
         guard !RunawayRules.neverStop.contains(target.name), target.pid != system.ownPID, target.pid > 1 else {
-            return refuse(RunawayText.t("عملية محمية.", "A protected process."))
+            return refuse(RunawayCopy("عملية محمية.", "A protected process."))
         }
         guard info.uid == system.currentUID, info.uid != 0 else {
-            return refuse(RunawayText.t("مش تبع حسابك، فمش هنوقفها.", "It does not belong to your account."))
+            return refuse(RunawayCopy("مش تبع حسابك، فمش هنوقفها.", "It does not belong to your account."))
         }
         guard !userFacing else {
-            return refuse(RunawayText.t("ده برنامج مفتوح قدامك.", "It is an app you have open."))
+            return refuse(RunawayCopy("ده برنامج مفتوح قدامك.", "It is an app you have open."))
         }
 
         // Existing same-path siblings must never count as a replacement for this target.
@@ -415,20 +416,20 @@ enum RunawayStopper {
             system.info(pid).map { ProcessInspector.identity(pid: pid, info: $0) }
         })
         guard await system.permitsStop(target) else {
-            return refuse(RunawayText.t("شروط الإيقاف اتغيرت قبل التنفيذ.", "The stop conditions changed before execution."))
+            return refuse(RunawayCopy("شروط الإيقاف اتغيرت قبل التنفيذ.", "The stop conditions changed before execution."))
         }
         // Repeat after the async main-thread gate and sibling enumeration, with no suspension before kill.
         guard let final = system.info(target.pid), final.startSeconds == target.startSeconds,
               final.startMicroseconds == target.startMicroseconds,
               final.uid == system.currentUID, final.uid != 0,
               system.path(target.pid) == target.path else {
-            return refuse(RunawayText.t("هوية العملية أو مالكها أو مسارها اتغير قبل التنفيذ.",
+            return refuse(RunawayCopy("هوية العملية أو مالكها أو مسارها اتغير قبل التنفيذ.",
                                        "The process identity, owner or path changed before execution."))
         }
         if system.signal(target.pid, SIGTERM) != 0 {
             let code = errno
-            if code == ESRCH { return .init(outcome: .gone, detail: RunawayText.t("كانت قفلت لوحدها.", "It had already exited.")) }
-            return .init(outcome: .failed, detail: String(cString: strerror(code)))
+            if code == ESRCH { return .init(outcome: .gone, copy: RunawayCopy("كانت قفلت لوحدها.", "It had already exited.")) }
+            return .init(outcome: .failed, copy: RunawayCopy(String(cString: strerror(code))))
         }
 
         // Wait for it to leave. No SIGKILL: a helper that ignores a polite request stays as it is.
@@ -441,13 +442,13 @@ enum RunawayStopper {
         }
         if let now = system.info(target.pid), now.startSeconds == target.startSeconds,
            now.startMicroseconds == target.startMicroseconds {
-            return .init(outcome: .didNotExit, detail: RunawayText.t("طلبنا منها تقفل بهدوء ومردتش. ريستارت للجهاز هيحلها.",
+            return .init(outcome: .didNotExit, copy: RunawayCopy("طلبنا منها تقفل بهدوء ومردتش. ريستارت للجهاز هيحلها.",
                                                                        "It was asked to quit and did not. A restart will clear it."))
         }
 
         if system.info(target.pid) == nil && !system.isAbsent(target.pid) {
             return .init(outcome: .unverified,
-                         detail: RunawayText.t("بعتنا طلب الإيقاف، لكن تعذّر التأكد إن العملية خرجت؛ النتيجة مش مؤكدة.",
+                         copy: RunawayCopy("بعتنا طلب الإيقاف، لكن تعذّر التأكد إن العملية خرجت؛ النتيجة مش مؤكدة.",
                                                "The stop request was sent, but exit could not be confirmed."))
         }
         await system.sleep(RunawayRules.relaunchWait)
@@ -458,7 +459,7 @@ enum RunawayStopper {
             return pid != target.pid || info.startSeconds != target.startSeconds || info.startMicroseconds != target.startMicroseconds
         }
         guard !relaunched.isEmpty else {
-            return .init(outcome: .gone, detail: RunawayText.t("macOS هيشغّلها تاني لوحده لما يحتاجها.",
+            return .init(outcome: .gone, copy: RunawayCopy("macOS هيشغّلها تاني لوحده لما يحتاجها.",
                                                                  "macOS will start it again when it is needed."))
         }
         // Measure every relaunched copy over a short window; the busiest one decides.
@@ -483,20 +484,20 @@ enum RunawayStopper {
         }
         guard measured > 0, measured == first.count else {
             return .init(outcome: .unverified,
-                         detail: RunawayText.t("الأصلية قفلت، لكن قراءة النسخة الجديدة اتقطعت أو هويتها اتغيرت؛ مش هنقول إنها هديت.",
+                         copy: RunawayCopy("الأصلية قفلت، لكن قراءة النسخة الجديدة اتقطعت أو هويتها اتغيرت؛ مش هنقول إنها هديت.",
                                                "The original exited, but the replacement could not be measured consistently; calm is not confirmed."))
         }
         let percent = Int((busiest * 100).rounded())
         if busiest >= RunawayRules.cpuThreshold {
-            return .init(outcome: .stillBusy, detail: RunawayText.t("رجعت بتستهلك \(percent)٪ من نواة. اعمل ريستارت للجهاز.",
+            return .init(outcome: .stillBusy, copy: RunawayCopy("رجعت بتستهلك \(percent)٪ من نواة. اعمل ريستارت للجهاز.",
                                                                       "It came back using \(percent)% of a core. Restart the Mac."),
                          shareAfter: busiest)
         }
-        return .init(outcome: .calm, detail: RunawayText.t("رجعت باستهلاك \(percent)٪ من نواة.", "It came back using \(percent)% of a core."),
+        return .init(outcome: .calm, copy: RunawayCopy("رجعت باستهلاك \(percent)٪ من نواة.", "It came back using \(percent)% of a core."),
                      shareAfter: busiest)
     }
 
-    private static func refuse(_ detail: String) -> RunawayStopResult { .init(outcome: .refused, detail: detail) }
+    private static func refuse(_ copy: RunawayCopy) -> RunawayStopResult { .init(outcome: .refused, copy: copy) }
 
     /// Processes whose executable is exactly this path.
     static func pids(matching path: String) -> [Int32] {
@@ -672,7 +673,10 @@ final class RunawayMonitor: ObservableObject {
         do { try await Task.detached { try log.append(record) }.value }
         catch {
             result = RunawayStopResult(outcome: result.outcome,
-                                       detail: result.detail + "\n" + RunawayText.t("مقدرناش نسجل العملية في السجل.", "The result could not be saved to the log."),
+                                       copy: RunawayCopy(
+                                           result.copy.arabic + "\nمقدرناش نسجل العملية في السجل.",
+                                           result.copy.english + "\nThe result could not be saved to the log."
+                                       ),
                                        shareAfter: result.shareAfter)
         }
         results[process.id] = result
@@ -693,9 +697,23 @@ final class RunawayMonitor: ObservableObject {
 
 // MARK: - Text
 
+struct RunawayCopy: Sendable, Equatable, ExpressibleByStringLiteral {
+    let arabic: String
+    let english: String
+
+    init(_ arabic: String, _ english: String) {
+        self.arabic = arabic
+        self.english = english
+    }
+
+    init(_ shared: String) { self.init(shared, shared) }
+    init(stringLiteral value: String) { self.init(value) }
+
+    func localized(english: Bool = RunawayText.english) -> String { english ? self.english : arabic }
+}
+
 enum RunawayText {
-    /// The rest of Sweeply is Arabic only, so this is too. English is kept ready for when the app gets a
-    /// language setting; until then it shows only with the launch argument `-runawayLanguage en` (for QA).
+    /// Shared by the status card and the process-stop controls.
     static let languageKey = "runawayLanguage"
     static var english: Bool { UserDefaults.standard.string(forKey: languageKey) == "en" }
 

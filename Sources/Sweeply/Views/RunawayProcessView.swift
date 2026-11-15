@@ -110,8 +110,8 @@ private struct RunawayCard: View {
             }
         case let .explainOnly(reason, advice):
             VStack(alignment: .leading, spacing: 6) {
-                Label(reason, systemImage: "lock").font(.caption).fixedSize(horizontal: false, vertical: true)
-                Text(advice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Label(reason.localized(), systemImage: "lock").font(.caption).fixedSize(horizontal: false, vertical: true)
+                Text(advice.localized()).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button(RunawayText.t("افتح Activity Monitor", "Open Activity Monitor")) {
                     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") {
                         NSWorkspace.shared.openApplication(at: url, configuration: .init())
@@ -196,55 +196,71 @@ struct RunawayAutoStopSetting: View {
 struct HealthProcessStopControl: View {
     let processName: String
     @ObservedObject var monitor: RunawayMonitor
+    let english: Bool
     @State private var reviewing: RunawayProcess?
     @State private var attemptedID: String?
 
+    private func text(_ arabic: String, _ english: String) -> String { self.english ? english : arabic }
+
     private var candidates: [RunawayProcess] {
         monitor.processes.filter { $0.name == processName }
+    }
+
+    private var unavailableReason: String {
+        if RunawayCatalog.entry(named: processName) == nil {
+            return text("العملية دي مش ضمن العمليات اللي سويبلي بيسمح بإيقافها.",
+                        "Sweeply does not support stopping this process.")
+        }
+        return text("لسه مفيش قراءة بتأكد إن العملية مؤهلة للإيقاف.",
+                    "Sweeply has no verified reading that allows this process to be stopped.")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(candidates) { process in
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("رقم العملية: \(process.pid)").font(.caption).monospacedDigit()
+                    Text(text("رقم العملية: \(process.pid)", "Process ID: \(process.pid)")).font(.caption).monospacedDigit()
                     switch process.action {
                     case .stoppable:
-                        Button("اطلب إيقاف \(process.name)") { reviewing = process }
+                        Button(text("اطلب إيقاف \(process.name)", "Request stop for \(process.name)")) { reviewing = process }
                             .disabled(!monitor.stopping.isEmpty)
-                            .accessibilityHint("بيفتح تأكيد فيه تأثير الإيقاف قبل أي تنفيذ")
+                            .accessibilityHint(text("بيفتح تأكيد فيه تأثير الإيقاف قبل أي تنفيذ", "Shows what stopping the process could interrupt before you confirm"))
                     case .explainOnly(let reason, let advice):
-                        Label(reason, systemImage: "lock").font(.caption)
-                        Text(advice).font(.caption).foregroundStyle(.secondary)
+                        Label(reason.localized(english: english), systemImage: "lock").font(.caption)
+                        Text(advice.localized(english: english)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
             if let attemptedID, monitor.stopping.contains(attemptedID) {
-                ProgressView("بنتحقق من نتيجة الإيقاف…").controlSize(.small)
+                ProgressView(text("بنتحقق من نتيجة الإيقاف…", "Checking the stop result…")).controlSize(.small)
             } else if let attemptedID, let result = monitor.results[attemptedID] {
                 Text(result.outcome.title).font(.callout.weight(.semibold))
-                Text(result.detail).font(.caption).foregroundStyle(.secondary)
+                Text(result.copy.localized(english: english)).font(.caption).foregroundStyle(.secondary)
             } else if candidates.isEmpty {
-                Button("إيقاف العملية غير متاح حاليًا") {}.disabled(true)
-                Text("لسه مفيش هوية مؤهلة للإيقاف في القراءة الحالية. التنبيه وحده مش كفاية لإيقاف خدمة؛ راجع القراءة الجاية.")
+                Label(text("الإيقاف غير متاح", "Stop unavailable"), systemImage: "lock")
+                    .font(.caption)
+                Text(unavailableReason)
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
-        .alert("راجع قبل إيقاف العملية", isPresented: Binding(
+        .alert(text("راجع قبل إيقاف العملية", "Review before stopping"), isPresented: Binding(
             get: { reviewing != nil },
             set: { if !$0 { reviewing = nil } }
         )) {
             if let target = reviewing {
-                Button("اطلب الإيقاف", role: .destructive) {
+                Button(text("اطلب الإيقاف", "Request stop"), role: .destructive) {
                     attemptedID = target.id
                     reviewing = nil
                     Task { await monitor.stop(target) }
                 }
             }
-            Button("إلغاء", role: .cancel) { reviewing = nil }
+            Button(text("إلغاء", "Cancel"), role: .cancel) { reviewing = nil }
         } message: {
             if let target = reviewing {
-                Text("\(target.name) — رقم \(target.pid)\nالإيقاف ممكن يقطع تحديث أو تنزيل أو مزامنة جارية. هنراجع الهوية والمسار والمالك قبل طلب إيقاف عادي واحد. النظام ممكن يشغّل الخدمة من جديد عند الحاجة.")
+                Text(text(
+                    "\(target.name) — رقم \(target.pid)\nالإيقاف ممكن يقطع تحديث أو تنزيل أو مزامنة جارية. هنراجع الهوية والمسار والمالك قبل طلب إيقاف عادي واحد. النظام ممكن يشغّل الخدمة من جديد عند الحاجة.",
+                    "\(target.name) — process ID \(target.pid)\nStopping may interrupt an update, download, or sync. Sweeply checks the identity, path, and owner before sending one request to quit. macOS may restart the service when needed."
+                ))
             }
         }
     }

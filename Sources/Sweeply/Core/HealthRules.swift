@@ -28,6 +28,11 @@ struct HealthIssue: Equatable, Identifiable {
     let title: String
     let detail: String
     var processName: String? = nil
+    var englishTitle: String? = nil
+    var englishDetail: String? = nil
+
+    func localizedTitle(english: Bool) -> String { english ? englishTitle ?? title : title }
+    func localizedDetail(english: Bool) -> String { english ? englishDetail ?? detail : detail }
     var id: String { kind.rawValue }
 }
 
@@ -48,41 +53,51 @@ enum HealthRules {
         var found: [HealthIssue] = []
         if sample.thermalState >= 2 {
             found.append(.init(kind: .thermal, title: "الجهاز سخن",
-                               detail: "النظام بيهدّي الأداء عشان يبرّد الجهاز. شوف إيه اللي شغال دلوقتي."))
+                               detail: "النظام بيهدّي الأداء عشان يبرّد الجهاز. شوف إيه اللي شغال دلوقتي.",
+                               englishTitle: "High temperature", englishDetail: "The system is reducing performance to cool down."))
         }
         if sample.memoryPressure >= 2 || sample.swapUsed >= heavySwapBytes {
             found.append(.init(kind: .memory, title: "الجهاز بدأ يتقل",
-                               detail: "الجهاز ممكن يبطأ. اقفل اللي مش محتاجه من البرامج التقيلة."))
+                               detail: "الجهاز ممكن يبطأ. اقفل اللي مش محتاجه من البرامج التقيلة.",
+                               englishTitle: "Memory pressure", englishDetail: "Your Mac may slow down. Save your work and quit apps you no longer need."))
         }
         if sample.diskTotal > 0, sample.diskFree < lowDiskBytes || Double(sample.diskFree) / Double(sample.diskTotal) < 0.05 {
             found.append(.init(kind: .disk, title: "المساحة قربت تخلص",
-                               detail: "راجع الملفات الزايدة قبل ما الجهاز يبطأ."))
+                               detail: "راجع الملفات الزايدة قبل ما الجهاز يبطأ.",
+                               englishTitle: "Low disk space", englishDetail: "Review files you no longer need."))
         }
         if sample.cpu >= busyCPU, sample.cpuBusySamples >= busySamplesNeeded {
             let culprit = topProcess.map { "أكتر برنامج شغال دلوقتي هو \($0)." } ?? "شوف أكتر البرامج استهلاك."
-            found.append(.init(kind: .cpu, title: "المعالج مشغول من فترة", detail: culprit))
+            found.append(.init(kind: .cpu, title: "المعالج مشغول من فترة", detail: culprit,
+                               englishTitle: "Sustained CPU load",
+                               englishDetail: topProcess.map { "Highest CPU use: \($0)." } ?? "Review the processes using the most CPU."))
         }
         if !sample.fansHeld, let share = sample.fanShare, share >= 0.9 {
             found.append(.init(kind: .fans, title: "المراوح شغالة على الآخر",
-                               detail: "النظام بيبرّد الجهاز بأقصى سرعة. غالبًا فيه شغل تقيل."))
+                               detail: "النظام بيبرّد الجهاز بأقصى سرعة. غالبًا فيه شغل تقيل.",
+                               englishTitle: "Fans running at full speed", englishDetail: "The system is cooling your Mac at full speed."))
         }
         if let heavy = sample.heavyByCPU {
-            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy) بياخد معالج كتير من فترة. راجع تأثير إيقافه لو مش محتاجه.", processName: heavy))
+            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "العملية \(heavy) بتستهلك معالج كتير من فترة.", processName: heavy,
+                               englishTitle: "High CPU use", englishDetail: "\(heavy) has been using a lot of CPU for a while."))
         } else if let heavy = sample.heavyByMemory, sample.memoryTotal > 0,
                   Double(heavy.memory) / Double(sample.memoryTotal) >= heavyMemoryShare {
-            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "البرنامج \(heavy.name) واخد جزء كبير من الذاكرة. راجع تأثير إيقافه لو مش محتاجه.", processName: heavy.name))
+            found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "العملية \(heavy.name) بتستخدم جزء كبير من الذاكرة.", processName: heavy.name,
+                               englishTitle: "High memory use", englishDetail: "\(heavy.name) is using a large share of memory."))
         }
         if let issue = cacheIssue(growth: sample.cacheGrowth) { found.append(issue) }
         if needsRestart(sample) {
             found.append(.init(kind: .restart, title: "الجهاز محتاج ريستارت",
-                               detail: "الجهاز شغال من \(uptimeText(days: sample.uptimeDays)). اعمل ريستارت وقت ما تفضى، وسيف شغلك الأول."))
+                               detail: "الجهاز شغال من \(uptimeText(days: sample.uptimeDays)). اعمل ريستارت وقت ما تفضى، وسيف شغلك الأول.",
+                               englishTitle: "Restart suggested", englishDetail: "Save your work and restart your Mac when convenient."))
         }
         return found
     }
 
     static func cacheIssue(growth: Int64) -> HealthIssue? {
         guard growth >= cacheGrowthBytes else { return nil }
-        return .init(kind: .cache, title: "الكاش زاد", detail: "الكاش زاد عن آخر مرة. افتح Sweeply وراجعه.")
+        return .init(kind: .cache, title: "الكاش زاد", detail: "الكاش زاد عن آخر مرة. افتح Sweeply وراجعه.",
+                               englishTitle: "Cache has grown", englishDetail: "Cache size has increased since the last reading. Open Sweeply to review it.")
     }
 
     /// Replace only cache evidence; a cache cleanup must never dismiss unrelated warnings.
