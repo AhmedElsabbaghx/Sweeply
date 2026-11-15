@@ -345,7 +345,7 @@ struct DuplicatesView: View {
             } else if groups.isEmpty {
                 EmptyStateView(symbol: "checkmark.seal", title: AppLanguage.text("ملقيناش تكرار في الفحص الحالي", "No duplicates found in this scan"), message: scanJob.report?.outcome == .partial ? AppLanguage.text("الفحص جزئي. فيه أماكن أو ملفات مقدرناش نقراها.", "Partial scan. Some locations or files could not be read.") : AppLanguage.text("النتيجة تخص المجلدات والملفات اللي اتفحصت بس.", "Results cover only the scanned folders and files."))
             } else {
-                GroupedChecklist(groups: groups, selected: $selected, expandedByDefault: true, selectionEnabled: !reviewLocked)
+                GroupedChecklist(groups: groups, selected: $selected, expandedByDefault: true, groupTitlesAreFilenames: true, selectionEnabled: !reviewLocked)
             }
             TrashActionBar(items: groups.flatMap(\.items).filter { selected.contains($0.id) },
                            validate: validate, onDone: { _ in Task { await scan() } },

@@ -42,7 +42,9 @@ enum SafetyGuard {
         "photoslibrary", "musiclibrary", "tvlibrary", "imovielibrary", "fcpbundle", "aplibrary", "logicx", "keychain", "keychain-db", "kdbx", "agilekeychain", "opvault",
     ]
     static let criticalInsideNames: Set<String> = [".git", ".ssh", "id_rsa", "id_ed25519", "wallet.dat"]
-    static let criticalMessage = AppLanguage.text("ملف مهم جدًا ومحمي. Sweeply مش بينقله أبدًا.", "A critical protected file. Sweeply never moves it.")
+    static var criticalMessage: String {
+        AppLanguage.text("ملف مهم جدًا ومحمي. Sweeply مش بينقله أبدًا.", "A critical protected file. Sweeply never moves it.")
+    }
     /// Rebuildable folders where a stray name inside means nothing.
     static let rebuildableHomePaths = [
         "/Library/Caches", "/Library/Logs", "/Library/Developer/Xcode/DerivedData", "/Library/Developer/CoreSimulator/Caches",

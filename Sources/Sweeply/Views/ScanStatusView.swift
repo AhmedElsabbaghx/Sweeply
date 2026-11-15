@@ -166,7 +166,7 @@ struct ScanStatusView<Value>: View {
     private var title: String {
         if scan.isRestored { return AppLanguage.text("آخر نتيجة محفوظة — مش قراءة حالية", "Last saved result — not a current reading") }
         if scan.isCancelling { return AppLanguage.text("بنوقف الفحص بأمان", "Stopping scan safely") }
-        if scan.isRunning { return scan.progress.phase }
+        if scan.isRunning { return AppLanguage.localized(scan.progress.phase) }
         switch scan.report?.outcome {
         case .completed: return AppLanguage.text("الفحص اكتمل في الأماكن المحددة", "Scan complete within selected locations")
         case .partial: return AppLanguage.text("الفحص جزئي — فيه أماكن مقدرناش نقراها", "Partial scan — some locations could not be read")

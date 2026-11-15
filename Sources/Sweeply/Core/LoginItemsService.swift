@@ -71,7 +71,7 @@ enum LoginItemsService {
         report.launchdStateKnown = userRecord != nil && systemRecord != nil
         for (dir, scope) in places {
             guard !context.isCancelled else { break }
-            context.setPhase(AppLanguage.text("براجع خدمات ", "Reviewing services for ") + scope.rawValue)
+            context.setPhase(AppLanguage.text("براجع خدمات ", "Reviewing services for ") + AppLanguage.localized(scope.rawValue))
             // Both per-user and shared LaunchAgents run in this login session; daemons use system.
             let record = (scope == .daemon ? systemRecord : userRecord) ?? [:]
             var files = FS.children(dir, context: context, optional: true).filter { $0.pathExtension == "plist" }

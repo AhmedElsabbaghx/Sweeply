@@ -347,7 +347,7 @@ private struct BrowserDetailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(AppLanguage.localized(detail.title)).font(.title3.bold()).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+            Text(detail.title).font(.title3.bold()).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                 .accessibilityAddTraits(.isHeader)
             Text(AppLanguage.text("التفاصيل لقطة وقت فتح النافذة؛ الحالة ممكن تتغيّر. الاختيار والنقل من القائمة بعد إغلاقها.", "Details reflect the moment this window opened and may change. Select and move items from the list after closing it."))
                 .font(.caption).foregroundStyle(.secondary)

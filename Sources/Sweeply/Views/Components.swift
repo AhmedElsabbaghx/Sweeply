@@ -374,6 +374,7 @@ struct GroupedChecklist: View {
     let groups: [CleanGroup]
     @Binding var selected: Set<UUID>
     var expandedByDefault = false
+    var groupTitlesAreFilenames = false
     var selectionEnabled = true
     @State private var rowID: UUID?
     @State private var detail: CleanItem?
@@ -382,7 +383,7 @@ struct GroupedChecklist: View {
     var body: some View {
         List(selection: $rowID) {
             ForEach(groups) { group in
-                GroupSection(group: group, selected: $selected, expanded: expansion(group),
+                GroupSection(group: group, title: groupTitlesAreFilenames ? group.title : AppLanguage.localized(group.title), selected: $selected, expanded: expansion(group),
                              selectionEnabled: selectionEnabled, showDetails: { detail = $0 })
             }
         }
@@ -421,6 +422,7 @@ struct GroupedChecklist: View {
 
 private struct GroupSection: View {
     let group: CleanGroup
+    let title: String
     @Binding var selected: Set<UUID>
     @Binding var expanded: Bool
     let selectionEnabled: Bool
@@ -449,11 +451,12 @@ private struct GroupSection: View {
                     .toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
                     .accessibilityLabel(group.items.allSatisfy { selected.contains($0.id) }
-                        ? AppLanguage.text("شيل اختيار عناصر \(group.title)", "Deselect all \(group.title) items") : AppLanguage.text("اختار كل عناصر \(group.title)", "Select all \(group.title) items"))
+                        ? AppLanguage.text("شيل اختيار عناصر \(title)", "Deselect all \(title) items") : AppLanguage.text("اختار كل عناصر \(title)", "Select all \(title) items"))
                 Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(AppLanguage.localized(group.title)).font(.headline).lineLimit(2).truncationMode(.middle).help(group.title)
-                    Text(AppLanguage.localized(group.subtitle)).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).help(group.subtitle)
+                    Text(title).font(.headline).lineLimit(2).truncationMode(.middle).help(title)
+                    let subtitle = AppLanguage.localized(group.subtitle)
+                    Text(subtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).help(subtitle)
                 }
                 Spacer()
                 let picked = group.items.filter { selected.contains($0.id) }.totalSize
