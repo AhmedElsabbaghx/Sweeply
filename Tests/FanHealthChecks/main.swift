@@ -60,13 +60,18 @@ check(HealthRules.issues(s).first(where: { $0.kind == .heavyApp })?.processName 
 s = calm; s.memoryTotal = 1_000_000_000; s.heavyByMemory = HeavyProcess(name: "fixture", memory: s.memoryTotal)
 check(HealthRules.issues(s).first(where: { $0.kind == .heavyApp })?.processName == "fixture",
       "heavy memory action refers to the memory culprit")
-let mediaWarning = HealthRules.issues(HealthSample(cpu: 0.9, cpuBusySamples: 0, memoryPressure: 0,
-                                                  diskFree: 0, diskTotal: 0, thermalState: 0,
-                                                  fanShare: nil, fansHeld: false, heavyByCPU: "mediaanalysisd")).first
-check(mediaWarning?.localizedTitle(english: true) == "High CPU use", "existing health issue renders an English title")
-check(mediaWarning?.localizedDetail(english: true).contains("mediaanalysisd") == true,
-      "English warning keeps the exact process name")
-check(mediaWarning?.localizedTitle(english: false) == "فيه برنامج تقيل", "existing issue renders Arabic when switched back")
+s = calm
+s.heavyByCPU = "mediaanalysisd"
+s.memoryTotal = 1_000_000_000
+s.heavyByMemory = HeavyProcess(name: "mediaanalysisd", memory: s.memoryTotal)
+check(HealthRules.issues(s).isEmpty, "scheduled media analysis does not create process-specific warnings")
+check(HealthRules.heavyStreak(previous: "mediaanalysisd", current: "mediaanalysisd", cpu: 183).confirmed == nil,
+      "high media-analysis CPU does not confirm a process warning")
+s.cpu = 0.95
+s.cpuBusySamples = 3
+let deviceWarning = HealthRules.issues(s, topProcess: "mediaanalysisd").first
+check(deviceWarning?.kind == .cpu && deviceWarning?.localizedDetail(english: true).contains("mediaanalysisd") == false,
+      "independent device-wide CPU warnings remain generic when media analysis is the busiest")
 check(HealthRules.issues(calm).allSatisfy { $0.processName == nil }, "unrelated health issues have no process stop target")
 let now = Date()
 check(HealthRules.shouldNotify(lastNotified: nil, now: now), "first alert sent")

@@ -49,6 +49,9 @@ enum HealthRules {
     static let earlyRestartDays = 3.0
     static let ignoredProcesses: Set<String> = ["kernel_task", "WindowServer", "launchd"]
 
+    /// Scheduled media analysis can repeatedly use a core without indicating a problem.
+    static func showsProcessAlert(_ name: String) -> Bool { name != "mediaanalysisd" }
+
     static func issues(_ sample: HealthSample, topProcess: String? = nil) -> [HealthIssue] {
         var found: [HealthIssue] = []
         if sample.thermalState >= 2 {
@@ -67,6 +70,7 @@ enum HealthRules {
                                englishTitle: "Low disk space", englishDetail: "Review files you no longer need."))
         }
         if sample.cpu >= busyCPU, sample.cpuBusySamples >= busySamplesNeeded {
+            let topProcess = topProcess.flatMap { showsProcessAlert($0) ? $0 : nil }
             let culprit = topProcess.map { "أكتر برنامج شغال دلوقتي هو \($0)." } ?? "شوف أكتر البرامج استهلاك."
             found.append(.init(kind: .cpu, title: "المعالج مشغول من فترة", detail: culprit,
                                englishTitle: "Sustained CPU load",
@@ -77,10 +81,10 @@ enum HealthRules {
                                detail: "النظام بيبرّد الجهاز بأقصى سرعة. غالبًا فيه شغل تقيل.",
                                englishTitle: "Fans running at full speed", englishDetail: "The system is cooling your Mac at full speed."))
         }
-        if let heavy = sample.heavyByCPU {
+        if let heavy = sample.heavyByCPU, showsProcessAlert(heavy) {
             found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "العملية \(heavy) بتستهلك معالج كتير من فترة.", processName: heavy,
                                englishTitle: "High CPU use", englishDetail: "\(heavy) has been using a lot of CPU for a while."))
-        } else if let heavy = sample.heavyByMemory, sample.memoryTotal > 0,
+        } else if let heavy = sample.heavyByMemory, showsProcessAlert(heavy.name), sample.memoryTotal > 0,
                   Double(heavy.memory) / Double(sample.memoryTotal) >= heavyMemoryShare {
             found.append(.init(kind: .heavyApp, title: "فيه برنامج تقيل", detail: "العملية \(heavy.name) بتستخدم جزء كبير من الذاكرة.", processName: heavy.name,
                                englishTitle: "High memory use", englishDetail: "\(heavy.name) is using a large share of memory."))
@@ -125,7 +129,7 @@ enum HealthRules {
 
     /// Two readings in a row, so one busy moment never raises an alarm.
     static func heavyStreak(previous: String?, current: String?, cpu: Double) -> (candidate: String?, confirmed: String?) {
-        guard let current, cpu >= 80, !ignoredProcesses.contains(current) else { return (nil, nil) }
+        guard let current, cpu >= 80, showsProcessAlert(current), !ignoredProcesses.contains(current) else { return (nil, nil) }
         return (current, previous == current ? current : nil)
     }
 

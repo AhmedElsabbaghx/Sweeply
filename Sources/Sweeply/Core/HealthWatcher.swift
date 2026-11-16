@@ -132,7 +132,9 @@ final class HealthWatcher: ObservableObject {
 
     private func readProcesses() async {
         guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
-        let list = await Task.detached(priority: .utility) { Self.processList() }.value
+        let list = await Task.detached(priority: .utility) {
+            Self.processList().filter { HealthRules.showsProcessAlert($0.name) }
+        }.value
         // Cumulative CPU counters from the kernel, so a 5-minute gap gives a true average per process.
         let counters = await Task.detached(priority: .utility) { PerformanceProcesses.snapshot() }.value
         guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else {

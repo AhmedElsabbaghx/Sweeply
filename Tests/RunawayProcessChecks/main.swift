@@ -72,6 +72,14 @@ check(abs((d.confirmed.first?.share ?? 0) - 0.9) < 0.001, "share is per one core
 d.update(uptime: 1900, readings: readings(600))     // 0.2: settles
 check(d.confirmed.isEmpty, "a calm interval clears the process")
 
+var mediaAnalysis = RunawayDetector()
+for second in [0.0, 300.0, 600.0, 900.0] {
+    mediaAnalysis.update(uptime: second, readings: readings(second * 0.9) + [
+        RunawayReading(identity: "20:1:0", pid: 20, name: "mediaanalysisd", cpuSeconds: second * 1.83)
+    ])
+}
+check(mediaAnalysis.confirmed.map(\.name) == ["p"], "recurring media analysis stays off the alert list without hiding other detections")
+
 var edge = RunawayDetector()
 edge.update(uptime: 0, readings: readings(0))
 edge.update(uptime: 300, readings: readings(180))   // exactly 0.60

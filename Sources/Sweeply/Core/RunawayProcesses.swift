@@ -158,6 +158,7 @@ struct RunawayDetector: Sendable {
     }
 
     mutating func update(uptime: TimeInterval, readings: [RunawayReading]) {
+        let readings = readings.filter { HealthRules.showsProcessAlert($0.name) }
         defer {
             previous = Dictionary(readings.map { ($0.identity, $0) }, uniquingKeysWith: { first, _ in first })
             previousUptime = uptime
