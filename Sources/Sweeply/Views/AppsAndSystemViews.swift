@@ -513,7 +513,10 @@ struct MonitorView: View {
             }
             .modifier(MonitorScrollUpdates(monitor: monitor))
         }
-        .onAppear { monitor.start(interval: refreshInterval) }
+        // Hiding the app or covering its window keeps this page alive but pauses its readings.
+        .onWindowVisibilityChange { visible in
+            if visible { monitor.start(interval: refreshInterval) } else { monitor.stop() }
+        }
         .onChange(of: refreshInterval) { _, interval in monitor.setRefreshInterval(interval) }
         .onDisappear { monitor.stop() }
     }

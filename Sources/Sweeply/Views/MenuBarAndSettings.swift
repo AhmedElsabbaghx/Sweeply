@@ -23,6 +23,7 @@ struct MenuBarView: View {
     @State private var detail: PanelDetail?
     @State private var battery = BatteryInfo.status()
     @State private var batteryHealth: BatteryHealth?
+    @State private var panelVisible = false
     @AccessibilityFocusState private var detailFocused: Bool
     @FocusState private var closeFocused: Bool
     private var statusEnglish: Bool { statusLanguage == "en" }
@@ -79,17 +80,25 @@ struct MenuBarView: View {
             if let detail { detailOverlay(detail) }
         }
         .environment(\.layoutDirection, AppLanguage.layoutDirection)
-        .onReceive(batteryTicks) { _ in battery = BatteryInfo.status() }
+        .onReceive(batteryTicks) { _ in if panelVisible { battery = BatteryInfo.status() } }
         .task {
             guard battery != nil else { return }
             batteryHealth = await Task.detached(priority: .utility) { BatteryInfo.health() }.value
         }
-        .onAppear {
+        // The closed panel keeps this view alive, so its readings follow the window and not onDisappear.
+        .onWindowVisibilityChange(setPanelVisible)
+        .onDisappear { setPanelVisible(false) }
+    }
+
+    private func setPanelVisible(_ visible: Bool) {
+        guard panelVisible != visible else { return }
+        panelVisible = visible
+        if visible {
+            battery = BatteryInfo.status()
             monitor.start()
             model.fans.startReading()
             model.watcher.check()
-        }
-        .onDisappear {
+        } else {
             detail = nil
             monitor.stop()
             model.fans.stopReading()

@@ -186,6 +186,21 @@ import Darwin
         cadence.setRefreshInterval(.balanced)
         cadence.refresh()
         check(cadence.usageUpdatedAt == stoppedTimestamp, "changing the setting on an inactive monitor does not sample")
+        var diskReads = 0
+        let diskMonitor = SystemMonitor(processReader: { _ in [] }, diskReader: { diskReads += 1; return (100, 50) })
+        diskMonitor.start()
+        diskMonitor.refresh(); diskMonitor.refresh()
+        check(diskReads == 1 && diskMonitor.diskTotal == 100, "ticks inside the disk interval reuse the last free-space reading")
+        diskMonitor.stop(); diskMonitor.refresh()
+        check(diskReads == 1, "a paused monitor does not read free space")
+        diskMonitor.start()
+        check(diskReads == 2, "showing the window again reads free space straight away")
+        diskMonitor.stop()
+        var failedReads = 0
+        let failedDisk = SystemMonitor(processReader: { _ in [] }, diskReader: { failedReads += 1; return (0, 0) })
+        failedDisk.start(); failedDisk.refresh()
+        check(failedReads == 2, "a failed free-space reading is retried on the next tick")
+        failedDisk.stop()
         print("\(count) checks, \(failures) failures")
         exit(failures == 0 ? 0 : 1)
     }

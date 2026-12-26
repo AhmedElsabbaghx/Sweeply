@@ -4,6 +4,7 @@ import AppKit
 struct AdvisorView: View {
     @EnvironmentObject var model: AppModel
     @State private var evidenceDate = Date()
+    @State private var windowVisible = false
     private var query: String { model.advisorQuery }
     private var goal: DiagnosisGoal { model.advisorGoal }
     @State private var disk = DiskInfo.current()
@@ -40,7 +41,11 @@ struct AdvisorView: View {
             }
         }
         .onReceive(model.performance.$report) { _ in evidenceDate = Date() }
-        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { evidenceDate = $0 }
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { if windowVisible { evidenceDate = $0 } }
+        .onWindowVisibilityChange { visible in
+            windowVisible = visible
+            if visible { evidenceDate = Date() }
+        }
     }
 
     private var goalSection: some View {

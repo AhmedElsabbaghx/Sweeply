@@ -3,15 +3,17 @@ import SwiftUI
 struct PerformanceCaptureView: View {
     @ObservedObject var capture: PerformanceCapture
     @State private var showEvidence = false
+    @State private var visible = false
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+        TimelineView(PausableSecondSchedule(paused: !visible)) { timeline in
             content(at: timeline.date, uptime: ProcessInfo.processInfo.systemUptime)
         }
         .padding(18)
         .glass(radius: 14)
+        .onWindowVisibilityChange { visible = $0 }
         .sheet(isPresented: $showEvidence) {
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            TimelineView(PausableSecondSchedule(paused: !visible)) { timeline in
                 evidenceSheet(at: timeline.date)
             }
         }

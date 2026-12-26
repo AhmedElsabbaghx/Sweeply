@@ -42,8 +42,14 @@ final class SystemMonitor: ObservableObject {
     private var active = false
     private var scrolling = false
     private let processReader: @Sendable (ProcessSort) -> [ProcessUsage]?
+    private let diskReader: () -> (total: Int64, free: Int64)
+    /// Free space is an expensive system query that barely moves between ticks.
+    nonisolated static let diskInterval: TimeInterval = 30
+    private var diskReadAt: TimeInterval?
 
-    init(processReader: (@Sendable (ProcessSort) -> [ProcessUsage]?)? = nil) {
+    init(processReader: (@Sendable (ProcessSort) -> [ProcessUsage]?)? = nil,
+         diskReader: @escaping () -> (total: Int64, free: Int64) = { DiskInfo.current() }) {
+        self.diskReader = diskReader
         self.processReader = processReader ?? { Self.topProcesses(sort: $0) }
     }
 
@@ -58,6 +64,7 @@ final class SystemMonitor: ObservableObject {
         stop()
         self.interval = interval
         active = true
+        diskReadAt = nil
         refresh()
         scheduleTimer()
     }
@@ -107,10 +114,14 @@ final class SystemMonitor: ObservableObject {
         guard active, !scrolling else { return }
         let cpuSample = cpuUsage()
         let memorySample = Self.memoryUsed()
-        let disk = DiskInfo.current()
         if let cpuSample { cpu = cpuSample }
         if let memorySample { memoryUsed = memorySample }
-        (diskTotal, diskFree) = disk
+        let uptime = ProcessInfo.processInfo.systemUptime
+        if diskReadAt.map({ uptime - $0 >= Self.diskInterval }) ?? true {
+            (diskTotal, diskFree) = diskReader()
+            // A failed read is retried on the next tick.
+            diskReadAt = diskTotal > 0 ? uptime : nil
+        }
         if cpuSample != nil, memorySample != nil, diskTotal > 0 { usageUpdatedAt = Date() }
         requestProcessList()
     }
