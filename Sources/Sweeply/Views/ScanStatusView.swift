@@ -1,6 +1,12 @@
 import SwiftUI
 import AppKit
 
+extension DiskAccess {
+    @MainActor static func openSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") { NSWorkspace.shared.open(url) }
+    }
+}
+
 struct ScanStatusView<Value>: View {
     @ObservedObject var scan: ScanCoordinator<Value>
     /// Names what was scanned when a pane shows more than one status.
@@ -38,8 +44,17 @@ struct ScanStatusView<Value>: View {
                 }
                 if let message = scan.persistenceMessage { Text(AppLanguage.localized(message)).font(.caption).foregroundStyle(Theme.warningText) }
                 if scan.isRunning || scan.report != nil {
-                    Button { showCoverage = true } label: {
-                        Label(AppLanguage.text("حدود الفحص", "Scan Limits"), systemImage: "list.bullet.rectangle").font(.callout)
+                    HStack(spacing: 18) {
+                        Button { showCoverage = true } label: {
+                            Label(AppLanguage.text("حدود الفحص", "Scan Limits"), systemImage: "list.bullet.rectangle").font(.callout)
+                        }
+                        // The one step that turns a partial scan into a complete one.
+                        if !compact, scan.report?.outcome == .partial, scan.progress.hasPermissionIssues, !DiskAccess.full {
+                            Button { DiskAccess.openSettings() } label: {
+                                Label(AppLanguage.text("خلّي Sweeply يقرا كل الأماكن", "Let Sweeply read every location"), systemImage: "lock.open").font(.callout)
+                            }
+                            .help(AppLanguage.text("هيفتح صفحة Full Disk Access في إعدادات النظام. فعّل Sweeply هناك وبعدين افحص تاني.", "Opens Full Disk Access in System Settings. Turn Sweeply on there, then scan again."))
+                        }
                     }
                     .buttonStyle(.borderless)
                 }
@@ -86,12 +101,12 @@ struct ScanStatusView<Value>: View {
                                  : AppLanguage.text("تفاصيل النطاق مش متسجلة للنتيجة دي. افحص من جديد عشان تشوفها.", "Scope details were not recorded for this result. Scan again to see them."))
                                 .font(.callout).foregroundStyle(.secondary)
                         }
-                        Text(AppLanguage.text("عناصر راجعها الفحص: \(scan.progress.inspected)", "Items inspected: \(scan.progress.inspected)")).font(.callout)
+                        Text(AppLanguage.text("عناصر راجعها الفحص: \(AppLanguage.number(scan.progress.inspected))", "Items inspected: \(AppLanguage.number(scan.progress.inspected))")).font(.callout)
                         if let policy = scan.coverageExclusions, !policy.paths.isEmpty {
                             DisclosureGroup(AppLanguage.text("المسارات المستثناة وقت الفحص", "Paths excluded when scanned")) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     ForEach(policy.paths.prefix(20), id: \.self) { pathLabel($0) }
-                                    if policy.paths.count > 20 { Text(AppLanguage.text("ظاهر أول ٢٠ مسار من الاستثناءات.", "Showing the first 20 excluded paths.")).font(.caption) }
+                                    if policy.paths.count > 20 { Text(AppLanguage.text("ظاهر أول 20 مسار من الاستثناءات.", "Showing the first 20 excluded paths.")).font(.caption) }
                                 }
                             }.font(.callout)
                         }
@@ -118,9 +133,7 @@ struct ScanStatusView<Value>: View {
                             Text(AppLanguage.text("الوصول الكامل للقرص اختياري. ممكن يساعد في قراءة بعض الأماكن اللي النظام بيحميها. لو اخترت تفعّله، اعمل فحص جديد عشان تظهر نتيجة محدثة. بعض المشاكل ليها أسباب تانية.", "Full Disk Access is optional and may help read some protected locations. If you enable it, scan again to refresh results. Some problems have other causes."))
                                 .font(.callout).foregroundStyle(.secondary)
                             Button(AppLanguage.text("افتح إعدادات صلاحيات القراءة", "Open read-access settings")) {
-                                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                                    NSWorkspace.shared.open(url)
-                                }
+                                DiskAccess.openSettings()
                             }
                         }
                         ForEach(scan.progress.issues) { issue in
@@ -177,11 +190,11 @@ struct ScanStatusView<Value>: View {
 
     private var subtitle: String {
         if scan.isCancelling { return AppLanguage.text("مستنيين عملية القراءة الحالية تقف؛ مفيش ملفات بتتشال.", "Waiting for the current read to stop. No files are being removed.") }
-        if scan.isRunning { return AppLanguage.text("راجعنا \(scan.progress.inspected) عنصر حتى الآن. المدة بتعتمد على عدد الملفات وسرعة الديسك.", "\(scan.progress.inspected) items inspected so far. Duration depends on file count and disk speed.") }
+        if scan.isRunning { return AppLanguage.text("راجعنا \(AppLanguage.items(scan.progress.inspected)) حتى الآن. المدة بتعتمد على عدد الملفات وسرعة الديسك.", "\(AppLanguage.items(scan.progress.inspected)) inspected so far. Duration depends on file count and disk speed.") }
         switch scan.report?.outcome {
         case .cancelled: return AppLanguage.text("النتائج غير المكتملة مش متاحة للتنظيف. تقدر تبدأ فحص جديد.", "Incomplete results cannot be used for cleanup. You can start a new scan.")
         case .partial: return AppLanguage.text("النتائج بتغطي اللي اتقرا بس. مفيش عناصر مختارة تلقائيًا؛ راجع التفاصيل قبل الاختيار.", "Results cover only what was readable. Nothing is selected automatically. Review details before choosing.")
-        default: return AppLanguage.text("راجعنا \(scan.progress.inspected) عنصر. النتيجة تخص النطاق اللي اتفحص؛ راجع التفاصيل قبل اتخاذ قرار.", "Inspected \(scan.progress.inspected) items within the scanned scope. Review details before deciding.")
+        default: return AppLanguage.text("راجعنا \(AppLanguage.items(scan.progress.inspected)). النتيجة تخص النطاق اللي اتفحص؛ راجع التفاصيل قبل اتخاذ قرار.", "Inspected \(AppLanguage.items(scan.progress.inspected)) within the scanned scope. Review details before deciding.")
         }
     }
 

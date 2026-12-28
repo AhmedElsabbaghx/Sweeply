@@ -108,7 +108,12 @@ check(HealthRules.heavyStreak(previous: "X", current: "X", cpu: 50).confirmed ==
 check(HealthRules.heavyStreak(previous: "kernel_task", current: "kernel_task", cpu: 300).confirmed == nil, "system process ignored")
 check(HealthRules.uptimeText(days: 0.4) == "أقل من يوم", "under a day")
 check(HealthRules.uptimeText(days: 2.2) == "يومين", "two days")
-check(HealthRules.uptimeText(days: 12) == "١٢ يوم", "many days, in the digits of the app language")
+let reminded = Date(timeIntervalSince1970: 1_800_000_000), gigabyte: Int64 = 1_000_000_000
+check(HealthRules.reminderDue(bytes: gigabyte, lastBytes: 0, last: nil, now: reminded), "first cleanup reminder")
+check(!HealthRules.reminderDue(bytes: 11 * gigabyte, lastBytes: 10 * gigabyte, last: reminded, now: reminded.addingTimeInterval(6 * 86_400)), "no daily cleanup reminder")
+check(HealthRules.reminderDue(bytes: 10 * gigabyte, lastBytes: 10 * gigabyte, last: reminded, now: reminded.addingTimeInterval(7 * 86_400)), "cleanup reminder after a week")
+check(HealthRules.reminderDue(bytes: 20 * gigabyte, lastBytes: 10 * gigabyte, last: reminded, now: reminded.addingTimeInterval(86_400)), "cleanup reminder when the amount doubles")
+check(HealthRules.uptimeText(days: 12) == "12 يوم", "many days, in the digits used everywhere else")
 check(!HealthRules.shouldNotify(lastNotified: now.addingTimeInterval(-7 * 3600), now: now, kind: .restart), "restart repeats daily only")
 
 // Battery report

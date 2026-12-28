@@ -19,8 +19,8 @@ final class SystemMonitor: ObservableObject {
         var title: String {
             switch self {
             case .fast: AppLanguage.text("كل ثانيتين", "Every 2 seconds")
-            case .balanced: AppLanguage.text("كل ٥ ثواني", "Every 5 seconds")
-            case .relaxed: AppLanguage.text("كل ١٠ ثواني", "Every 10 seconds")
+            case .balanced: AppLanguage.text("كل 5 ثواني", "Every 5 seconds")
+            case .relaxed: AppLanguage.text("كل 10 ثواني", "Every 10 seconds")
             }
         }
     }
@@ -31,6 +31,9 @@ final class SystemMonitor: ObservableObject {
     @Published var memoryTotal: Int64 = Int64(ProcessInfo.processInfo.physicalMemory)
     @Published var diskTotal: Int64 = 0
     @Published var diskFree: Int64 = 0
+    /// Nil until two readings exist.
+    @Published private(set) var network: NetworkSpeed?
+    private var networkReading: (counters: NetworkCounters, at: TimeInterval)?
     enum ProcessSort: String, CaseIterable, Sendable { case cpu, memory }
     @Published var processes: [ProcessUsage] = []
     @Published private(set) var processRows: [ManagedProcessRow] = []
@@ -102,6 +105,8 @@ final class SystemMonitor: ObservableObject {
         timer = nil
         timerGeneration &+= 1
         previousTicks = nil
+        networkReading = nil
+        network = nil
         active = false
         scrolling = false
         readGeneration &+= 1
@@ -130,6 +135,10 @@ final class SystemMonitor: ObservableObject {
         if let cpuSample { cpu = cpuSample }
         if let memorySample { memoryUsed = memorySample }
         let uptime = ProcessInfo.processInfo.systemUptime
+        if let counters = NetworkCounters.current() {
+            network = networkReading.flatMap { NetworkSpeed(from: $0.counters, to: counters, seconds: uptime - $0.at) } ?? network
+            networkReading = (counters, uptime)
+        }
         if diskReadAt.map({ uptime - $0 >= Self.diskInterval }) ?? true {
             (diskTotal, diskFree) = diskReader()
             // A failed read is retried on the next tick.

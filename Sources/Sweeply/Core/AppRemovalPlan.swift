@@ -36,7 +36,7 @@ struct AppRemovalPlan: Sendable {
         guard !owner.bundleID.lowercased().hasPrefix("com.apple."),
               !isAppleSigned(owner.url), SafetyGuard.canTrash(owner.url) else {
             context.record(owner.url, error: NSError(domain: "Sweeply.AppRemoval", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: AppLanguage.text("التطبيق محمي من الإزالة حسب قواعد سويبلي.", "The app is protected by Sweeply's removal policy.")]))
+                userInfo: [NSLocalizedDescriptionKey: AppLanguage.text("التطبيق محمي من الإزالة حسب قواعد Sweeply.", "The app is protected by Sweeply's removal policy.")]))
             return plan
         }
         let inventory = ApplicationInventory.read(roots: applicationRoots, context: context)

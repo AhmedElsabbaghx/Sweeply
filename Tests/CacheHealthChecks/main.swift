@@ -24,7 +24,13 @@ actor CancellationEvidence {
 
 @main
 struct Checks {
+    /// exit() skips deferred work, so the checks return first and their settings files are removed.
     @MainActor static func main() async {
+        let failures = await run()
+        exit(failures == 0 ? 0 : 1)
+    }
+
+    @MainActor static func run() async -> Int {
         var count = 0, failures = 0
         func check(_ ok: Bool, _ label: String) {
             count += 1
@@ -32,7 +38,7 @@ struct Checks {
         }
         let domain = "app.sweeply.cache-health-checks.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: domain)!
-        defer { defaults.removePersistentDomain(forName: domain) }
+        defer { remove(defaults, domain) }
         defaults.set(Int64(1_000_000_000), forKey: CacheHealthRefresh.baselineKey)
         let reader = Reader(4_000_000_000)
         let refresh = CacheHealthRefresh(defaults: defaults) { await reader.read() }
@@ -84,7 +90,7 @@ struct Checks {
         check(await cancellation.observed, "superseded read receives cancellation instead of merely discarding output")
         check(defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 100, "stale read cannot overwrite newest baseline")
         let emptyDefaults = UserDefaults(suiteName: domain + ".empty")!
-        defer { emptyDefaults.removePersistentDomain(forName: domain + ".empty") }
+        defer { remove(emptyDefaults, domain + ".empty") }
         let first = CacheHealthRefresh(defaults: emptyDefaults) { 2_500_000_000 }
         let firstValue = await first.measure()
         check(firstValue == 0, "first complete sample establishes baseline without invented growth")
@@ -141,6 +147,13 @@ struct Checks {
         let callerResult = await caller.value
         check(callerResult == nil && defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 100, "cancelled caller cannot lower baseline")
         print("\(count) checks, \(failures) failures")
-        exit(failures == 0 ? 0 : 1)
+        return failures
+    }
+
+    /// Clearing a settings domain leaves an empty file in ~/Library/Preferences.
+    static func remove(_ defaults: UserDefaults, _ domain: String) {
+        defaults.removePersistentDomain(forName: domain)
+        CFPreferencesAppSynchronize(domain as CFString)
+        try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences/\(domain).plist"))
     }
 }

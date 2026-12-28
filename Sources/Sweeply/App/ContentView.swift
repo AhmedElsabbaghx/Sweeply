@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable, Hashable {
-    case smart, advisor, history, monitor, junk, browserCache, premiereCache, large, spaceLens, duplicates, trash, uninstaller, login
+    case smart, advisor, care, history, monitor, junk, browserCache, premiereCache, large, spaceLens, duplicates, trash, uninstaller, login
 
     var id: String { rawValue }
 
@@ -9,6 +9,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .smart: AppLanguage.text("الفحص الذكي", "Smart Scan")
         case .advisor: AppLanguage.text("مساعد حل المشاكل", "Troubleshooting Assistant")
+        case .care: AppLanguage.text("الصيانة والأمان", "Maintenance and Security")
         case .history: AppLanguage.text("سجل التنظيف", "Cleanup History")
         case .monitor: AppLanguage.text("مراقب النظام", "System Monitor")
         case .junk: AppLanguage.text("ملفات النظام الزايدة", "System Junk")
@@ -16,7 +17,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .premiereCache: AppLanguage.text("كاش بريمير", "Premiere Cache")
         case .large: AppLanguage.text("ملفات كبيرة وقديمة", "Large and Old Files")
         case .spaceLens: AppLanguage.text("خريطة المساحة", "Space Map")
-        case .duplicates: AppLanguage.text("ملفات مكررة", "Duplicate files")
+        case .duplicates: AppLanguage.text("ملفات مكررة", "Duplicate Files")
         case .trash: AppLanguage.text("سلة المهملات", "Trash")
         case .uninstaller: AppLanguage.text("إزالة التطبيقات", "App Uninstaller")
         case .login: AppLanguage.text("عناصر بدء التشغيل", "Startup Items")
@@ -27,6 +28,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .smart: AppLanguage.text("فحص تنظيف محدد وواضح", "Review a clearly defined cleanup scope")
         case .advisor: AppLanguage.text("نربط هدفك بالبيانات المتاحة وخطوات قابلة للمراجعة", "Review available evidence and suggested steps")
+        case .care: AppLanguage.text("راجع حماية الماك، وصلّح المشاكل الشائعة", "Check what protects this Mac and fix common problems")
         case .history: AppLanguage.text("نتيجة كل عنصر والاسترجاع المتاح من السلة", "Per-file outcomes and available Trash recovery")
         case .monitor: AppLanguage.text("استهلاك المعالج والذاكرة والديسك لحظة بلحظة", "Live CPU, memory, and disk readings")
         case .browserCache: AppLanguage.text("مسارات كاش معروفة لكل متصفح وملف شخصي، بمراجعتك اليدوية", "Known browser and profile cache locations for your review")
@@ -45,6 +47,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .smart: "sparkles"
         case .advisor: "lightbulb"
+        case .care: "checkmark.shield"
         case .history: "clock.arrow.circlepath"
         case .monitor: "gauge.with.dots.needle.67percent"
         case .junk: "wind"
@@ -63,6 +66,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .smart: Theme.accent
         case .advisor: Theme.accent
+        case .care: Color(red: 0.16, green: 0.62, blue: 0.48)
         case .history: Color(red: 0.27, green: 0.56, blue: 0.76)
         case .monitor: Color(red: 0.36, green: 0.42, blue: 0.95)
         case .junk: Color(red: 0.12, green: 0.66, blue: 0.82)
@@ -106,6 +110,7 @@ struct ContentView: View {
         switch model.pane ?? .smart {
         case .smart: SmartScanView()
         case .advisor: AdvisorView()
+        case .care: SystemCareView()
         case .history: CleanupHistoryView()
         case .monitor: MonitorView()
         case .junk: JunkView()

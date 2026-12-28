@@ -184,7 +184,7 @@ struct ItemRow: View {
                 .resizable().frame(width: 24, height: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name)
+                Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name).ownDirection(item.name)
                 let location = item.detail ?? item.url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~")
                 Text(location.looksLikePath ? location : AppLanguage.localized(location))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -229,7 +229,7 @@ struct ItemDetailSheet: View {
             Divider()
             KeyboardScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(item.name).font(.headline).textSelection(.enabled)
+                    Text(item.name).font(.headline).textSelection(.enabled).ownDirection(item.name)
                     if let detail = item.detail, !detail.isEmpty {
                         Text(AppLanguage.localized(detail)).textSelection(.enabled)
                             .environment(\.layoutDirection, detail.looksLikePath ? .leftToRight : AppLanguage.layoutDirection)
@@ -442,15 +442,19 @@ private struct GroupSection: View {
             }
         } label: {
             HStack(spacing: 10) {
-                Toggle("", isOn: Binding(
-                    get: { group.items.allSatisfy { selected.contains($0.id) } },
-                    set: { on in
+                let every = group.items.allSatisfy { selected.contains($0.id) }
+                let some = every || group.items.contains { selected.contains($0.id) }
+                // Two sources that disagree show a dash, so a part-selected group never looks empty.
+                Toggle(sources: [
+                    Binding(get: { every }, set: { on in
                         guard selectionEnabled else { return }
                         group.items.forEach { if on { selected.insert($0.id) } else { selected.remove($0.id) } }
-                    }))
+                    }),
+                    Binding(get: { some }, set: { _ in }),
+                ], isOn: \.self) { EmptyView() }
                     .toggleStyle(.checkbox).labelsHidden()
                     .disabled(!selectionEnabled)
-                    .accessibilityLabel(group.items.allSatisfy { selected.contains($0.id) }
+                    .accessibilityLabel(every
                         ? AppLanguage.text("شيل اختيار عناصر \(title)", "Deselect all \(title) items") : AppLanguage.text("اختار كل عناصر \(title)", "Select all \(title) items"))
                 Image(systemName: group.symbol).foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -575,7 +579,7 @@ struct TrashActionBar: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(AppLanguage.text("\(reviewedItems.count) عنصر للمراجعة", "\(reviewedItems.count) items to review")).font(.caption).foregroundStyle(.secondary)
+            Text(AppLanguage.items(reviewedItems.count) + AppLanguage.text(" للمراجعة", " to review")).font(.caption).foregroundStyle(.secondary)
             Text(reviewedItems.totalSize.bytes).font(.title3.bold()).monospacedDigit()
         }
     }
@@ -619,18 +623,18 @@ struct TrashActionBar: View {
 
     private var resultMessage: String {
         guard let r = result else { return "" }
-        var text = AppLanguage.text("اتنقل \(r.trashed.count) عنصر للسلة بحجم \(r.freed.bytes). المساحة بتتحرر بعد تفريغ السلة.", "Moved \(r.trashed.count) items to Trash, totaling \(r.freed.bytes). Disk space is released after deleting items from Trash.")
+        var text = AppLanguage.text("اتنقل \(AppLanguage.items(r.trashed.count)) للسلة بحجم \(r.freed.bytes). المساحة بتتحرر بعد تفريغ السلة.", "Moved \(AppLanguage.items(r.trashed.count)) to Trash, totaling \(r.freed.bytes). Disk space is released after deleting items from Trash.")
         if !r.failed.isEmpty {
-            text += AppLanguage.text("\n\n\(r.failed.count) عنصر متنقلش:\n", "\n\n\(r.failed.count) items did not move:\n")
-            text += r.failed.prefix(6).map { "• \($0.url.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
+            text += AppLanguage.text("\n\nمتنقلش: \(AppLanguage.items(r.failed.count))\n", "\n\nNot moved: \(AppLanguage.items(r.failed.count))\n")
+            text += r.failed.prefix(6).map { "• \(AppLanguage.isolated($0.url.lastPathComponent)): \($0.reason)" }.joined(separator: "\n")
         }
         if !r.uncertain.isEmpty {
-            text += AppLanguage.text("\n\n\(r.uncertain.count) عنصر نتيجته غير مؤكدة؛ راجع السلة والسجل قبل أي إعادة محاولة:\n", "\n\n\(r.uncertain.count) items have uncertain outcomes. Review Trash and History before trying again:\n")
-            text += r.uncertain.prefix(6).map { "• \($0.url.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
+            text += AppLanguage.text("\n\nنتيجة غير مؤكدة: \(AppLanguage.items(r.uncertain.count))؛ راجع السلة والسجل قبل أي إعادة محاولة:\n", "\n\nUncertain outcome: \(AppLanguage.items(r.uncertain.count)). Review Trash and History before trying again:\n")
+            text += r.uncertain.prefix(6).map { "• \(AppLanguage.isolated($0.url.lastPathComponent)): \($0.reason)" }.joined(separator: "\n")
         }
         if !r.needsAdmin.isEmpty {
-            text += AppLanguage.text("\n\n\(r.needsAdmin.count) عنصر مفيش صلاحية كافية لنقله:\n", "\n\n\(r.needsAdmin.count) items need additional permission to move:\n")
-            text += r.needsAdmin.prefix(6).map { "• \($0.name)" }.joined(separator: "\n")
+            text += AppLanguage.text("\n\nمحتاج صلاحية أعلى: \(AppLanguage.items(r.needsAdmin.count))\n", "\n\nNeeds additional permission: \(AppLanguage.items(r.needsAdmin.count))\n")
+            text += r.needsAdmin.prefix(6).map { "• \(AppLanguage.isolated($0.name))" }.joined(separator: "\n")
             text += AppLanguage.text("\n\nللتطبيقات المملوكة للمدير وملفات خدمات الطرف الثالث المثبتة، تقدر تطلب صلاحية مؤقتة للإيقاف والنقل المحددين فقط. النظام هو اللي بيعرض نافذة التأكيد وكلمة السر؛ التطبيق مش بيشوفها، ومفيش خدمة دائمة. المسارات المحمية تفضل مرفوضة.", "\n\nFor administrator-owned apps and verified third-party service files, you can request temporary authorization for the specified stop and move only. macOS displays the password prompt. Sweeply never reads the password and installs no persistent service. Protected paths remain blocked.")
         }
         if !r.warnings.isEmpty { text += "\n\n" + r.warnings.joined(separator: "\n") }
@@ -726,7 +730,7 @@ struct ConfirmTrashSheet: View {
                 IconTile(symbol: "trash", tint: Pane.trash.tint, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(AppLanguage.text("راجع قبل ما ننقل للسلة", "Review before moving to Trash")).font(.title3.bold())
-                    Text(AppLanguage.text("\(allowed.count) عنصر هيتنقلوا لسلة المهملات (\(allowed.totalSize.bytes)). مفيش حاجة هتتمسح نهائي، وتقدر ترجّع أي حاجة من السلة.", "\(allowed.count) items will move to Trash (\(allowed.totalSize.bytes)). Nothing is permanently deleted. You can restore items from Trash."))
+                    Text(AppLanguage.text("هننقل \(AppLanguage.items(allowed.count)) لسلة المهملات، بحجم \(allowed.totalSize.bytes). مفيش حاجة هتتمسح نهائي، وتقدر ترجّع أي حاجة من السلة.", "\(AppLanguage.items(allowed.count)) will move to Trash (\(allowed.totalSize.bytes)). Nothing is permanently deleted. You can restore items from Trash."))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -755,6 +759,7 @@ struct ConfirmTrashSheet: View {
                     HStack {
                         Text(item.url.path.replacingOccurrences(of: FS.home.path, with: "~"))
                             .lineLimit(1).truncationMode(.middle).help(item.url.path)
+                            .environment(\.layoutDirection, .leftToRight)
                         Spacer()
                         Text(item.size.bytes).monospacedDigit().foregroundStyle(.secondary)
                     }

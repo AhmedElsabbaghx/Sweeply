@@ -7,7 +7,7 @@ enum DiagnosisGoal: String, CaseIterable, Identifiable {
         switch self {
         case .storage: AppLanguage.text("المساحة بتخلص", "Running out of space")
         case .slowdown: AppLanguage.text("الماك بطيء", "My Mac is slow")
-        case .startup: AppLanguage.text("برامج بتفتح لوحدها", "Apps start automatically")
+        case .startup: AppLanguage.text("برامج بتفتح لوحدها", "Startup apps")
         case .applications: AppLanguage.text("عايز أشيل تطبيق", "Remove an app")
         case .duplicates: AppLanguage.text("ملفات مكررة", "Duplicate files")
         case .general: AppLanguage.text("عايز أراجع حالة الجهاز", "Review device health")
@@ -17,7 +17,7 @@ enum DiagnosisGoal: String, CaseIterable, Identifiable {
 }
 
 enum DiagnosticAction: String, Identifiable {
-    case cleanup, largeFiles, folderSizes, monitor, startup, applications, duplicates, history
+    case cleanup, largeFiles, folderSizes, monitor, startup, applications, duplicates, history, care
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -29,6 +29,7 @@ enum DiagnosticAction: String, Identifiable {
         case .applications: AppLanguage.text("راجع التطبيقات وبواقيها", "Review apps and associated files")
         case .duplicates: AppLanguage.text("افحص الملفات المكررة", "Scan duplicate files")
         case .history: AppLanguage.text("راجع السجل والاسترجاع", "Review History and recovery")
+        case .care: AppLanguage.text("راجع الصيانة والأمان", "Review maintenance and security")
         }
     }
 }
@@ -147,12 +148,14 @@ enum DiagnosisEngine {
         case .general:
             title = AppLanguage.text("نبدأ بمراجعة خفيفة ومحددة", "Start with a focused review")
             steps = [.init(action: .monitor, reason: AppLanguage.text("راجع الحمل الحالي؛ قراءة واحدة مش حكم شامل على صحة الجهاز.", "Review current load. A single reading is not a complete health assessment.")),
+                     .init(action: .care, reason: AppLanguage.text("شوف حماية الماك شغالة ولا لأ؛ قراءة بس من غير تغيير.", "See whether this Mac's protections are on. Nothing is changed.")),
                      .init(action: .cleanup, reason: AppLanguage.text("افحص ملفات التنظيف وراجع السبب قبل أي نقل.", "Scan cleanup files and review reasons before moving.")),
                      .init(action: .history, reason: AppLanguage.text("تابع اللي اتنفذ بالفعل بدل الاعتماد على رقم توفير تقديري.", "Track confirmed actions rather than estimated savings."))]
         case .unsupported:
             title = AppLanguage.text("محتاجين أداة تشخيص متخصصة للمشكلة دي", "Specialist diagnosis is needed for this issue")
             limitations.append(AppLanguage.text("المساعد الحالي متخصص في المساحة والملفات والتطبيقات وبدء التشغيل. مفيش هنا محرك فيروسات أو تشخيص شبكة أو إصلاح أعطال إقلاع.", "This assistant covers storage, files, apps, and startup items. It does not provide malware scanning, network diagnosis, or startup repair."))
-            steps = [.init(action: .monitor, reason: AppLanguage.text("تقدر تعرض الحمل الحالي، لكنه مش اختبار أمان أو شبكة ولا تشخيص شامل.", "Current load is available, but is not a security test, network test, or full diagnosis."))]
+            steps = [.init(action: .monitor, reason: AppLanguage.text("تقدر تعرض الحمل الحالي، لكنه مش اختبار أمان أو شبكة ولا تشخيص شامل.", "Current load is available, but is not a security test, network test, or full diagnosis.")),
+                     .init(action: .care, reason: AppLanguage.text("هنا حالة حماية الماك، وأوامر صيانة لمشاكل زي موقع مش بيفتح أو بحث ناقص.", "Shows this Mac's protections, and repairs for problems such as a site that will not open or incomplete search."))]
         }
         return DiagnosticPlan(goal: goal, title: title, facts: facts, limitations: limitations, steps: steps)
     }

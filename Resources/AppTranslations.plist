@@ -40,10 +40,34 @@ Review each item's destination and available recovery in Cleanup History.</strin
 For administrator-owned apps and verified third-party service files, you can request temporary authorization for the specified stop and move only. macOS displays the password prompt. Sweeply never reads the password and installs no persistent service. Protected paths remain blocked.</string>
 	<key>
 
+متنقلش: {0}
+</key>
+	<string>
+
+Not moved: {0}
+</string>
+	<key>
+
+محتاج صلاحية أعلى: {0}
+</key>
+	<string>
+
+Needs additional permission: {0}
+</string>
+	<key>
+
 ممكن تطلب من النظام صلاحية مؤقتة للاسترجاع فقط، من غير استبدال أي ملف موجود.</key>
 	<string>
 
 You can request temporary system authorization to restore without replacing any existing file.</string>
+	<key>
+
+نتيجة غير مؤكدة: {0}؛ راجع السلة والسجل قبل أي إعادة محاولة:
+</key>
+	<string>
+
+Uncertain outcome: {0}. Review Trash and History before trying again:
+</string>
 	<key>
 تعذّر حفظ النتيجة في السجل: </key>
 	<string>
@@ -68,6 +92,8 @@ Identity is checked again before one normal quit request. No forced quit or proc
 	<string> in Finder</string>
 	<key> لسه مسجلة أو حالتها مش مؤكدة؛ النقل متوقف.</key>
 	<string> is still registered or its state is uncertain. Moving is blocked.</string>
+	<key> للمراجعة</key>
+	<string> to review</string>
 	<key> لمراجعة النقل للسلة</key>
 	<string> to Trash review</string>
 	<key> محفوظة: </key>
@@ -98,8 +124,14 @@ Identity is checked again before one normal quit request. No forced quit or proc
 	<string>6 hours</string>
 	<key>Login Items في الإعدادات</key>
 	<string>Login Items in Settings</string>
+	<key>Sweeply بيقرا الحالة بس، ومش بيغيّر أي إعداد. ومش بديل لبرنامج بيدوّر على الفيروسات.</key>
+	<string>Sweeply only reads these settings and never changes them. It is not a virus scanner.</string>
+	<key>Sweeply محتاج موافقتك علشان ينفّذ أمر الصيانة ده.</key>
+	<string>Sweeply needs your permission to run this maintenance command.</string>
 	<key>macOS بيحمي السلة. علشان نعرض حجمها، ادّي Sweeply صلاحية Full Disk Access من System Settings ← Privacy &amp; Security. التفريغ بيشتغل من غيرها.</key>
 	<string>macOS protects Trash. To display its size, grant Sweeply Full Disk Access in System Settings, then Privacy &amp; Security. Emptying Trash works without it.</string>
+	<key>macOS مش سامح لـ Sweeply يقرا حجم السلة</key>
+	<string>macOS does not let Sweeply read the Trash size</string>
 	<key>macOS هيشغّلها تاني لوحده لما يحتاجها.</key>
 	<string>macOS may start it again when needed.</string>
 	<key>{0} {1}، رقم {2}</key>
@@ -114,8 +146,12 @@ Identity is checked again before one normal quit request. No forced quit or proc
 	<string>{0} minutes</string>
 	<key>{0} ساعة و{1} دقيقة</key>
 	<string>{0} hours {1} minutes</string>
+	<key>{0} شغال دلوقتي وبيستخدم الملفات دي؛ اقفله وجرّب تاني.</key>
+	<string>{0} is running and uses these files. Quit it and try again.</string>
 	<key>{0} شغال دلوقتي. اقفله وبعدين جرّب تاني.</key>
 	<string>{0} is running. Quit it and try again.</string>
+	<key>{0} شغال دلوقتي؛ اقفله علشان تقدر تنضف الملفات دي</key>
+	<string>{0} is running. Quit it to clean these files</string>
 	<key>{0} عنصر أصغر</key>
 	<string>{0} smaller items</string>
 	<key>{0} عنصر حجمه صفر</key>
@@ -160,6 +196,8 @@ Identity is checked again before one normal quit request. No forced quit or proc
 الإيقاف ممكن يقطع تحديث أو تنزيل أو مزامنة جارية. هنراجع الهوية والمسار والمالك قبل طلب إيقاف عادي واحد. النظام ممكن يشغّل الخدمة من جديد عند الحاجة.</key>
 	<string>{0} — process ID {1}
 Stopping may interrupt an update, download, or sync. Identity, path, and owner are checked before sending one normal quit request. macOS may restart the service when needed.</string>
+	<key>{0}% · </key>
+	<string>{0}% · </string>
 	<key>{0}%، {1}</key>
 	<string>{0}%, {1}</string>
 	<key>{0}: متوسطه قبل {1} وبعد {2} في المية.</key>
@@ -186,10 +224,14 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>; file restoration does not register the service.</string>
 	<key>؛ وأسباب أخرى</key>
 	<string>; and other reasons</string>
+	<key>آخر إصدار للجهاز ده؛ Xcode هينسخه تاني لما توصّل الجهاز</key>
+	<string>Latest version for this device. Xcode copies it again when the device is connected</string>
 	<key>آخر استخدام</key>
 	<string>Last used</string>
 	<key>آخر الإيقافات</key>
 	<string>Recent stops</string>
+	<key>آخر تحديث للتعريفات: {0}</key>
+	<string>Definitions last updated: {0}</string>
 	<key>آخر تحديث: </key>
 	<string>Last updated: </string>
 	<key>آخر فحص</key>
@@ -202,6 +244,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>The last completed in-scope scan found {0} to review. This does not promise freed disk space.</string>
 	<key>آخر قراءة لاستهلاك الجهاز: </key>
 	<string>Last device reading: </string>
+	<key>آخر مرة: </key>
+	<string>Last run: </string>
 	<key>آخر نتيجة محفوظة — مش قراءة حالية</key>
 	<string>Last saved result — not a current reading</string>
 	<key>أحدث تعديل بين الملفات: {0}</key>
@@ -238,6 +282,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Under a minute</string>
 	<key>أقل من يوم</key>
 	<string>Less than a day</string>
+	<key>أكبر من </key>
+	<string>Over </string>
 	<key>أكتر برنامج شغال دلوقتي هو {0}.</key>
 	<string>Highest CPU use: {0}.</string>
 	<key>أكتر من سجل نقل لنفس المسار؛ راجع كل عنصر لوحده لتجنب استرجاع غير مقصود.</key>
@@ -268,10 +314,22 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>App Uninstaller</string>
 	<key>إزالة تطبيق شغّالة. استنى النتيجة قبل ما تختار تطبيق تاني.</key>
 	<string>An app removal is in progress. Wait for the result before choosing another app.</string>
+	<key>إصدار قديم للجهاز ده</key>
+	<string>Older version for this device</string>
+	<key>إعادة بناء فهرس البحث</key>
+	<string>Rebuild the Spotlight index</string>
+	<key>إعادة تشغيل Dock</key>
+	<string>Restart the Dock</string>
+	<key>إعادة تشغيل Finder</key>
+	<string>Restart Finder</string>
+	<key>إعادة تشغيل شريط القوائم</key>
+	<string>Restart the menu bar</string>
 	<key>إعدادات</key>
 	<string>Preferences</string>
 	<key>إعدادات الجهاز</key>
 	<string>Machine preferences</string>
+	<key>إعدادات تالفة</key>
+	<string>Damaged settings</string>
 	<key>إغلاق</key>
 	<string>Close</string>
 	<key>إغلاقها ممكن يوقف التصدير ويخلّف ملف غير مكتمل. اقفلها بس لو متأكد إن المهمة مش محتاجها.</key>
@@ -348,10 +406,14 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Not running at the last check</string>
 	<key>اتلغى طلب صلاحية المدير؛ النقل متنفذش.</key>
 	<string>Administrator request cancelled. No move was performed.</string>
+	<key>اتلغى قبل التنفيذ</key>
+	<string>Cancelled before running</string>
 	<key>اتنسخ</key>
 	<string>Copied</string>
 	<key>اتنقل {0} عنصر للسلة بحجم {1}. المساحة بتتحرر بعد تفريغ السلة.</key>
 	<string>Moved {0} items to Trash, totaling {1}. Disk space is released after deleting items from Trash.</string>
+	<key>اتنقل {0} للسلة بحجم {1}. المساحة بتتحرر بعد تفريغ السلة.</key>
+	<string>Moved {0} to Trash, totaling {1}. Disk space is released after deleting items from Trash.</string>
 	<key>اتنقل التطبيق، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.</key>
 	<string>The app moved, but its recovery record could not be updated. Review its destination before retrying.</string>
 	<key>اتنقل العنصر، لكن تحديث سجل الاسترجاع فشل؛ راجع الوجهة قبل أي محاولة تانية.</key>
@@ -376,6 +438,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Save your work first. A normal quit request may ask you to save files.</string>
 	<key>احفظ شغلك واقفله من البرنامج نفسه.</key>
 	<string>Save your work and quit from the app itself.</string>
+	<key>اختار</key>
+	<string>Choose</string>
 	<key>اختار التطبيق واقفله قبل الإزالة. البيانات والإعدادات باختيار يدوي.</key>
 	<string>Choose the app and quit it before removal. Select its data and settings manually.</string>
 	<key>اختار الحجم والعمر ودوس افحص. مفيش حاجة بتتعلّم لوحدها هنا، انت اللي بتختار.</key>
@@ -500,12 +564,18 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Open Activity Monitor</string>
 	<key>افتح Sweeply</key>
 	<string>Open Sweeply</string>
+	<key>افتح إعدادات Login Items</key>
+	<string>Login Items in Settings</string>
+	<key>افتح إعدادات {0}</key>
+	<string>Open {0} settings</string>
 	<key>افتح إعدادات الخصوصية</key>
 	<string>Open privacy settings</string>
 	<key>افتح إعدادات صلاحيات القراءة</key>
 	<string>Open read-access settings</string>
 	<key>افتح الأداة</key>
 	<string>Open tool</string>
+	<key>افتح الإعدادات</key>
+	<string>Open Settings</string>
 	<key>افتح التفاصيل</key>
 	<string>Open details</string>
 	<key>افتح السلة في Finder</key>
@@ -560,8 +630,12 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Original (oldest) — preserved</string>
 	<key>الأصلية قفلت، لكن قراءة النسخة الجديدة اتقطعت أو هويتها اتغيرت؛ مش هنقول إنها هديت.</key>
 	<string>The original exited, but the replacement reading was interrupted or its identity changed. A calm state cannot be claimed.</string>
+	<key>الأقدم استخدامًا</key>
+	<string>Least recently used</string>
 	<key>الأكثر استهلاكًا للمعالج</key>
 	<string>Highest CPU use</string>
+	<key>الأمر ما اشتغلش.</key>
+	<string>The command could not run.</string>
 	<key>الأنوية المنطقية</key>
 	<string>Logical cores</string>
 	<key>الإجمالي</key>
@@ -620,6 +694,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>The name suggests an audio or video processor. It may be exporting your work.</string>
 	<key>الاسم يشير لمتصفح في الخلفية؛ ممكن يكون بيشغّل اختبارات أو بيجهز صور وفيديو.</key>
 	<string>The name suggests a background browser. It may run tests or prepare images and video.</string>
+	<key>البرنامج بيقرا الحالة بس، ومش بيغيّر أي إعداد. ومش بديل لبرنامج بيدوّر على الفيروسات.</key>
+	<string>Sweeply only reads these settings and never changes them. It is not a virus scanner.</string>
 	<key>البرنامج خرج قبل وصول طلب الإغلاق.</key>
 	<string>The app exited before receiving the quit request.</string>
 	<key>البرنامج ما قبلش طلب الإغلاق. مفيش إغلاق بالقوة.</key>
@@ -646,6 +722,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>The app declares the helper identifier in its bundle metadata</string>
 	<key>التطبيق شغال — اقفله الأول</key>
 	<string>App is running — quit it first</string>
+	<key>التطبيق محمي من الإزالة حسب قواعد Sweeply.</key>
+	<string>The app is protected by Sweeply's removal policy.</string>
 	<key>التطبيق محمي من الإزالة حسب قواعد سويبلي.</key>
 	<string>The app is protected by Sweeply's removal policy.</string>
 	<key>التطبيق مينفعش يشتغل كمدير.</key>
@@ -660,6 +738,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>An app and its data, with clear ownership limits</string>
 	<key>التطبيقات في مجلدات البحث عن التطبيقات وحجم الحزم المتاحة.</key>
 	<string>Apps within the application search folders and sizes of available bundles.</string>
+	<key>التعريفات قديمة. آخر تحديث: {0}</key>
+	<string>Definitions are old. Last updated: {0}</string>
 	<key>التغطية</key>
 	<string>Coverage</string>
 	<key>التغطية كاملة للمسارات المدعومة</key>
@@ -720,6 +800,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Current load</string>
 	<key>الحمل مرتفع خلال معظم القياس. راجع العمليات المقاسة والمهام الجارية؛ اسم العملية وحده مش كفاية لإيقافها.</key>
 	<string>Load stayed high through most of the measurement. Review measured processes and active tasks. A name alone cannot authorize stopping.</string>
+	<key>الخدمات اللي بتشتغل لوحدها مع الماك</key>
+	<string>Services that start with your Mac</string>
 	<key>الخدمات المحددة محتاجة صلاحية مؤقتة من نافذة النظام قبل أي نقل.</key>
 	<string>Selected services require temporary authorization through macOS before any move.</string>
 	<key>الخدمات قبل نقل الملفات</key>
@@ -744,6 +826,10 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>These steps are suggestions for review, not a confirmed diagnosis.</string>
 	<key>الخطوة الجاية</key>
 	<string>Next step</string>
+	<key>الدخول من جهاز تاني</key>
+	<string>Remote access</string>
+	<key>الدخول من غير باسورد</key>
+	<string>Automatic login</string>
 	<key>الديسك</key>
 	<string>Disk</string>
 	<key>الذاكرة</key>
@@ -762,6 +848,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Maximum capacity</string>
 	<key>السلة أو الفولدر الأصلي اتغير أو أصبح مستثنى.</key>
 	<string>Trash or original folder changed or became excluded.</string>
+	<key>السلة فاضية</key>
+	<string>The Trash is empty</string>
 	<key>الشحن</key>
 	<string>Charge</string>
 	<key>الشغل جاري</key>
@@ -772,6 +860,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Health {0}%, {1} cycles</string>
 	<key>الصحة مش معروفة</key>
 	<string>Battery health unknown</string>
+	<key>الصيانة والأمان</key>
+	<string>Maintenance and Security</string>
 	<key>الطاقة</key>
 	<string>Power</string>
 	<key>العمليات الأكثر استهلاكًا</key>
@@ -782,6 +872,10 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>{0} is using a large share of memory.</string>
 	<key>العملية {0} بتستهلك معالج كتير من فترة.</key>
 	<string>{0} has been using a lot of CPU for a while.</string>
+	<key>العملية {0}، رقم {1}
+</key>
+	<string>{0} — process ID {1}
+</string>
 	<key>العملية الأب: {0} — رقم {1}</key>
 	<string>Parent process: {0} — process ID {1}</string>
 	<key>العملية الأصلية خرجت. أي نسخة جديدة محتاجة مراجعة جديدة.</key>
@@ -848,12 +942,16 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Scanning. Selection becomes available when the scan finishes.</string>
 	<key>الفحص شغّال</key>
 	<string>Scanning</string>
+	<key>الفحص شغّال، اتراجع </key>
+	<string>Scanning, inspected </string>
 	<key>الفحص شغّال، اتراجع {0} عنصر</key>
 	<string>Scanning, {0} items inspected</string>
 	<key>الفحص لسه شغّال. الأرقام مؤقتة لحد ما يخلص.</key>
 	<string>The scan is running. Counts are provisional until it finishes.</string>
 	<key>الفحص لوحده مش بينقل ملفات. لما تنفذ نقل للسلة بعد المراجعة هتظهر نتيجة كل عنصر هنا.</key>
 	<string>Scanning alone does not move files. Once you review and move items to Trash, each outcome appears here.</string>
+	<key>الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ برنامج Sweeply هيعيد التحقق منها قبل النقل.</key>
+	<string>The scan did not cover every location. Review the available items. Sweeply revalidates them before moving.</string>
 	<key>الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ سويبلي هيعيد التحقق منها قبل النقل.</key>
 	<string>The scan did not cover every location. Review the available items. Sweeply revalidates them before moving.</string>
 	<key>الفحص متاح حاليًا، لكن تعذر حفظه للجلسة الجاية. </key>
@@ -890,6 +988,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>The folder is too large to verify that it contains no critical files. It was not moved.</string>
 	<key>الفولدر مش موجود.</key>
 	<string>The folder does not exist.</string>
+	<key>القراءات بتتحدّث بعد ما توقف التمرير. نسبة 100% تعادل نواة منطقية واحدة؛ النسبة ممكن تعدّيها مع استخدام أكتر من نواة. ارتفاع الاستهلاك لوحده مش دليل إن العملية غير مهمة.</key>
+	<string>Readings update when scrolling stops. 100% equals one logical CPU core. Usage may exceed it across multiple cores. High usage alone does not show that a process is unnecessary.</string>
 	<key>القراءات بتتحدّث بعد ما توقف التمرير. نسبة 100٪ تعادل نواة منطقية واحدة؛ النسبة ممكن تعدّيها مع استخدام أكتر من نواة. ارتفاع الاستهلاك لوحده مش دليل إن العملية غير مهمة.</key>
 	<string>Readings update when scrolling stops. 100% equals one logical CPU core. Usage may exceed it across multiple cores. High usage alone does not show that a process is unnecessary.</string>
 	<key>القياس اتلغى؛ العينات الجزئية اتستبعدت. قراءة النظام الجارية ممكن تتأخر في الرجوع، وأي نتيجة معروضة تحت لسه بتاريخها.</key>
@@ -926,10 +1026,18 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>What was measured</string>
 	<key>اللي عندنا عليه بيانات</key>
 	<string>Available readings</string>
+	<key>اللي في السلة لسه واخد مساحة لحد ما تفضّيها</key>
+	<string>Items in the Trash use space until you empty it</string>
 	<key>اللي لسه محتاج تحقق</key>
 	<string>Still needs verification</string>
 	<key>الماك بطيء</key>
 	<string>My Mac is slow</string>
+	<key>الماك بيطلب الباسورد بعد قفل الشاشة.</key>
+	<string>The password is required after the screen locks.</string>
+	<key>الماك مش بيطلب الباسورد بعد قفل الشاشة.</key>
+	<string>No password is required after the screen locks.</string>
+	<key>الماك هيفهرس الملفات من الأول. ده بيشغّل المعالج لفترة، فاعمله وقت ما تكون فاضي.</key>
+	<string>Your Mac indexes every file again. This keeps the processor busy for a while, so choose a quiet time.</string>
 	<key>المالك: النظام أو مستخدم آخر</key>
 	<string>Owner: system or another user</string>
 	<key>المالك: حسابك</key>
@@ -956,6 +1064,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Parent folder is unavailable for batch restoration to its original path. Review its location first.</string>
 	<key>المجلد اللي هنفحصه</key>
 	<string>Folder to scan</string>
+	<key>المحدد للعملية: </key>
+	<string>Selected for this operation: </string>
 	<key>المحدد للعملية: {0} عنصر</key>
 	<string>Selected for this operation: {0} items</string>
 	<key>المراوح</key>
@@ -1012,6 +1122,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Processor (CPU)</string>
 	<key>المعالج مشغول من فترة</key>
 	<string>Sustained CPU load</string>
+	<key>المعالج: %.1f%%</key>
+	<string>CPU: %.1f%%</string>
 	<key>المعالج: %.1f٪</key>
 	<string>CPU: %.1f%</string>
 	<key>المقارنة محتاجة قياسين كاملين بالترتيب، بفاصل أقل من نص ساعة وقياس أخير حديث.</key>
@@ -1030,12 +1142,16 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Profile {0} is a symbolic link and is not followed.</string>
 	<key>الملف الشخصي {0} مذكور بس فولدره مش متاح.</key>
 	<string>Profile {0} is listed but its folder is unavailable.</string>
+	<key>الملف تالف والتطبيق بتاعه مش هيعرف يقراه؛ هيعمل واحد جديد</key>
+	<string>Damaged, so its app cannot read it. The app creates a new one</string>
 	<key>الملفات اللي تنطبق عليها شروط الحجم والعمر وقت الفحص.</key>
 	<string>Files matching selected size and age filters when scanned.</string>
 	<key>الملفات اللي واخدة مساحة كبيرة أو مستخدمتهاش من زمان</key>
 	<string>Review large files and files unused for a long time</string>
 	<key>الملفات المحفوظة والخدمات وحدود الفحص</key>
 	<string>Preserved files, services, and scan limits</string>
+	<key>النت</key>
+	<string>Network</string>
 	<key>النتائج بتغطي اللي اتقرا بس. مفيش عناصر مختارة تلقائيًا؛ راجع التفاصيل قبل الاختيار.</key>
 	<string>Results cover only what was readable. Nothing is selected automatically. Review details before choosing.</string>
 	<key>النتائج غير المكتملة مش متاحة للتنظيف. تقدر تبدأ فحص جديد.</key>
@@ -1086,6 +1202,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>macOS refused authorization.</string>
 	<key>النظام ما زال بيبلغ عن حالة حرارة مرتفعة خلال القياس التاني.</key>
 	<string>macOS still reports elevated thermal state during the second measurement.</string>
+	<key>النظام مش سامح لـ Sweeply يقرا حجم السلة</key>
+	<string>macOS does not let Sweeply read the Trash size</string>
 	<key>النقل للسلة مش بيفرّغ مساحة القرص؛ المساحة بتفضل مستخدمة لحد حذف العنصر من السلة.</key>
 	<string>Moving to Trash does not free disk space. Space remains used until items are deleted from Trash.</string>
 	<key>النقل متأكدش؛ العنصر لسه في مكانه من غير تغيير.</key>
@@ -1128,6 +1246,12 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Move the original service file from Trash to the recovery folder first.</string>
 	<key>اوصف المشكلة</key>
 	<string>Describe the problem</string>
+	<key>بآخر استخدام</key>
+	<string>By last use</string>
+	<key>بالاسم</key>
+	<string>By name</string>
+	<key>بالحجم</key>
+	<string>By size</string>
 	<key>بتشتغل لوحدها</key>
 	<string>runs automatically</string>
 	<key>بتشحن</key>
@@ -1170,6 +1294,10 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Reviewing app-data ownership</string>
 	<key>برامج بتفتح لوحدها</key>
 	<string>Apps start automatically</string>
+	<key>برنامج {0} شغال دلوقتي وبيستخدم الملفات دي؛ اقفله وجرّب تاني.</key>
+	<string>{0} is running and uses these files. Quit it and try again.</string>
+	<key>برنامج {0} شغال دلوقتي؛ اقفله علشان تقدر تنضف الملفات دي</key>
+	<string>{0} is running. Quit it to clean these files</string>
 	<key>برنامج تجربة بيستهلك المعالج، شغّلناه بنفسنا للاختبار.</key>
 	<string>An owned CPU-consuming test program.</string>
 	<key>برنامج مفتوح</key>
@@ -1202,6 +1330,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Comparing file sizes, then SHA-256 contents…</string>
 	<key>بقارن محتوى الملفات</key>
 	<string>Comparing file contents</string>
+	<key>بقرأ الحالة…</key>
+	<string>Reading status…</string>
 	<key>بقرأ سجل العمليات…</key>
 	<string>Reading operation history…</string>
 	<key>بقرأ محتوى </key>
@@ -1218,6 +1348,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Inspecting files in selected locations…</string>
 	<key>بنستنى قراءة القياس السابق تخلص؛ القياس الجديد لسه مابدأش.</key>
 	<string>Waiting for the previous reading to finish. The new measurement has not started.</string>
+	<key>بنعرض {0} بالأسماء. محسوب كمان في المجموع من غير أسماء: {1}{2}.</key>
+	<string>Showing {0} by name. Also in the total, without names: {1}{2}.</string>
 	<key>بنعرض {0} عنصر بالأسماء؛ {1} عنصر تاني محسوب في المجموع من غير أسماء{2}.</key>
 	<string>Showing {0} named items. Another {1} items are included in the total without names{2}.</string>
 	<key>بنعرض {0} ملف شخصي من اللي قدرنا نراجعه؛ فيه ملفات زيادة خارج العرض.</key>
@@ -1236,6 +1368,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Stopping safely</string>
 	<key>بنوقفها ونستنى ترجع… حوالي نص دقيقة</key>
 	<string>Stopping and waiting for it to return… about half a minute</string>
+	<key>بواقي تطبيقات محذوفة</key>
+	<string>Leftovers of removed apps</string>
 	<key>بوضوح</key>
 	<string>at a glance</string>
 	<key>بوقف الفحص…</key>
@@ -1276,6 +1410,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Analyzes photos for faces and memories in Photos.</string>
 	<key>بيدوّر على تحديثات macOS وبينزّلها.</key>
 	<string>Finds and downloads macOS updates.</string>
+	<key>بيراجع دلوقتي…</key>
+	<string>Checking…</string>
 	<key>بيرتّب بيانات التطبيقات اللي بتظهر في بحث Spotlight.</key>
 	<string>Indexes app data shown in Spotlight search.</string>
 	<key>بيزامن بيانات التطبيقات مع iCloud.</key>
@@ -1286,8 +1422,12 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Starts in the menu bar without a window and restores your selected fan speed.</string>
 	<key>بيشتغل مع الدخول</key>
 	<string>Starts at login</string>
+	<key>بيشغّل أوامر مكتوبة</key>
+	<string>Runs a script</string>
 	<key>بيطلب تأكيد الأول</key>
 	<string>Asks for confirmation first</string>
+	<key>بيغيّر لغة الشاشات والقوائم والتنبيهات واتجاه العرض.</key>
+	<string>Changes the language of screens, menus, alerts, and layout direction.</string>
 	<key>بيفتح تأكيد فيه تأثير الإيقاف قبل أي تنفيذ</key>
 	<string>Shows what stopping the process could interrupt before you confirm</string>
 	<key>بيفضل شغال</key>
@@ -1296,6 +1436,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Reads file contents for Spotlight search.</string>
 	<key>بينبهك بصوت لو الجهاز تقل، أو الكاش زاد، أو برنامج بقى تقيل، أو الجهاز محتاج ريستارت. التنبيه عمره ما بيقفل أو يمسح حاجة.</key>
 	<string>Alerts you if your Mac slows down, cache grows, a process stays busy, or a restart is suggested. Alerts never quit apps or delete files.</string>
+	<key>بينسخها من الآيفون والآيباد وبيرجعها عند الحاجة</key>
+	<string>Copied from your iPhone or iPad, and copied again when needed</string>
 	<key>بيهنج</key>
 	<string>hangs</string>
 	<key>تأثير الحدود على النتيجة</key>
@@ -1314,10 +1456,14 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Refresh</string>
 	<key>تحديث القراءات</key>
 	<string>Refresh readings</string>
+	<key>تحديثات الأمان التلقائية</key>
+	<string>Automatic security updates</string>
 	<key>تحذير</key>
 	<string>Warning</string>
 	<key>تحقق من نقل الملف</key>
 	<string>Verify file move</string>
+	<key>تحميل</key>
+	<string>Download</string>
 	<key>تخزين</key>
 	<string>storage</string>
 	<key>تسجيل الخدمة اتشال، لكن عمليتها لسه موجودة أو تعذر التحقق؛ الملفات محفوظة.</key>
@@ -1326,6 +1472,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Service registration does not match its path and executable. No stop was performed.</string>
 	<key>تسجيل داخل الحزمة؛ لازم إلغاء تسجيله من التطبيق الأصلي. مش بنعدّل قاعدة بيانات خدمات النظام.</key>
 	<string>Embedded registration must be unregistered through its original app. The system service database is not edited.</string>
+	<key>تشفير القرص</key>
+	<string>Disk encryption</string>
 	<key>تطابق اسم الملف وحده مش دليل كافي للملكية؛ العنصر للمعلومة فقط.</key>
 	<string>A filename match alone does not prove ownership. This item is informational only.</string>
 	<key>تطابق اسم فقط — تأكد بنفسك من الملكية</key>
@@ -1334,6 +1482,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>A name match does not prove ownership.</string>
 	<key>تطابق معرّف التطبيق — راجع احتياجك للبيانات</key>
 	<string>App identifier match. Review whether you need this data.</string>
+	<key>تطبيق {0} شغال دلوقتي. اقفله وبعدين جرّب تاني.</key>
+	<string>{0} is running. Quit it and try again.</string>
 	<key>تطبيق أو مكون من Apple؛ محمي من الإزالة.</key>
 	<string>Apple app or component. Removal is blocked.</string>
 	<key>تطبيق تاني بيعلن استخدام نفس المساعد؛ خدمة المدير محفوظة.</key>
@@ -1424,6 +1574,10 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Done</string>
 	<key>تمام</key>
 	<string>OK</string>
+	<key>تنزيل ناقص؛ ممكن المتصفح لسه يقدر يكمّله</key>
+	<string>Unfinished download. Your browser may still resume it</string>
+	<key>تنزيل وقف قبل ما يكمل من أكتر من أسبوع</key>
+	<string>Download stopped over a week ago</string>
 	<key>تنظيف</key>
 	<string>Cleanup</string>
 	<key>تهنيج</key>
@@ -1438,6 +1592,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Ready to scan</string>
 	<key>جاهز للمراجعة</key>
 	<string>Ready to review</string>
+	<key>جدار الحماية</key>
+	<string>Firewall</string>
 	<key>جرّب الاسترجاع المباشر</key>
 	<string>Try direct restore</string>
 	<key>جرّب صوت التنبيه</key>
@@ -1474,6 +1630,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>App container</string>
 	<key>حاوية مجموعة مذكورة في صلاحيات توقيع التطبيق</key>
 	<string>Group container declared by app signing entitlements</string>
+	<key>حجم إحدى النسختين أكبر من الحد المسموح للمقارنة (64 كيلوبايت).</key>
+	<string>A copy exceeds the comparison limit of 64 KB.</string>
 	<key>حجم إحدى النسختين أكبر من الحد المسموح للمقارنة (٦٤ كيلوبايت).</key>
 	<string>A copy exceeds the comparison limit of 64 KB.</string>
 	<key>حجم الكاش اللي اتقرا</key>
@@ -1492,6 +1650,10 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Current Trash size</string>
 	<key>حجم في النتيجة السابقة</key>
 	<string>Size in previous result</string>
+	<key>حجمه صفر: </key>
+	<string>Zero bytes: </string>
+	<key>حجمها كبير؛ انت اللي تعرف محتاج إيه منها</key>
+	<string>Large downloads. Only you know which ones you still need</string>
 	<key>حدود الفحص</key>
 	<string>Scan Limits</string>
 	<key>حدود النتيجة</key>
@@ -1524,8 +1686,16 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Could not save the authorization checkpoint. No service stop or file move ran.</string>
 	<key>حلّل المشكلة</key>
 	<string>Analyze problem</string>
+	<key>حماية Apple من البرامج الضارة</key>
+	<string>Apple malware protection</string>
+	<key>حماية الماك</key>
+	<string>Mac protection</string>
+	<key>حماية الماك، وحلول لمشاكل شائعة</key>
+	<string>What protects this Mac, and fixes for common problems</string>
 	<key>حماية الملفات المهمة</key>
 	<string>Important file protection</string>
+	<key>حماية ملفات النظام</key>
+	<string>System file protection</string>
 	<key>حمل المعالج أعلى</key>
 	<string>Higher CPU load</string>
 	<key>حمل المعالج أقل</key>
@@ -1536,6 +1706,10 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>CPU load stayed high through most of the measurement. Review processes while slowdown occurs.</string>
 	<key>خارج نطاق النقل المسموح؛ محفوظ.</key>
 	<string>Outside the allowed move scope. Preserved.</string>
+	<key>خدمة Sweeply نفسه</key>
+	<string>Sweeply's own service</string>
+	<key>خدمة {0} لسه شغالة بعد أمر الإيقاف؛ ممكن تفضل شغالة لحد تسجيل الخروج.</key>
+	<string>{0} remains active after the stop command. It may persist until logout.</string>
 	<key>خدمة المدير </key>
 	<string>Administrator service </string>
 	<key>خدمة كل المستخدمين؛ لازم نثبت حالة كل الجلسات قبل إزالة ملفها، فمحفوظة.</key>
@@ -1556,8 +1730,12 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Map of measured sizes</string>
 	<key>خريطة المساحة</key>
 	<string>Space Map</string>
+	<key>خلصنا قياس </key>
+	<string>Measured </string>
 	<key>خلصنا قياس {0} عنصر مباشر</key>
 	<string>Measured {0} immediate items</string>
+	<key>خلّي Sweeply يقرا كل الأماكن</key>
+	<string>Let Sweeply read every location</string>
 	<key>خلّينا نشوف الموجود الأول</key>
 	<string>See what is there first</string>
 	<key>داخل عنصر أب محدد؛ مش هننقله مرتين.</key>
@@ -1570,6 +1748,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>This is an app you opened.</string>
 	<key>ده برنامج مفتوح قدامك.</key>
 	<string>This is an app you have open.</string>
+	<key>ده تاريخ عمليات Sweeply، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.</key>
+	<string>This records Sweeply operations, not the current contents of Trash. Moving a file out of Trash does not remove its historical transfer event. Open Trash to view its current contents. Ordinary filename conflicts preserve both copies. Service files must return to their original names without replacement.</string>
 	<key>ده تاريخ عمليات سويبلي، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.</key>
 	<string>This records Sweeply operations, not the current contents of Trash. Moving a file out of Trash does not remove its historical transfer event. Open Trash to view its current contents. Ordinary filename conflicts preserve both copies. Service files must return to their original names without replacement.</string>
 	<key>ده تنبيه تجريبي من Sweeply، ومفيش مشكلة حقيقية.</key>
@@ -1598,6 +1778,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>A process belonging to an open app.</string>
 	<key>دي مسؤولة عن عرض واجهة الماك؛ إيقافها ممكن يقفل الجلسة.</key>
 	<string>This process displays the Mac interface. Stopping it may end your session.</string>
+	<key>دي نتائج وقت المحاولة، مش حالة العمليات دلوقتي.</key>
+	<string>Historical outcomes at the time of each attempt, not current process states.</string>
 	<key>دي نتيجة القياس السابق؛ القياس الجديد لسه جاري.</key>
 	<string>This is the previous result. A new measurement is still running.</string>
 	<key>دي نتيجة محفوظة من فحص سابق. اعمل فحص جديد قبل اختيار ملفات للتنظيف. </key>
@@ -1628,6 +1810,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Review current load. A single reading is not a complete health assessment.</string>
 	<key>راجع السجل والاسترجاع</key>
 	<string>Review History and recovery</string>
+	<key>راجع الصيانة والأمان</key>
+	<string>Review maintenance and security</string>
 	<key>راجع العملية</key>
 	<string>Review process</string>
 	<key>راجع العناصر المنقولة ووجهة استرجاعها لما تكون متاحة.</key>
@@ -1648,8 +1832,12 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Review large or old files and select what you no longer need.</string>
 	<key>راجع بدء التشغيل</key>
 	<string>Review startup items</string>
+	<key>راجع تاني</key>
+	<string>Check again</string>
 	<key>راجع تغييرات الاتصال</key>
 	<string>Review connectivity changes</string>
+	<key>راجع حماية الماك، وصلّح المشاكل الشائعة</key>
+	<string>Check what protects this Mac and fix common problems</string>
 	<key>راجع شغلك قبل الإغلاق.</key>
 	<string>Review your work before closing.</string>
 	<key>راجع قبل إيقاف العملية</key>
@@ -1662,10 +1850,14 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Review and request quit</string>
 	<key>راجع وانقل للسلة</key>
 	<string>Review and move to Trash</string>
+	<key>راجعنا {0} حتى الآن. المدة بتعتمد على عدد الملفات وسرعة الديسك.</key>
+	<string>{0} inspected so far. Duration depends on file count and disk speed.</string>
 	<key>راجعنا {0} عنصر حتى الآن. المدة بتعتمد على عدد الملفات وسرعة الديسك.</key>
 	<string>{0} items inspected so far. Duration depends on file count and disk speed.</string>
 	<key>راجعنا {0} عنصر. النتيجة تخص النطاق اللي اتفحص؛ راجع التفاصيل قبل اتخاذ قرار.</key>
 	<string>Inspected {0} items within the scanned scope. Review details before deciding.</string>
+	<key>راجعنا {0}. النتيجة تخص النطاق اللي اتفحص؛ راجع التفاصيل قبل اتخاذ قرار.</key>
+	<string>Inspected {0} within the scanned scope. Review details before deciding.</string>
 	<key>راقب الحمل الحالي</key>
 	<string>Monitor current load</string>
 	<key>رتّب القايمة حسب</key>
@@ -1674,12 +1866,16 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Returned using {0}% of a core.</string>
 	<key>رجعت بتستهلك {0}٪ من نواة. اعمل ريستارت للجهاز.</key>
 	<string>Returned using {0}% of a core. Restart when convenient.</string>
+	<key>رفع</key>
+	<string>Upload</string>
 	<key>رقم العملية بقى لبرنامج تاني، فمش هنقفل حاجة.</key>
 	<string>The process ID now belongs to another program.</string>
 	<key>رقم العملية: {0}</key>
 	<string>Process ID: {0}</string>
 	<key>رقم العملية: {0} · </key>
 	<string>Process ID: {0} · </string>
+	<key>سجل Sweeply وبيانات الاسترجاع محمية</key>
+	<string>Sweeply history and recovery data are protected</string>
 	<key>سجل التنظيف</key>
 	<string>Cleanup History</string>
 	<key>سجل العنصر اتغير بعد مراجعة الجلسة؛ راجعه من جديد قبل الاسترجاع.</key>
@@ -1690,12 +1886,20 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Sweeply history and recovery data are protected</string>
 	<key>سجلات</key>
 	<string>Logs</string>
+	<key>سجلات أجهزة قديمة</key>
+	<string>Old device logs</string>
 	<key>سجلات التطبيقات</key>
 	<string>App logs</string>
 	<key>سجلات بتساعد في تتبع الأخطاء</key>
 	<string>Logs used for troubleshooting</string>
+	<key>سجلات تعذرت قراءتها: {0}. الملفات محفوظة من غير استبدال.</key>
+	<string>Records that could not be read: {0}. Files are preserved without replacement.</string>
+	<key>سجلات لتتبع الأعطال</key>
+	<string>Troubleshooting logs</string>
 	<key>سرعة المراوح</key>
 	<string>Fan speed</string>
+	<key>سرعة النت</key>
+	<string>Network</string>
 	<key>سطور اتشالت في النسخة الأحدث</key>
 	<string>Lines removed in the newer copy</string>
 	<key>سطور اتضافت في النسخة الأحدث</key>
@@ -1712,8 +1916,20 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Running for</string>
 	<key>شغال — اقفله الأول</key>
 	<string>Running — quit it first</string>
+	<key>شغال: أي حد يشغّل الماك هيدخل على ملفاتك.</key>
+	<string>On. Anyone who starts this Mac gets into your files.</string>
+	<key>شغال: بيتأكد من مصدر أي تطبيق جديد.</key>
+	<string>On. It verifies where each new app comes from.</string>
+	<key>شغال: بيمنع الاتصالات الداخلة اللي مطلبتهاش.</key>
+	<string>On. It blocks incoming connections you did not ask for.</string>
+	<key>شغال: محدش يقدر يقرا ملفاتك من غير الباسورد.</key>
+	<string>On. Nobody can read your files without the password.</string>
 	<key>شغالة بصلاحيات النظام، وSweeply مش بيوقف حاجة بصلاحيات أعلى منه.</key>
 	<string>Runs with system rights. Sweeply never stops processes with higher rights.</string>
+	<key>شغالة: تحديثات الأمان بتنزل لوحدها.</key>
+	<string>On. Security updates install by themselves.</string>
+	<key>شغالة: مفيش برنامج يقدر يغيّر ملفات النظام.</key>
+	<string>On. No program can change system files.</string>
 	<key>شغّل Sweeply مع الجهاز</key>
 	<string>Start Sweeply with your Mac</string>
 	<key>شغّل نفس المهام أثناء القياسين. البيانات محلية ومؤقتة، والقياس بيكمل لو فتحت أداة تانية داخل التطبيق. عينة البداية لتهيئة القياس.</key>
@@ -1726,6 +1942,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Explore folder sizes one level at a time</string>
 	<key>شوف حجم السلة وفضّيها</key>
 	<string>Review Trash size and empty it</string>
+	<key>شوف حماية الماك شغالة ولا لأ؛ قراءة بس من غير تغيير.</key>
+	<string>See whether this Mac's protections are on. Nothing is changed.</string>
 	<key>شيل {0} من مراجعة النقل للسلة</key>
 	<string>Remove {0} from Trash review</string>
 	<key>شيل اختيار عناصر {0}</key>
@@ -1736,6 +1954,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Remove folder {0} from the scan</string>
 	<key>صلاحية المدير متاحة فقط لتطبيق مملوك للمدير وغير محمي بالنظام.</key>
 	<string>Administrator authorization is only available for a root-owned app outside protected system paths.</string>
+	<key>صيانة عند الحاجة</key>
+	<string>Upkeep when needed</string>
 	<key>صيغة سجل غير مدعومة؛ السجل محفوظ للمراجعة.</key>
 	<string>Unsupported record format. The record is preserved for review.</string>
 	<key>ضغط الذاكرة غير معروف في أحد القياسين على الأقل؛ مش هنقارن حالته أو نفترض تحسنها.</key>
@@ -1776,6 +1996,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>The normal quit request was ignored. Restart when convenient.</string>
 	<key>ظاهر {0} من {1} مسار.</key>
 	<string>Showing {0} of {1} paths.</string>
+	<key>ظاهر أول 20 مسار من الاستثناءات.</key>
+	<string>Showing the first 20 excluded paths.</string>
 	<key>ظاهر أول {0} مشكلة من {1}.</key>
 	<string>Showing the first {0} of {1} problems.</string>
 	<key>ظاهر أول ٢٠ مسار من الاستثناءات.</key>
@@ -1844,6 +2066,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Unavailable</string>
 	<key>غير متاحة</key>
 	<string>Unavailable</string>
+	<key>غير معروف</key>
+	<string>Unknown</string>
 	<key>فاضي</key>
 	<string>Empty</string>
 	<key>فايندر هيحدد ملف الخدمة. انسخه، وافتح مجلد الاسترجاع، واستخدم ⌥⌘V لنقل الملف نفسه. بعد النقل اضغط «تحقق من نقل الملف» في سجل التنظيف، وبعدين «استرجع الملف المتحقق منه».</key>
@@ -1854,6 +2078,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Measured for {0} seconds — CPU reading coverage {1} percent</string>
 	<key>فحص</key>
 	<string>scan</string>
+	<key>فحص التطبيقات قبل فتحها</key>
+	<string>App checks before opening</string>
 	<key>فحص تنظيف محدد وواضح</key>
 	<string>Review a clearly defined cleanup scope</string>
 	<key>فحص فقط؛ انت بتراجع وتختار قبل أي نقل.</key>
@@ -1882,6 +2108,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Could not read {0} records. Files are preserved without replacement.</string>
 	<key>فيه {0} ملفات مقترحة للمراجعة في آخر فحص مكتمل. افتح Sweeply وراجع تأثير إزالتها.</key>
 	<string>The last completed scan found {0} files to review. Open Sweeply and review the effect of removing them.</string>
+	<key>فيه {0} ملفات مقترحة للمراجعة في آخر فحص. افتح Sweeply وراجع تأثير إزالتها.</key>
+	<string>The last scan found {0} files to review. Open Sweeply and review the effect of removing them.</string>
 	<key>فيه أماكن ماقدرناش نغطيها أو نقراها. المجهول مش معناه إنه نضيف.</key>
 	<string>Some locations could not be covered or read. Unknown locations are not considered clean.</string>
 	<key>فيه أماكن مقدرناش نقراها. راجع تفاصيل الفحص؛ النتيجة مش إجمالي الجهاز.</key>
@@ -1912,8 +2140,12 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Additional notes exceed the display limit.</string>
 	<key>فيه ملف بالاسم ده في مجلد الاسترجاع. راجعه قبل أي نقل.</key>
 	<string>A file with this name exists in the recovery folder. Review it before moving anything.</string>
+	<key>فيه ملفات زايدة حجمها {0}. دوس هنا علشان تراجعها.</key>
+	<string>{0} of junk files are ready to review. Click to see them.</string>
 	<key>فيه نسخة تانية من نفس التطبيق؛ خدمة المدير ممكن تكون مشتركة.</key>
 	<string>Another copy of this app exists. Its administrator service may be shared.</string>
+	<key>فيها الأغاني المحمّلة للسماع من غير إنترنت</key>
+	<string>Includes songs downloaded for offline listening</string>
 	<key>قائمة أسماء البيانات المحفوظة مختصرة، وكل البيانات دي تفضل خارج النقل.</key>
 	<string>The preserved-data name list is shortened. All such data stays excluded from moves.</string>
 	<key>قائمة الخدمات اتغيرت بعد الفحص؛ راجع التطبيق تاني.</key>
@@ -1938,6 +2170,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Disk capacity reading is unavailable.</string>
 	<key>قراءة مساحة القرص:</key>
 	<string>Disk capacity reading:</string>
+	<key>قفل الشاشة</key>
+	<string>Screen lock</string>
 	<key>قفل الشباك أو اختصار الإنهاء بيسيبه شغال في الخلفية، حتى لو أخفيت أيقونة شريط القوائم. للإنهاء الكامل استخدم زر «إنهاء Sweeply».</key>
 	<string>Closing the window or using the quit shortcut keeps Sweeply running in the background, even when its menu bar icon is hidden. Use Quit Sweeply to exit completely.</string>
 	<key>قياس البطء قبل وبعد</key>
@@ -1954,24 +2188,44 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Measuring the chosen folder's contents.</string>
 	<key>كاش</key>
 	<string>Cache</string>
+	<key>كاش أداة؛ ممكن تنزّل ملفاتها تاني لما تحتاجها</key>
+	<string>A tool's cache. It may download these files again when needed</string>
 	<key>كاش أدوات المطورين</key>
 	<string>Developer tool cache</string>
+	<key>كاش أدوات تانية</key>
+	<string>Other tool caches</string>
 	<key>كاش التطبيقات</key>
 	<string>App cache</string>
+	<key>كاش التوثيق</key>
+	<string>Documentation cache</string>
 	<key>كاش المتصفحات</key>
 	<string>Browser Cache</string>
 	<key>كاش المحاكيات</key>
 	<string>Simulator cache</string>
 	<key>كاش بريمير</key>
 	<string>Premiere Cache</string>
+	<key>كاش تطبيقات App Store</key>
+	<string>Sandboxed app cache</string>
+	<key>كاش جوه بيانات التطبيقات</key>
+	<string>Caches inside app data</string>
+	<key>كاش وسجلات التطبيقات وأدوات المطورين والذكاء الاصطناعي، وملفات التثبيت والتنزيلات الناقصة، وبواقي التطبيقات المحذوفة.</key>
+	<string>App, developer and AI tool caches and logs, installers and unfinished downloads, and leftovers of removed apps.</string>
 	<key>كاش وسجلات التطبيقات وأدوات المطورين، وملفات التثبيت في التنزيلات.</key>
 	<string>App and developer-tool caches and logs, plus installers in Downloads.</string>
+	<key>كاش وسجلات بس؛ المحادثات والإعدادات مش بتظهر هنا</key>
+	<string>Caches and logs only. Chats and settings are never listed</string>
 	<key>كاش وسجلات وملفات مؤقتة ممكن تتشال بأمان</key>
 	<string>Review cache, logs, and temporary files</string>
 	<key>كان جاهز وقت الفحص</key>
 	<string>Ready when scanned</string>
 	<key>كانت قفلت لوحدها.</key>
 	<string>It had already exited.</string>
+	<key>كل 10 ثواني</key>
+	<string>Every 10 seconds</string>
+	<key>كل 5 ثواني</key>
+	<string>Every 5 seconds</string>
+	<key>كل أمر لمشكلة محددة</key>
+	<string>Each one is for a specific problem</string>
 	<key>كل العناصر المقروءة هنا حجمها المقاس صفر. تقدر تشوفها في القايمة.</key>
 	<string>Every readable item here measures zero bytes. View them in the list.</string>
 	<key>كل المستخدمين</key>
@@ -2012,6 +2266,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>No excluded paths yet.</string>
 	<key>لسه مفيش نتيجة فحص.</key>
 	<string>No scan result yet.</string>
+	<key>لغة التطبيق</key>
+	<string>App language</string>
 	<key>لغة حالة الجهاز</key>
 	<string>Device status language</string>
 	<key>لفوق</key>
@@ -2030,10 +2286,24 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>No sustained high CPU load appeared in this interval. Other slowdown causes remain possible.</string>
 	<key>لما ملف يتغير</key>
 	<string>On file changes</string>
+	<key>لو Dock أو التنقل بين الشاشات معلّق.</key>
+	<string>When the Dock or Mission Control is stuck.</string>
+	<key>لو Finder معلّق أو سطح المكتب مش بيستجيب.</key>
+	<string>When Finder is stuck or the desktop does not respond.</string>
+	<key>لو أيقونات شريط القوائم اختفت أو علّقت.</key>
+	<string>When menu bar icons are missing or stuck.</string>
+	<key>لو البحث مش بيلاقي ملفات موجودة. بياخد وقت، والبحث بيبقى ناقص لحد ما يخلص.</key>
+	<string>When search misses files that exist. It takes a while, and search is incomplete until it ends.</string>
 	<key>لو البرنامج مش مطلوب، راجع إزالته وبياناته بدل حذف ملف مجهول.</key>
 	<string>If an app is unnecessary, review removing the app and its data instead of deleting an unknown file.</string>
+	<key>لو معاينة الملفات فاضية أو قديمة.</key>
+	<string>When file previews are blank or out of date.</string>
+	<key>لو موقع مش بيفتح والنت شغال عادي.</key>
+	<string>When a site will not open although the internet works.</string>
 	<key>ليه مقفول</key>
 	<string>Why locked</string>
+	<key>مؤقتات أدوات الذكاء الاصطناعي</key>
+	<string>AI tool temporary files</string>
 	<key>ما اتفعلش التحكم، والمراوح لسه مع النظام.</key>
 	<string>Fan control was not enabled. macOS still controls the fans.</string>
 	<key>ما اتقفلتش للأمان</key>
@@ -2056,6 +2326,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Available disk space</string>
 	<key>متاح على القرص {0} من {1}. القوس يمثل المساحة المتاحة، مش تقدير للتنظيف.</key>
 	<string>{0} available out of {1}. The arc shows free capacity, not an estimate of cleanup savings.</string>
+	<key>متاح للمحاولة: {0} · مش متاح للمحاولة: {1}</key>
+	<string>Available to attempt: {0} · Unavailable: {1}</string>
 	<key>متاح للمحاولة: {0} عنصر · مش متاح للمحاولة: {1}</key>
 	<string>Available to attempt: {0} items · Unavailable: {1}</string>
 	<key>متاح للمراجعة</key>
@@ -2066,6 +2338,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Not attempted after cancellation: {0} · Parent-folder protection: {1} · Unavailable at review: {2}</string>
 	<key>متجربش لحماية مسار المجلد الأب</key>
 	<string>Not attempted to protect parent-folder path</string>
+	<key>متخطّي: </key>
+	<string>Skipped: </string>
 	<key>متخطّي: {0} عنصر</key>
 	<string>Skipped: {0} items</string>
 	<key>مترجعش</key>
@@ -2112,10 +2386,14 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Temporary authorization is required through macOS. The service is stopped and verified before moving. Restoring its file requires the original app first.</string>
 	<key>محتاج ريستارت</key>
 	<string>Restart suggested</string>
+	<key>محتاج مراجعة</key>
+	<string>Needs review</string>
 	<key>محتاج نظرة</key>
 	<string>Needs attention</string>
 	<key>محتاجين أداة تشخيص متخصصة للمشكلة دي</key>
 	<string>Specialist diagnosis is needed for this issue</string>
+	<key>محتاجين موافقتك علشان ننفّذ أمر الصيانة ده.</key>
+	<string>Sweeply needs your permission to run this maintenance command.</string>
 	<key>محتواه مش متوقع لفولدر كاش، فاترفض كله.</key>
 	<string>Unexpected cache-folder contents. The entire location was refused.</string>
 	<key>محتوى الكاش أو ملفه الشخصي اتغير أو مقدرناش نتحقق منه بالكامل؛ افحصه تاني.</key>
@@ -2228,10 +2506,16 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Waiting for the current read to return. No files are moved while scanning.</string>
 	<key>مستنيين عملية القراءة الحالية تقف؛ مفيش ملفات بتتشال.</key>
 	<string>Waiting for the current read to stop. No files are being removed.</string>
+	<key>مسح ذاكرة عناوين المواقع</key>
+	<string>Clear the DNS cache</string>
+	<key>مسح كاش المعاينة السريعة</key>
+	<string>Clear the Quick Look cache</string>
 	<key>مش بنفترض إن الملف قديم أو إن التطبيق اتثبت</key>
 	<string>Sweeply does not assume the file is old or its app is installed.</string>
 	<key>مش تبع حسابك، فمش هنوقفها.</key>
 	<string>Does not belong to your account. It will not be stopped.</string>
+	<key>مش شغالة بالكامل. فعّلها من تحديث البرامج.</key>
+	<string>Not fully on. Turn it on in Software Update.</string>
 	<key>مش قادر أتحقق من هوية العنصر. افحصه تاني.</key>
 	<string>Could not verify item identity. Scan again.</string>
 	<key>مش قادر أقرا حجم السلة</key>
@@ -2250,6 +2534,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Unsupported</string>
 	<key>مش مدعوم: </key>
 	<string>Unsupported: </string>
+	<key>مش مستخدمة من 6 شهور</key>
+	<string>Unused for 6 months</string>
 	<key>مش مقروء</key>
 	<string>Unreadable</string>
 	<key>مش ملف خدمة طرف ثالث مباشر في المسار المسموح.</key>
@@ -2261,6 +2547,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<key>مش موجود</key>
 	<string>Missing</string>
 	<key>مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف خارج سويبلي. واقعة النقل محفوظة في السجل.</key>
+	<string>Absent from its recorded Trash path. It may have been moved or deleted outside Sweeply. The transfer event is retained.</string>
+	<key>مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف من برّه Sweeply. واقعة النقل محفوظة في السجل.</key>
 	<string>Absent from its recorded Trash path. It may have been moved or deleted outside Sweeply. The transfer event is retained.</string>
 	<key>مش هتتحرك بالمحاولة الجماعية</key>
 	<string>Excluded from batch restore</string>
@@ -2274,6 +2562,10 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Busy for</string>
 	<key>مضاف للمراجعة</key>
 	<string>Added for review</string>
+	<key>مطوّره غير معروف</key>
+	<string>Unknown developer</string>
+	<key>معاينات SwiftUI المؤقتة</key>
+	<string>Temporary SwiftUI previews</string>
 	<key>معاينة سريعة</key>
 	<string>Quick Look</string>
 	<key>معروض أول {0} سطر من المجموعة.</key>
@@ -2284,6 +2576,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Sweeply never moves credentials, passwords, iCloud or cloud storage data, backups, photo or music libraries, mail or messages, XAMPP databases, or projects containing Git history.</string>
 	<key>مفتاح الخريطة: فولدر، ملف، جزئي، محمي</key>
 	<string>Map legend: folder, file, partial, protected</string>
+	<key>مفتوح: {0}. اقفله لو مش بتستخدمه.</key>
+	<string>On: {0}. Turn it off if you do not use it.</string>
 	<key>مفعّل</key>
 	<string>Enabled</string>
 	<key>مفيش أحجام نرسمها</key>
@@ -2292,10 +2586,16 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Not enough evidence yet</string>
 	<key>مفيش بيانات مقروءة دلوقتي.</key>
 	<string>No readable evidence right now.</string>
+	<key>مفيش تطبيق على الجهاز بالاسم {0}</key>
+	<string>No app on this Mac is named {0}</string>
+	<key>مفيش تطبيقات مهملة من 6 شهور</key>
+	<string>No apps left unused for 6 months</string>
 	<key>مفيش حاجة تتراجع في النتيجة دي.</key>
 	<string>Nothing to review in this result.</string>
 	<key>مفيش حدود مسجلة للبيانات المعروضة.</key>
 	<string>No limits recorded for the displayed evidence.</string>
+	<key>مفيش خدمة ناقصها برنامجها</key>
+	<string>Every service still has its program</string>
 	<key>مفيش رد مؤكد من النظام.</key>
 	<string>No confirmed system response.</string>
 	<key>مفيش سجل نقل مؤكّد للعنصر؛ مش هيتحرك من ملخص العملية وحده.</key>
@@ -2322,8 +2622,12 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>No cache found in supported locations. This browser version may store it elsewhere.</string>
 	<key>مفيش متصفح مدعوم ظهر</key>
 	<string>No supported browser found</string>
+	<key>مفيش مشاكل ظاهرة</key>
+	<string>No problems found</string>
 	<key>مفيش مشاكل قراءة اتسجلت.</key>
 	<string>No reading problems recorded.</string>
+	<key>مفيش مشكلة ظاهرة في حماية الماك</key>
+	<string>No protection problems found</string>
 	<key>مفيش ملفات شخصية قدرنا نتعرف عليها.</key>
 	<string>No profiles could be identified.</string>
 	<key>مفيش نتائج بالمواصفات دي</key>
@@ -2384,6 +2688,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Could not read a complete process identity. Refresh before requesting a quit.</string>
 	<key>مقدرناش نقرا إحدى النسختين. اختار ملفًا عاديًا وثابتًا وجرّب تاني.</key>
 	<string>Could not read a copy. Choose a stable regular file and try again.</string>
+	<key>مقدرناش نقرا الحالة. افتح الإعدادات وراجعها.</key>
+	<string>Could not read the status. Check it in Settings.</string>
 	<key>مقدرناش نقرا السجل: </key>
 	<string>Could not read the record: </string>
 	<key>مقدرناش نقرا الملف</key>
@@ -2402,18 +2708,34 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>The folder could not be read. Its contents and size are unknown. This does not mean it is clean.</string>
 	<key>مقدرناش نقيس المجلد. راجع تفاصيل الفحص فوق.</key>
 	<string>Could not measure the folder. Review scan details above.</string>
+	<key>مقدرناش نقيسه، ومش ظاهر على الخريطة: </key>
+	<string>Not measured and absent from the map: </string>
 	<key>مقفول لأن المتصفح شغال</key>
 	<string>Locked because browser is running</string>
 	<key>مقفول من الأول. بيشتغل مع متابعة حالة الجهاز على القائمة المسموح بيها فقط، وبيبعت تنبيه بنتيجة كل محاولة. الاستهلاك العالي مش دليل أكيد على التعليق؛ الإيقاف ممكن يقطع مزامنة أو فهرسة جارية.</key>
 	<string>Off by default. Requires health watch, uses only the allowed list, and notifies after each attempt. High CPU use does not prove a hang. Stopping may interrupt syncing or indexing.</string>
 	<key>مقفول: </key>
 	<string>Locked: </string>
+	<key>مقفول: أي تطبيق يقدر يفتح من غير فحص.</key>
+	<string>Off. Any app can open without a check.</string>
+	<key>مقفول: شغّله لو بتستخدم شبكات عامة.</key>
+	<string>Off. Turn it on if you use public networks.</string>
+	<key>مقفول: لازم باسورد عند تشغيل الماك.</key>
+	<string>Off. A password is required when the Mac starts.</string>
+	<key>مقفول: لو الجهاز ضاع، ملفاتك تتقري.</key>
+	<string>Off. If this Mac is lost, its files can be read.</string>
+	<key>مقفول: مفيش جهاز تاني يقدر يدخل على الماك.</key>
+	<string>Off. No other device can sign in to this Mac.</string>
+	<key>مقفولة أو متعدلة. بتتفتح من وضع الاسترداد.</key>
+	<string>Off or customized. It is turned on from macOS Recovery.</string>
 	<key>مكان الملف اتغير أو مش في القائمة المسموح بيها.</key>
 	<string>Its path changed or is outside the allowed list.</string>
 	<key>مكان ملف الخدمة قبل طلب الصلاحية </key>
 	<string>Service-file location before authorization </string>
 	<key>مكتشف: {0} عنصر • محدد: {1} • خدمات مرتبطة: {2}</key>
 	<string>Detected: {0} items • Selected: {1} • Associated services: {2}</string>
+	<key>مكتشف: {0} • محدد: {1} • خدمات مرتبطة: {2}</key>
+	<string>Detected: {0} • Selected: {1} • Associated services: {2}</string>
 	<key>مكتملة</key>
 	<string>Complete</string>
 	<key>مكرر</key>
@@ -2464,10 +2786,20 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>External profile path is unsupported: </string>
 	<key>ملف شخصي مكرر في الفهرس؛ بنعرضه مرة واحدة: </key>
 	<string>Duplicate profile entry shown once: </string>
+	<key>ملف فاضي، مش بيشغّل أي برنامج</key>
+	<string>Empty file. It starts no program</string>
 	<key>ملف مهم جدًا ومحمي. Sweeply مش بينقله أبدًا.</key>
 	<string>A critical protected file. Sweeply never moves it.</string>
+	<key>ملفات {0} المؤقتة</key>
+	<string>Temporary {0} files</string>
+	<key>ملفات أجهزة Xcode</key>
+	<string>Xcode device files</string>
+	<key>ملفات إعدادات مبقتش تتقري</key>
+	<string>Settings files that can no longer be read</string>
 	<key>ملفات التثبيت</key>
 	<string>Installers</string>
+	<key>ملفات التثبيت والتنزيلات</key>
+	<string>Installers and downloads</string>
 	<key>ملفات التطبيق</key>
 	<string>App files</string>
 	<key>ملفات الخدمة اتغيرت قبل الإيقاف.</key>
@@ -2476,10 +2808,16 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Support files and services possibly associated with “</string>
 	<key>ملفات النظام الزايدة</key>
 	<string>System Junk</string>
+	<key>ملفات بتحفظها أدوات سطر الأوامر في مجلد الكاش</key>
+	<string>Files that command-line tools keep in the cache folder</string>
 	<key>ملفات بناء إكس كود</key>
 	<string>Xcode build files</string>
+	<key>ملفات تثبيت وتنزيلات وقفت قبل ما تكمل</key>
+	<string>Installers, and downloads that stopped before finishing</string>
 	<key>ملفات خدمات بدء التشغيل للمستخدم والجهاز.</key>
 	<string>User and machine startup-service files.</string>
+	<key>ملفات قديمة لتطبيقات مش موجودة على الجهاز</key>
+	<string>Old files of apps that are no longer on this Mac</string>
 	<key>ملفات كبيرة وقديمة</key>
 	<string>Large and Old Files</string>
 	<key>ملفات مؤقتة للمحاكيات</key>
@@ -2504,6 +2842,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>May contain user scripts. Preserved.</string>
 	<key>ممكن يحتوي على مستندات أو مشاريع؛ محفوظ ومش متاح للنقل الجماعي.</key>
 	<string>May contain documents or projects. Preserved and excluded from batch removal.</string>
+	<key>ممكن يكون فيها حزم انت بنيتها على جهازك</key>
+	<string>May include packages you built on this Mac</string>
 	<key>من </key>
 	<string>of </string>
 	<key>من {0}</key>
@@ -2512,6 +2852,14 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Measured process: {0}, averaging {1} percent of one core. This is evidence to review, not proof of the slowdown's cause.</string>
 	<key>موجود في مكانه المسجل بالسلة؛ هنراجع هويته تاني قبل الاسترجاع.</key>
 	<string>Present at the recorded Trash location. Identity is checked again before restoration.</string>
+	<key>موديل {0}؛ هيحتاج تنزيل من جديد لو استخدمته</key>
+	<string>{0} model. It must be downloaded again if you use it</string>
+	<key>موديلات ذكاء اصطناعي</key>
+	<string>AI models</string>
+	<key>موقّع من Apple</key>
+	<string>Signed by Apple</string>
+	<key>موقّع من {0}</key>
+	<string>Signed by {0}</string>
 	<key>مينفعش نكمّل</key>
 	<string>Cannot continue</string>
 	<key>نبدأ بمراجعة خفيفة ومحددة</key>
@@ -2574,6 +2922,14 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Review automatic startup sources</string>
 	<key>نربط هدفك بالبيانات المتاحة وخطوات قابلة للمراجعة</key>
 	<string>Review available evidence and suggested steps</string>
+	<key>نسخ قديمة من تحديثات Google</key>
+	<string>Old copies of Google updates</string>
+	<key>نسخ مؤقتة بتحفظها التطبيقات جنب بياناتها</key>
+	<string>Temporary copies apps keep beside their data</string>
+	<key>نسخ مؤقتة جوه مساحة كل تطبيق</key>
+	<string>Temporary copies inside each app's own space</string>
+	<key>نسخ مؤقتة؛ الأداة بتنزّلها تاني</key>
+	<string>Temporary copies. The tool downloads them again</string>
 	<key>نسخ مؤقتة؛ راجع تأثير إزالتها قبل الاختيار</key>
 	<string>Temporary copies. Review the effect of removal before selecting.</string>
 	<key>نسخ متشابهه</key>
@@ -2584,8 +2940,18 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>two copies</string>
 	<key>نطاق الفحص</key>
 	<string>Scan scope</string>
+	<key>نظام macOS بيحمي السلة. علشان نعرض حجمها، ادّي Sweeply صلاحية Full Disk Access من System Settings ← Privacy &amp; Security. التفريغ بيشتغل من غيرها.</key>
+	<string>macOS protects Trash. To display its size, grant Sweeply Full Disk Access in System Settings, then Privacy &amp; Security. Emptying Trash works without it.</string>
+	<key>نظام macOS بيحمي السلة. علشان نعرض حجمها، فعّل Sweeply في صفحة Full Disk Access من إعدادات النظام. التفريغ بيشتغل من غيرها.</key>
+	<string>macOS protects Trash. To display its size, grant Sweeply Full Disk Access in System Settings, then Privacy &amp; Security. Emptying Trash works without it.</string>
+	<key>نظام جهاز اتنزّل للتحديث؛ Apple بتنزّله تاني عند الحاجة</key>
+	<string>Device software downloaded for an update. Apple provides it again when needed</string>
 	<key>نظرة عامة</key>
 	<string>Overview</string>
+	<key>نفّذ</key>
+	<string>Run</string>
+	<key>نفّذ </key>
+	<string>Run </string>
 	<key>نفّذ خطوة مناسبة ثم أعد القياس بنفس المدة. اختلاف المهام يؤثر على المقارنة.</key>
 	<string>Make a relevant change, then measure again for the same duration. Different tasks affect the comparison.</string>
 	<key>نقارن المحتوى ونحافظ على نسخة سليمة</key>
@@ -2602,12 +2968,22 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>No completion checkpoint recorded. The operation may still be running or may have been interrupted. Review file details and locations before retrying.</string>
 	<key>نهاية عملية النقل مش مسجلة؛ راجع حالة الملفات الأول. الاسترجاع الجماعي مش هيعيد محاولة غير محسومة.</key>
 	<string>No transfer completion recorded. Review file states first. Batch restore cannot retry uncertain operations.</string>
+	<key>نوافذ Finder هتقفل وتفتح تاني، وأي نسخ أو نقل شغال فيه هيقف.</key>
+	<string>Finder windows close and reopen, and any copy or move in progress stops.</string>
 	<key>نوع العملية اتغير قبل التنفيذ.</key>
 	<string>Process type changed before execution.</string>
+	<key>هنا {0} بحجم مقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرض العناصر المحتفظة بأسمائها.</key>
+	<string>{0} here, measured at zero bytes, so no tiles can be drawn. Use arrow keys or the list to review their names.</string>
+	<key>هنا {0}. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر، و Command مع السهم لفوق بيرجعك لفوق.</key>
+	<string>{0} here. Click a tile to preview it. Double-click a folder to open it. Arrow keys move from larger to smaller items. Command-Up goes to the parent.</string>
+	<key>هنا حالة حماية الماك، وأوامر صيانة لمشاكل زي موقع مش بيفتح أو بحث ناقص.</key>
+	<string>Shows this Mac's protections, and repairs for problems such as a site that will not open or incomplete search.</string>
 	<key>هنراجع سجل وهوية كل ملف وقت التنفيذ. لو الاسم موجود، الملف العادي يرجع باسم مختلف من غير استبدال. رجوع ملف خدمة مش بيشغّلها تاني. تقدر توقف بدء الملفات التالية؛ الملف الجاري ممكن يكمّل.</key>
 	<string>Each file's journal and identity are checked at execution. Ordinary files get a different name if the destination exists. Restoring a service file does not start the service. You can stop subsequent files; the current file may finish.</string>
 	<key>هنعرض التطبيق والملفات اللي قدرنا نربطها بيه للمراجعة. الملفات المشتركة أو غير المؤكدة مش بنقترح إزالتها. تطبيقات آبل مش بتظهر هنا.</key>
 	<string>Review the app and files with verified associations. Shared and unverified files are preserved. Apple apps are excluded.</string>
+	<key>هننقل {0} لسلة المهملات، بحجم {1}. مفيش حاجة هتتمسح نهائي، وتقدر ترجّع أي حاجة من السلة.</key>
+	<string>{0} will move to Trash ({1}). Nothing is permanently deleted. You can restore items from Trash.</string>
 	<key>هنوقف بعد العنصر الجاري</key>
 	<string>Stopping after the current item</string>
 	<key>هوية الخدمة غير صالحة أو محمية.</key>
@@ -2638,12 +3014,18 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Trash destination identity differs from the reviewed item. Automatic restoration is blocked.</string>
 	<key>هيتوقف ويتلغى تسجيله قبل نقل أي ملف مرتبط. استرجاع الملف مش بيعيد تشغيل الخدمة تلقائيًا.</key>
 	<string>The service will be stopped and unregistered before any associated file moves. Restoring the file does not restart the service.</string>
+	<key>هيطلب باسورد الماك</key>
+	<string>Asks for your Mac password</string>
+	<key>هيفتح صفحة Full Disk Access في إعدادات النظام. فعّل Sweeply هناك وبعدين افحص تاني.</key>
+	<string>Opens Full Disk Access in System Settings. Turn Sweeply on there, then scan again.</string>
 	<key>واقفة</key>
 	<string>Stopped</string>
 	<key>واي فاي</key>
 	<string>Wi-Fi</string>
 	<key>وجهة النقل مستثناة.</key>
 	<string>Move destination excluded.</string>
+	<key>وحدات تخزين تانية اتخطيناها: {0}. مش محسوبة في الأحجام.</key>
+	<string>Other volumes skipped: {0}. Their sizes are excluded.</string>
 	<key>وصل تنبيه ضغط ذاكرة من النظام؛ راجع تبويب الذاكرة في مراقب النشاط والبرامج المفتوحة قبل اقتراح تنظيف.</key>
 	<string>macOS reported memory pressure. Review Activity Monitor's Memory tab and open apps before suggesting cleanup.</string>
 	<key>وصل تنبيه ضغط ذاكرة. راجع الذاكرة والعمليات في مراقب النشاط، واحفظ شغلك قبل إغلاق برنامج مش محتاجه؛ مش هنفضّي الذاكرة تلقائيًا.</key>

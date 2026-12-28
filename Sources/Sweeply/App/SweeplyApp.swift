@@ -66,6 +66,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         [.banner, .sound, .list]
     }
 
+    /// A notification leads to the screen it is about. Without this a click does nothing visible while no window is open.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        let identifier = response.notification.request.identifier
+        await MainActor.run { AppModel.shared.show(Self.pane(forNotification: identifier)) }
+    }
+
+    static func pane(forNotification identifier: String) -> Pane {
+        if identifier == AutoScanner.reminderID { return .junk }
+        let health = "health-"
+        guard identifier.hasPrefix(health), let kind = HealthIssue.Kind(rawValue: String(identifier.dropFirst(health.count))) else { return .monitor }
+        return kind.pane
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         NSApp.setActivationPolicy(.regular)
         if !flag { AppLifetime.shared.reopen() }
@@ -89,6 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
+    /// Changes with the places the scan covers, so a result saved for a smaller scope is not shown as current.
+    static let junkConfiguration = "junk-v3"
 
     @Published var pane: Pane? = .smart
     @Published var advisorQuery = ""
@@ -103,22 +119,33 @@ final class AppModel: ObservableObject {
     let performance = PerformanceCapture()
     let fans = FanController()
     let watcher = HealthWatcher()
+    let overview = Overview()
     private var backgroundWorkStarted = false
     private var scanUpdates: AnyCancellable?
     private var trashUpdates: AnyCancellable?
     private var performanceUpdates: AnyCancellable?
+    private var overviewUpdates: AnyCancellable?
 
     init() {
         trashUpdates = trashScan.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         performanceUpdates = performance.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        overviewUpdates = overview.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         scanUpdates = junkScan.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         Task { @MainActor [weak self] in
             guard let self else { return }
-            await junkScan.restoreCached(key: .junk, configuration: "junk-v2")
+            await junkScan.restoreCached(key: .junk, configuration: AppModel.junkConfiguration)
             if let saved = junkScan.report, junkScan.isRestored {
                 junkGroups = saved.value; junkSelected = []; junkScanned = true
             }
         }
+    }
+
+    /// Brings the main window forward on one screen, from the menu bar panel or a notification.
+    func show(_ pane: Pane) {
+        self.pane = pane
+        NSApp.setActivationPolicy(.regular)
+        AppLifetime.shared.reopen()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func startBackgroundWork() {
@@ -157,7 +184,7 @@ final class AppModel: ObservableObject {
     func scanJunk() async {
         // New callers join the shared run without clearing selections a second time.
         if !junkScan.isRunning { junkSelected = [] }
-        let report = await junkScan.runCached(key: .junk, configuration: "junk-v2") { JunkScanner.scan(context: $0) }
+        let report = await junkScan.runCached(key: .junk, configuration: AppModel.junkConfiguration) { JunkScanner.scan(context: $0) }
         guard junkScan.report?.finishedAt == report.finishedAt else { return }
         guard report.outcome != .cancelled else {
             junkGroups = []
@@ -170,6 +197,14 @@ final class AppModel: ObservableObject {
         junkSelected = report.outcome == .completed
             ? Set(report.value.flatMap { $0.items.filter(\.recommended).map(\.id) }) : []
         junkScanned = true
+    }
+
+    /// Smart Scan: the file scan plus the light checks, side by side.
+    func smartScan() async {
+        async let junk: Void = scanJunk()
+        async let checks: Void = overview.readAll()
+        async let trash: Void = refreshTrash()
+        _ = await (junk, checks, trash)
     }
 
     func refreshTrash() async {

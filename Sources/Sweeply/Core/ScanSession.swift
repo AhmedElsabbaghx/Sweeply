@@ -62,7 +62,7 @@ final class ScanContext: @unchecked Sendable {
             progress.coverageScope = ScanCoverageScope(description, paths: paths)
         }
     }
-    func visit() { locked { progress.inspected += 1 } }
+    func visit(_ count: Int = 1) { locked { progress.inspected += count } }
 
     func record(_ url: URL, error: Error, optional: Bool = false) {
         let error = error as NSError
@@ -153,8 +153,10 @@ final class ScanCoordinator<Value>: ObservableObject {
         isCancelling = false
         // All consumers await publication, not just the detached calculation. Otherwise
         // a late accepted cancellation can leave joined callers with a completed report.
+        // Scans nobody asked for run at the caller's low priority; joining one from a window raises it again.
+        let priority = min(Task.currentPriority, .userInitiated)
         let task = Task { @MainActor [self] in
-            let calculation = Task.detached(priority: .userInitiated) {
+            let calculation = Task.detached(priority: priority) {
                 ScanReport(value: operation(context), context: context)
             }
             let updates = Task { @MainActor [weak self] in

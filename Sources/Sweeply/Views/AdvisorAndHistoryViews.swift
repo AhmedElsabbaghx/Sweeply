@@ -172,6 +172,7 @@ struct AdvisorView: View {
         case .monitor: model.pane = .monitor
         case .startup: model.pane = .login
         case .applications: model.pane = .uninstaller
+        case .care: model.pane = .care
         case .duplicates: model.pane = .duplicates
         case .history: model.pane = .history
         }
@@ -242,7 +243,7 @@ struct CleanupHistoryView: View {
                 Button { Task { await reload() } } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }
                     .disabled(loading || restoring || sessionRestore.running)
             }
-            Text(AppLanguage.text("ده تاريخ عمليات سويبلي، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.", "This records Sweeply operations, not the current contents of Trash. Moving a file out of Trash does not remove its historical transfer event. Open Trash to view its current contents. Ordinary filename conflicts preserve both copies. Service files must return to their original names without replacement."))
+            Text(AppLanguage.text("ده تاريخ عمليات Sweeply، مش محتويات السلة الحالية. خروج ملف من السلة مش بيمسح واقعة نقله من السجل. افتح «سلة المهملات» للمحتويات الحالية. تعارض أسماء الملفات العادية بيحافظ على النسختين؛ ملفات الخدمات لازم ترجع لاسمها الأصلي من غير استبدال.", "This records Sweeply operations, not the current contents of Trash. Moving a file out of Trash does not remove its historical transfer event. Open Trash to view its current contents. Ordinary filename conflicts preserve both copies. Service files must return to their original names without replacement."))
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 .layoutPriority(1)
@@ -251,7 +252,7 @@ struct CleanupHistoryView: View {
                     Picker(AppLanguage.text("جلسة الاسترجاع", "Restore session"), selection: $selectedSessionID) {
                         Text(AppLanguage.text("اختار عملية من السجل", "Choose an operation from History")).tag(nil as UUID?)
                         ForEach(sessions) { session in
-                            Text(session.date.formatted(.dateTime.year().month().day().hour().minute().locale(AppLanguage.locale)) + " — " + (session.entries.first?.originalURL.lastPathComponent ?? AppLanguage.text("عملية تنظيف", "Cleanup operation")))
+                            Text(session.date.formatted(.dateTime.year().month().day().hour().minute().locale(AppLanguage.locale)) + " — " + (session.entries.first.map { AppLanguage.isolated($0.originalURL.lastPathComponent) } ?? AppLanguage.text("عملية تنظيف", "Cleanup operation")))
                                 .tag(Optional(session.id))
                         }
                     }.frame(maxWidth: 460)
@@ -263,7 +264,7 @@ struct CleanupHistoryView: View {
             if let entry = listing.entries.first(where: { $0.id == selectedEntryID }),
                entry.canRestore, !entry.isSystemServiceMove {
                 HStack {
-                    Text(entry.originalURL.lastPathComponent).font(.callout).lineLimit(1).truncationMode(.middle)
+                    Text(entry.originalURL.lastPathComponent).font(.callout).lineLimit(1).truncationMode(.middle).ownDirection(entry.originalURL.lastPathComponent)
                     Spacer(minLength: 8)
                     Button(AppLanguage.text("استرجع المحدد بدون استبدال", "Restore selected without replacement")) { Task { await restore(entry.id) } }
                 }
@@ -296,10 +297,10 @@ struct CleanupHistoryView: View {
                 .padding(.horizontal, 20)
                 Text(AppLanguage.text("سجل الملفات والاسترجاع", "File history and recovery"))
                     .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 8)
             }
             if listing.unreadableCount > 0 {
-                Label(AppLanguage.text("فيه \(listing.unreadableCount) سجل تعذرت قراءته؛ الملفات محفوظة من غير استبدال.", "Could not read \(listing.unreadableCount) records. Files are preserved without replacement."), systemImage: "exclamationmark.triangle")
+                Label(AppLanguage.text("سجلات تعذرت قراءتها: \(AppLanguage.number(listing.unreadableCount)). الملفات محفوظة من غير استبدال.", "Records that could not be read: \(AppLanguage.number(listing.unreadableCount)). Files are preserved without replacement."), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Theme.warningText).padding(.horizontal, 20).padding(.bottom, 10)
             }
             if loading { ScanningView(text: AppLanguage.text("بقرأ سجل العمليات…", "Reading operation history…")) }
@@ -317,7 +318,7 @@ struct CleanupHistoryView: View {
                             else { expandedSessions.insert(session.id) }
                         } label: {
                             HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: expandedSessions.contains(session.id) ? "chevron.down" : "chevron.left")
+                                Image(systemName: expandedSessions.contains(session.id) ? "chevron.down" : "chevron.forward")
                                     .accessibilityHidden(true)
                                 sessionHeader(session)
                             }
@@ -330,7 +331,7 @@ struct CleanupHistoryView: View {
                             ForEach(session.entries) { entry in historyEntry(entry) }
                             ForEach(session.unjournaledItems) { item in
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text(item.url.lastPathComponent).font(.headline)
+                                    Text(item.url.lastPathComponent).font(.headline).ownDirection(item.url.lastPathComponent)
                                     Text(AppLanguage.localized(item.reason ?? AppLanguage.text("مفيش نتيجة مؤكدة مسجلة؛ راجع العنصر قبل أي محاولة تانية.", "No confirmed outcome recorded. Review the item before another attempt."))).font(.callout)
                                     Text(item.url.path).font(.caption).foregroundStyle(.secondary)
                                         .environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
@@ -403,17 +404,20 @@ struct CleanupHistoryView: View {
     private func sessionHeader(_ session: CleanupSessionSummary) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Label(session.title, systemImage: session.needsReview ? "exclamationmark.triangle" : "tray.full")
-                    .font(.headline)
+                Label { Text(session.title) } icon: {
+                    Image(systemName: session.needsReview ? "exclamationmark.triangle" : "tray.full")
+                        .foregroundStyle(session.needsReview ? Theme.warningText : Theme.accent)
+                }
+                .font(.headline)
                 Spacer(minLength: 8)
                 Text(session.date, format: .dateTime.year().month().day().hour().minute().locale(AppLanguage.locale))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Text(session.selectedCount.map { AppLanguage.text("المحدد للعملية: \($0) عنصر", "Selected for this operation: \($0) items") } ?? AppLanguage.text("ملخص الاختيار والمتخطّي مش متاح؛ الأرقام تخص السجلات المقروءة بس", "Selection and skip summary unavailable. Counts cover readable records only."))
+            Text(session.selectedCount.map { AppLanguage.text("المحدد للعملية: ", "Selected for this operation: ") + AppLanguage.items($0) } ?? AppLanguage.text("ملخص الاختيار والمتخطّي مش متاح؛ الأرقام تخص السجلات المقروءة بس", "Selection and skip summary unavailable. Counts cover readable records only."))
                 .font(.callout)
-            Text(AppLanguage.text("اتنقل وقت التنفيذ: \(session.count(.moved)) · فشل: \(session.count(.failed)) · محتاج صلاحية: \(session.record == nil ? "غير مسجل" : String(session.count(.needsAdministrator))) · غير محسوم: \(session.count(.uncertain) + session.count(.unresolved))", "Moved at execution: \(session.count(.moved)) · Failed: \(session.count(.failed)) · Needs permission: \(session.record == nil ? "غير مسجل" : String(session.count(.needsAdministrator))) · Uncertain: \(session.count(.uncertain) + session.count(.unresolved))"))
+            Text(AppLanguage.text("اتنقل وقت التنفيذ: \(session.count(.moved)) · فشل: \(session.count(.failed)) · محتاج صلاحية: \(session.record == nil ? "غير مسجل" : String(session.count(.needsAdministrator))) · غير محسوم: \(session.count(.uncertain) + session.count(.unresolved))", "Moved at execution: \(session.count(.moved)) · Failed: \(session.count(.failed)) · Needs permission: \(session.record == nil ? "not recorded" : String(session.count(.needsAdministrator))) · Uncertain: \(session.count(.uncertain) + session.count(.unresolved))"))
                 .font(.callout).monospacedDigit()
-            if session.record != nil { Text(AppLanguage.text("متخطّي: \(session.count(.skipped)) عنصر", "Skipped: \(session.count(.skipped)) items")).font(.callout) }
+            if session.record != nil { Text(AppLanguage.text("متخطّي: ", "Skipped: ") + AppLanguage.items(session.count(.skipped))).font(.callout) }
             Text(AppLanguage.text("حجم المنقول وقت المراجعة: ", "Size recorded when reviewed: ") + session.movedBytes.bytes + AppLanguage.text(" — ده مش قياس لمساحة فضيت على القرص.", " — this does not measure freed disk space."))
                 .font(.caption).foregroundStyle(.secondary)
             if session.restoredCount > 0 { Text(AppLanguage.text("اترجع من الملفات المسجلة: \(session.restoredCount)", "Recorded files restored: \(session.restoredCount)")).font(.callout) }
@@ -437,7 +441,7 @@ struct CleanupHistoryView: View {
             Image(systemName: entry.status == .restored ? "arrow.uturn.backward.circle.fill" : "clock.arrow.circlepath")
                 .foregroundStyle(Theme.accent).font(.title2)
             VStack(alignment: .leading, spacing: 5) {
-                Text(entry.originalURL.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle)
+                Text(entry.originalURL.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle).ownDirection(entry.originalURL.lastPathComponent)
                     .help(entry.originalURL.lastPathComponent)
                 Text((entry.isServiceAction ? AppLanguage.text("إيقاف خدمة — ", "Service stop — ") : "") + entry.statusTitle).font(.callout)
                 if let presence = trashPresence[entry.id] {

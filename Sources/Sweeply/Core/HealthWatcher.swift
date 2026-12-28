@@ -71,7 +71,9 @@ final class HealthWatcher: ObservableObject {
         let cpu = cpuShare()
         uptimeDays = Self.uptimeDays()
         busySamples = cpu >= HealthRules.busyCPU ? busySamples + 1 : 0
-        let (total, free) = DiskInfo.current()
+        // Asking macOS for the free space can take tens of milliseconds, so the answer is refreshed away from the main thread.
+        let (total, free) = DiskInfo.recent(maxAge: 180)
+        Task.detached(priority: .utility) { _ = DiskInfo.current() }
         let readings = fans?.currentReadings() ?? []
         let sample = HealthSample(cpu: cpu, cpuBusySamples: busySamples, memoryPressure: Self.memoryPressure(),
                                   diskFree: free, diskTotal: total,

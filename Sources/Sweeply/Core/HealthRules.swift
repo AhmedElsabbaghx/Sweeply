@@ -139,6 +139,12 @@ enum HealthRules {
         return min(saved, current)
     }
 
+    /// The scan can run every day; its reminder waits a week, or until the amount has doubled.
+    static func reminderDue(bytes: Int64, lastBytes: Int64, last: Date?, now: Date) -> Bool {
+        guard let last, last <= now else { return true }
+        return now.timeIntervalSince(last) >= 7 * 86_400 || bytes >= lastBytes * 2
+    }
+
     /// A repeat of the same issue stays quiet for six hours.
     static func shouldNotify(lastNotified: Date?, now: Date, kind: HealthIssue.Kind = .cpu) -> Bool {
         guard let lastNotified else { return true }

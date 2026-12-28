@@ -138,18 +138,18 @@ struct SpaceLensView: View {
     private var noteLines: [String] {
         var lines: [String] = []
         if let reusedAge {
-            let age = reusedAge < 60 ? AppLanguage.text("أقل من دقيقة", "Under a minute") : AppLanguage.text("\(Int(reusedAge / 60)) دقيقة", "\(Int(reusedAge / 60)) minutes")
-            lines.append(AppLanguage.text("نتيجة سابقة من \(age)، للعرض بس؛ المراجعة والنقل متوقفين لحد فحص جديد.", "Previous result from \(age), for review only. Selection and moving are locked until a new scan."))
+            let age = AppLanguage.duration(minutes: Int(reusedAge / 60))
+            lines.append(AppLanguage.text("نتيجة سابقة من \(age)، للعرض بس؛ المراجعة والنقل متوقفين لحد فحص جديد.", "Previous result, \(age) old, for review only. Selection and moving are locked until a new scan."))
         } else if wasCancelled, !entries.isEmpty {
             lines.append(AppLanguage.text("الفحص اتلغى؛ ده اللي اتقاس قبل الإلغاء بس، ومش كل محتوى الفولدر.", "Scan cancelled. These sizes cover only items measured before cancellation."))
         }
         guard let listing, reusedAge == nil else { return lines }
         if listing.omittedCount > 0 {
             let unknown = listing.omittedIncomplete > 0 ? AppLanguage.text("، ومنهم \(listing.omittedIncomplete) قياسهم جزئي", ", including \(listing.omittedIncomplete) partially measured") : ""
-            lines.append(AppLanguage.text("بنعرض \(listing.entries.count) عنصر بالأسماء؛ \(listing.omittedCount) عنصر تاني محسوب في المجموع من غير أسماء\(unknown).", "Showing \(listing.entries.count) named items. Another \(listing.omittedCount) items are included in the total without names\(unknown)."))
+            lines.append(AppLanguage.text("بنعرض \(AppLanguage.items(listing.entries.count)) بالأسماء. محسوب كمان في المجموع من غير أسماء: \(AppLanguage.items(listing.omittedCount))\(unknown).", "Showing \(AppLanguage.items(listing.entries.count)) by name. Also in the total, without names: \(AppLanguage.items(listing.omittedCount))\(unknown)."))
         }
         if listing.workLimitReached { lines.append(AppLanguage.text("وصلنا لحد الفحص قبل قياس كل حاجة، فالأحجام أقل من الحقيقة.", "The scan stopped at its limit before everything was measured. Sizes may be understated.")) }
-        if listing.skippedVolumes > 0 { lines.append(AppLanguage.text("اتخطينا \(listing.skippedVolumes) وحدة تخزين تانية، ومش محسوبة في الأحجام.", "Skipped \(listing.skippedVolumes) other volumes. Their sizes are excluded.")) }
+        if listing.skippedVolumes > 0 { lines.append(AppLanguage.text("وحدات تخزين تانية اتخطيناها: \(listing.skippedVolumes). مش محسوبة في الأحجام.", "Other volumes skipped: \(listing.skippedVolumes). Their sizes are excluded.")) }
         return lines
     }
 
@@ -161,7 +161,7 @@ struct SpaceLensView: View {
 
     private var breadcrumb: some View {
         HStack(spacing: 8) {
-            Button { goUp() } label: { Label(AppLanguage.text("لفوق", "Up"), systemImage: "chevron.right") }
+            Button { goUp() } label: { Label(AppLanguage.text("لفوق", "Up"), systemImage: "chevron.backward") }
                 .disabled(path.count < 2)
                 .keyboardShortcut(.upArrow, modifiers: .command)
                 .help(AppLanguage.text("ارجع للفولدر اللي فوق (Command مع السهم لفوق)", "Go to parent folder (Command-Up)"))
@@ -190,8 +190,8 @@ struct SpaceLensView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 ForEach(Array(path.enumerated()), id: \.offset) { index, url in
-                    if index > 0 { Image(systemName: "chevron.left").font(.caption).foregroundStyle(.tertiary) }
-                    Button(url == FS.home ? AppLanguage.text("الرئيسية", "Home") : url.lastPathComponent) {
+                    if index > 0 { Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.tertiary) }
+                    Button(url == FS.home ? AppLanguage.text("الرئيسية", "Home") : AppLanguage.isolated(url.lastPathComponent)) {
                         let child = index + 1 < path.count ? path[index + 1].standardizedFileURL.path : focusedID
                         path = Array(path.prefix(index + 1))
                         claimContentFocus = true
@@ -229,7 +229,7 @@ struct SpaceLensView: View {
             }
             Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(entry.url.lastPathComponent)
+                Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(entry.url.lastPathComponent).ownDirection(entry.url.lastPathComponent)
                 GeometryReader { geo in
                     Capsule().fill(Pane.spaceLens.tint.opacity(0.12))
                         .overlay(alignment: .leading) {
@@ -245,7 +245,7 @@ struct SpaceLensView: View {
             }
             .frame(width: 80, alignment: .trailing)
             if entry.isDirectory {
-                Button { open(entry.url) } label: { Image(systemName: "chevron.left.circle.fill") }
+                Button { open(entry.url) } label: { Image(systemName: "chevron.forward.circle.fill") }
                     .buttonStyle(.borderless).help(AppLanguage.text("افتح الفولدر", "Open folder"))
                     .accessibilityLabel(AppLanguage.text("افتح الفولدر ", "Open folder ") + entry.url.lastPathComponent)
             } else {
@@ -336,7 +336,7 @@ struct SpaceLensView: View {
             // An empty result draws nothing that can take focus, and a stale claim must not fire later.
             if entries.isEmpty { claimContentFocus = false }
             guard announce else { return }
-            AccessibilityNotification.Announcement(dir.lastPathComponent + AppLanguage.text("، \(entries.count) عنصر", ", \(entries.count) items")).post()
+            AccessibilityNotification.Announcement(dir.lastPathComponent + AppLanguage.text("، ", ", ") + AppLanguage.items(entries.count)).post()
         }
     }
 }

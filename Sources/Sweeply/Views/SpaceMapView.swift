@@ -105,7 +105,7 @@ struct SpaceMapView: View {
                     HStack(spacing: 3) {
                         if isProtected { Image(systemName: "lock.fill").accessibilityHidden(true) }
                         if isReviewed { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
-                        Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                        Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle).ownDirection(entry.url.lastPathComponent)
                     }
                     .font(.caption.weight(.semibold))
                     if rect.height >= 46 {
@@ -147,7 +147,7 @@ struct SpaceMapView: View {
     }
 
     private func groupTile(_ plan: SpaceTreemap.Plan, rect: CGRect) -> some View {
-        let title = AppLanguage.text("\(plan.groupedCount) عنصر أصغر", "\(plan.groupedCount) smaller items")
+        let title = Self.grouped(plan)
         // Arrows also walk the items inside the group; they have no tile of their own to highlight.
         let holdsFocus = focused.map { entry in entry.size > 0 && !plan.visible.contains { $0.id == entry.id } } ?? false
         return Button(action: onShowList) {
@@ -201,14 +201,18 @@ struct SpaceMapView: View {
         if unreadable > 0 || empty > 0 {
             HStack(spacing: 6) {
                 if unreadable > 0 {
-                    Label(AppLanguage.text("\(unreadable) عنصر مقدرناش نقيسه ومش ظاهر على الخريطة", "\(unreadable) items could not be measured and are absent from the map"), systemImage: "exclamationmark.triangle.fill")
+                    Label(AppLanguage.text("مقدرناش نقيسه، ومش ظاهر على الخريطة: ", "Not measured and absent from the map: ") + AppLanguage.items(unreadable), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Theme.warningText).lineLimit(1)
                 }
-                if empty > 0 { Text(AppLanguage.text("\(empty) عنصر حجمه صفر", "\(empty) zero-byte items")).foregroundStyle(.secondary).lineLimit(1) }
+                if empty > 0 { Text(AppLanguage.text("حجمه صفر: ", "Zero bytes: ") + AppLanguage.items(empty)).foregroundStyle(.secondary).lineLimit(1) }
                 Button(AppLanguage.text("اعرض في القايمة", "Show in list"), action: onShowList).buttonStyle(.link)
             }
             .font(.caption)
         }
+    }
+
+    private static func grouped(_ plan: SpaceTreemap.Plan) -> String {
+        AppLanguage.text(AppLanguage.counted(plan.groupedCount, one: "عنصر واحد أصغر", two: "عنصرين أصغر", few: "عناصر أصغر", many: "عنصر أصغر"), AppLanguage.plural(plan.groupedCount, "smaller item", "smaller items"))
     }
 
     private func legend(_ plan: SpaceTreemap.Plan) -> some View {
@@ -218,14 +222,14 @@ struct SpaceMapView: View {
             Label(AppLanguage.text("جزئي", "Partial"), systemImage: "square.dashed").foregroundStyle(Theme.warningText)
             Label(AppLanguage.text("محمي", "Protected"), systemImage: "lock.fill").foregroundStyle(.secondary)
             // A narrow group tile has no room for its own label.
-            if plan.groupedCount > 0 { swatch(Self.groupFill, AppLanguage.text("\(plan.groupedCount) عنصر صغير متجمعين", "\(plan.groupedCount) grouped small items")) }
+            if plan.groupedCount > 0 { swatch(Self.groupFill, Self.grouped(plan)) }
             Spacer(minLength: 0)
         }
         .font(.caption2)
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel(AppLanguage.text("مفتاح الخريطة: فولدر، ملف، جزئي، محمي", "Map legend: folder, file, partial, protected") + (plan.groupedCount > 0 ? AppLanguage.text("، \(plan.groupedCount) عنصر صغير متجمعين", ", \(plan.groupedCount) grouped small items") : ""))
+        .accessibilityLabel(AppLanguage.text("مفتاح الخريطة: فولدر، ملف، جزئي، محمي", "Map legend: folder, file, partial, protected") + (plan.groupedCount > 0 ? AppLanguage.text("، ", ", ") + Self.grouped(plan) : ""))
     }
 
     private func swatch(_ color: Color, _ title: String) -> some View {
@@ -255,8 +259,8 @@ struct SpaceMapView: View {
             Text(AppLanguage.text("مجموع المقاس هنا", "Total measured here")).font(.caption).foregroundStyle(.secondary)
             Text(measuredTotal.bytes).font(.title3.bold()).monospacedDigit()
             Text(measuredTotal > 0
-                 ? AppLanguage.text("\(entries.count + omitted.count) عنصر مباشر. دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر، و Command مع السهم لفوق بيرجعك لفوق.", "\(entries.count + omitted.count) immediate items. Click a tile to preview it. Double-click a folder to open it. Arrow keys move from larger to smaller items. Command-Up goes to the parent.")
-                 : AppLanguage.text("\(entries.count + omitted.count) عنصر مباشر حجمهم المقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرض العناصر المحتفظة بأسمائها.", "\(entries.count + omitted.count) immediate items measure zero bytes, so no tiles can be drawn. Use arrow keys or the list to review their names."))
+                 ? AppLanguage.text("هنا \(AppLanguage.items(entries.count + omitted.count)). دوس على مربع لمعاينته، ودوس مرتين على فولدر لفتحه. الأسهم بتنقل بين العناصر من الأكبر للأصغر، و Command مع السهم لفوق بيرجعك لفوق.", "\(AppLanguage.items(entries.count + omitted.count)) here. Click a tile to preview it. Double-click a folder to open it. Arrow keys move from larger to smaller items. Command-Up goes to the parent.")
+                 : AppLanguage.text("هنا \(AppLanguage.items(entries.count + omitted.count)) بحجم مقاس صفر، فمفيش مربعات نرسمها. الأسهم بتنقل بينهم، والقايمة بتعرض العناصر المحتفظة بأسمائها.", "\(AppLanguage.items(entries.count + omitted.count)) here, measured at zero bytes, so no tiles can be drawn. Use arrow keys or the list to review their names."))
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -266,7 +270,7 @@ struct SpaceMapView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: entry.url.path)).resizable().frame(width: 32, height: 32).accessibilityHidden(true)
-                Text(entry.url.lastPathComponent).font(.headline).lineLimit(3).truncationMode(.middle)
+                Text(entry.url.lastPathComponent).font(.headline).lineLimit(3).truncationMode(.middle).ownDirection(entry.url.lastPathComponent)
             }
             Text(entry.url.deletingLastPathComponent().path.replacingOccurrences(of: FS.home.path, with: "~"))
                 .font(.caption).foregroundStyle(.secondary).lineLimit(3).truncationMode(.middle)
@@ -287,7 +291,7 @@ struct SpaceMapView: View {
                 Label(reason, systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
             }
             if entry.isDirectory {
-                Button { onOpen(entry.url) } label: { Label(AppLanguage.text("افتح الفولدر", "Open folder"), systemImage: "chevron.left.circle") }
+                Button { onOpen(entry.url) } label: { Label(AppLanguage.text("افتح الفولدر", "Open folder"), systemImage: "chevron.forward.circle") }
             } else {
                 Button { onQuickLook(entry.url) } label: { Label(AppLanguage.text("معاينة سريعة", "Quick Look"), systemImage: "eye") }
             }

@@ -39,7 +39,7 @@ expect(slow.evidenceLevel == .limited && slow.nextStep?.action == .monitor, "Slo
 expect(AdvisorPresentation.caution.contains("مش تشخيص"), "The caution denies a confirmed cause")
 
 let unsupported = AdvisorPresentation(plan: plan(.unsupported, .notScanned), scanNotCounted: false)
-expect(unsupported.nextStep != nil && unsupported.laterSteps.isEmpty, "Unsupported goal keeps its single step")
+expect(unsupported.nextStep?.action == .monitor && unsupported.laterSteps.map(\.action) == [.care], "Unsupported goal offers only the reading tools")
 expect(AdvisorPresentation.actionTitle(.cleanup) == "ابدأ الفحص" && AdvisorPresentation.actionTitle(.monitor) == "افتح الأداة", "Action titles keep their meaning")
 
 print("\(checks) checks, \(failures) failures")

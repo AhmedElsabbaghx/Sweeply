@@ -66,7 +66,7 @@ enum JournalTrashPresence: Equatable {
     var message: String {
         switch self {
         case .matching: AppLanguage.text("موجود في مكانه المسجل بالسلة؛ هنراجع هويته تاني قبل الاسترجاع.", "Present at the recorded Trash location. Identity is checked again before restoration.")
-        case .missing: AppLanguage.text("مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف خارج سويبلي. واقعة النقل محفوظة في السجل.", "Absent from its recorded Trash path. It may have been moved or deleted outside Sweeply. The transfer event is retained.")
+        case .missing: AppLanguage.text("مش موجود في مساره المسجل بالسلة دلوقتي؛ ممكن يكون اتنقل أو اتحذف من برّه Sweeply. واقعة النقل محفوظة في السجل.", "Absent from its recorded Trash path. It may have been moved or deleted outside Sweeply. The transfer event is retained.")
         case .changed: AppLanguage.text("العنصر في مسار السلة اتغيّر؛ استرجاعه مقفول لحماية ملفاتك.", "Item at the Trash path changed. Restoration is blocked to protect your files.")
         case .unreadable: AppLanguage.text("مش قادرين نتحقق من وجود العنصر في السلة بسبب الوصول؛ ده مش دليل إنه اتحذف.", "Trash presence could not be verified due to access restrictions. This does not prove deletion.")
         }

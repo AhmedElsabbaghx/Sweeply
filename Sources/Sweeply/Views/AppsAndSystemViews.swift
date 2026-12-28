@@ -28,6 +28,8 @@ struct UninstallerView: View {
     @State private var pickID = UUID()
     private var loading: Bool { appJob.isRunning }
     @State private var search = ""
+    @AppStorage("uninstallerOrder.v1") private var order = AppOrder.name
+    @State private var unusedOnly = false
     @State private var showHostsComparison = false
     @State private var chosen: AppInfo?
     @State private var leftovers: [CleanItem] = []
@@ -74,14 +76,45 @@ struct UninstallerView: View {
                     .foregroundStyle(Theme.warningText)
             } else if serviceRemovalBlock == nil,
                       coverage == .limited || appJob.report?.outcome == .partial || leftoverJob.report?.outcome == .partial {
-                Label(AppLanguage.text("الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ سويبلي هيعيد التحقق منها قبل النقل.", "The scan did not cover every location. Review the available items. Sweeply revalidates them before moving."), systemImage: "info.circle")
+                Label(AppLanguage.text("الفحص ما غطّاش كل الأماكن. العناصر المتاحة تقدر تراجعها؛ برنامج Sweeply هيعيد التحقق منها قبل النقل.", "The scan did not cover every location. Review the available items. Sweeply revalidates them before moving."), systemImage: "info.circle")
                     .foregroundStyle(.secondary)
             }
         }
     }
 
     private var filtered: [AppInfo] {
-        search.isEmpty ? apps : apps.filter { $0.name.localizedCaseInsensitiveContains(search) }
+        order.sorted(apps.filter { (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) && (!unusedOnly || $0.isUnused()) })
+    }
+
+    enum AppOrder: String, CaseIterable {
+        case name, size, lastUsed
+        var title: String {
+            switch self {
+            case .name: AppLanguage.text("بالاسم", "By name")
+            case .size: AppLanguage.text("بالحجم", "By size")
+            case .lastUsed: AppLanguage.text("بآخر استخدام", "By last use")
+            }
+        }
+        /// The list arrives sorted by name, so ties keep that order. Apps with no usage record go last.
+        func sorted(_ apps: [AppInfo]) -> [AppInfo] {
+            switch self {
+            case .name: apps
+            case .size: apps.sorted { $0.size > $1.size }
+            case .lastUsed: apps.sorted { ($0.lastUsed ?? .distantFuture) < ($1.lastUsed ?? .distantFuture) }
+            }
+        }
+    }
+
+    private var listControls: some View {
+        HStack(spacing: 8) {
+            Picker(AppLanguage.text("الترتيب", "Sort"), selection: $order) {
+                ForEach(AppOrder.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .labelsHidden().fixedSize()
+            Spacer(minLength: 0)
+            Toggle(AppLanguage.text("مش مستخدمة من 6 شهور", "Unused 6+ months"), isOn: $unusedOnly).toggleStyle(.checkbox).font(.callout).fixedSize()
+        }
+        .padding(.horizontal, 10).padding(.bottom, 8)
     }
 
     var body: some View {
@@ -107,6 +140,7 @@ struct UninstallerView: View {
                     TextField(AppLanguage.text("دوّر على تطبيق", "Search apps"), text: $search)
                         .textFieldStyle(.roundedBorder)
                         .padding(10)
+                    listControls
                     if loading {
                         ScanningView(text: AppLanguage.text("بجمع التطبيقات…", "Finding apps…"))
                     } else {
@@ -117,11 +151,19 @@ struct UninstallerView: View {
                             HStack(spacing: 10) {
                                 Image(nsImage: app.icon).resizable().frame(width: 28, height: 28).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(app.name).lineLimit(1).truncationMode(.middle).help(app.name)
+                                    Text(app.name).lineLimit(1).truncationMode(.middle).help(app.name).ownDirection(app.name)
                                     Text(app.version).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(app.size.bytes).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                VStack(alignment: .trailing, spacing: 1) {
+                                    Text(app.size.bytes).font(.caption).monospacedDigit()
+                                    if let used = app.lastUsed {
+                                        Text(used, format: .dateTime.day().month().year().locale(AppLanguage.locale)).font(.caption2)
+                                            .foregroundStyle(app.isUnused() ? Theme.warningText : Theme.secondaryText)
+                                            .help(AppLanguage.text("آخر استخدام", "Last used"))
+                                    }
+                                }
+                                .foregroundStyle(.secondary)
                             }
                             .tag(app.id)
                             .glassRowBackground(selected: chosen?.id == app.id)
@@ -155,7 +197,7 @@ struct UninstallerView: View {
                 HStack(spacing: 14) {
                     Image(nsImage: app.icon).resizable().frame(width: 64, height: 64).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(app.name).font(.title2.bold())
+                        Text(app.name).font(.title2.bold()).ownDirection(app.name)
                         Text(app.bundleID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         if app.isRunning {
                             Label(AppLanguage.text("التطبيق شغال — اقفله الأول", "App is running — quit it first"), systemImage: "exclamationmark.triangle.fill")
@@ -184,7 +226,7 @@ struct UninstallerView: View {
 
     private var removalNotes: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(AppLanguage.text("مكتشف: \(leftovers.count + removalPlan.observations.count) عنصر • محدد: \(selected.count) • خدمات مرتبطة: \(removalPlan.services.count)", "Detected: \(leftovers.count + removalPlan.observations.count) items • Selected: \(selected.count) • Associated services: \(removalPlan.services.count)"))
+            Text(AppLanguage.text("مكتشف: \(AppLanguage.items(leftovers.count + removalPlan.observations.count)) • محدد: \(selected.count) • خدمات مرتبطة: \(removalPlan.services.count)", "Detected: \(AppLanguage.items(leftovers.count + removalPlan.observations.count)) • Selected: \(selected.count) • Associated services: \(removalPlan.services.count)"))
                 .font(.caption).monospacedDigit()
             coverageNote.font(.caption)
             DisclosureGroup(AppLanguage.text("الملفات المحفوظة والخدمات وحدود الفحص", "Preserved files, services, and scan limits")) {
@@ -201,7 +243,7 @@ struct UninstallerView: View {
                         }
                         ForEach(removalPlan.observations) { item in
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(item.url.lastPathComponent).font(.headline)
+                                Text(item.url.lastPathComponent).font(.headline).ownDirection(item.url.lastPathComponent)
                                 Text(item.url.path).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
                                 Text(item.size.map { AppLanguage.text("الحجم المقاس: ", "Measured size: ") + $0.bytes } ?? AppLanguage.text("الحجم غير مقاس", "Size not measured"))
                                 Text(item.evidence)
@@ -239,7 +281,7 @@ struct UninstallerView: View {
                                       return AppLanguage.text("النتيجة اتغيّرت. افحص التطبيق تاني قبل التنفيذ.", "Results changed. Scan the app again before execution.")
                                   }
                                   if let block = serviceRemovalBlock { return block }
-                                  return app.isRunning ? AppLanguage.text("\(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني.", "\(app.name) is running. Quit it and try again.") : nil
+                                  return app.isRunning ? AppLanguage.text("تطبيق \(app.name) شغال دلوقتي. اقفله وبعدين جرّب تاني.", "\(app.name) is running. Quit it and try again.") : nil
                               },
                               onDone: { result in
                                   if result.needsAdmin.isEmpty { finish(result) }
@@ -301,7 +343,7 @@ struct LoginItemsView: View {
     var body: some View {
         VStack(spacing: 0) {
             PaneHeader(pane: .login) {
-                Button { settingsFailed = !LoginItemsService.openSystemSettings() } label: { Label(AppLanguage.text("Login Items في الإعدادات", "Login Items in Settings"), systemImage: "gearshape") }
+                Button { settingsFailed = !LoginItemsService.openSystemSettings() } label: { Label(AppLanguage.text("افتح إعدادات Login Items", "Login Items in Settings"), systemImage: "gearshape") }
                 Button { reload() } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }.disabled(scanJob.isRunning)
             }
             ScanExclusionsView()
@@ -393,10 +435,12 @@ struct LoginItemsView: View {
                                 .accessibilityLabel(item.blockReason ?? AppLanguage.text("للعرض بس", "Read-only"))
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.label).lineLimit(1).truncationMode(.middle).help(item.label)
-                            Text(item.owner.map { AppLanguage.text("من \($0)", "From \($0)") } ?? AppLanguage.text("المصدر مش محدد", "Source unspecified")).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                            Text(item.program).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                                .help(item.program).environment(\.layoutDirection, .leftToRight)
+                            Text(item.label).lineLimit(1).truncationMode(.middle).help(item.label).ownDirection(item.label)
+                            Text(origin(item)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            if !item.startsNothing {
+                                Text(item.program).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                    .help(item.program).environment(\.layoutDirection, .leftToRight)
+                            }
                         }
                         Spacer()
                         if item.programState == .missing { badge(AppLanguage.text("البرنامج مش موجود", "Executable missing"), Theme.warningText) }
@@ -409,6 +453,7 @@ struct LoginItemsView: View {
                             .buttonStyle(.borderless)
                             .accessibilityLabel(AppLanguage.text("اعرض ملف \(item.label) في Finder", "Show \(item.label) file in Finder"))
                     }
+                    .padding(.vertical, 5)
                     .tag(item.id)
                     .glassRowBackground(selected: selected.contains(item.id) || focusedID == item.id)
                 }
@@ -421,6 +466,17 @@ struct LoginItemsView: View {
         }
     }
 
+    private static let fanHelper = "/Library/PrivilegedHelperTools/app.sweeply.fanhelper"
+
+    private func origin(_ item: LaunchItem) -> String {
+        if item.startsNothing { return AppLanguage.text("ملف فاضي، مش بيشغّل أي برنامج", "Empty file. It starts no program") }
+        // Sweeply has no paid Apple certificate, so its own two services would read "unknown developer".
+        if item.program == Self.fanHelper || item.program.hasPrefix(Bundle.main.bundlePath + "/") { return AppLanguage.text("خدمة Sweeply نفسه", "Sweeply's own service") }
+        let owner = item.owner.map { AppLanguage.text("من \(AppLanguage.isolated($0))", "From \($0)") }
+        let parts = [owner, item.signer?.title].compactMap { $0 }
+        return parts.isEmpty ? AppLanguage.text("المصدر مش محدد", "Source unspecified") : parts.joined(separator: " · ")
+    }
+
     @ViewBuilder private var problemSection: some View {
         if !problems.isEmpty {
             Section {
@@ -428,7 +484,7 @@ struct LoginItemsView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 14).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(problem.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(problem.url.path)
+                            Text(problem.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(problem.url.path).ownDirection(problem.url.lastPathComponent)
                             Text(AppLanguage.localized(problem.scope.rawValue) + " — " + AppLanguage.localized(problem.reason)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer()
@@ -515,7 +571,12 @@ struct MonitorView: View {
         }
         // Hiding the app or covering its window keeps this page alive but pauses its readings.
         .onWindowVisibilityChange { visible in
-            if visible { monitor.start(interval: refreshInterval) } else { monitor.stop() }
+            guard visible else { return monitor.stop() }
+            monitor.start(interval: refreshInterval)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                monitor.refreshNow()
+            }
         }
         .onChange(of: refreshInterval) { _, interval in monitor.setRefreshInterval(interval) }
         .onDisappear { monitor.stop() }
@@ -532,16 +593,47 @@ private struct MonitorUsageRings: View {
             } ?? AppLanguage.text("لسه مفيش قراءة كاملة لاستهلاك الجهاز.", "No complete device reading yet."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 18) {
-                UsageRing(value: monitor.cpu, title: AppLanguage.text("المعالج (CPU)", "Processor (CPU)"),
-                          detail: AppLanguage.text("\(ProcessInfo.processInfo.activeProcessorCount) أنوية", "\(ProcessInfo.processInfo.activeProcessorCount) cores"), tint: Pane.monitor.tint)
-                UsageRing(value: monitor.memoryTotal > 0 ? Double(monitor.memoryUsed) / Double(monitor.memoryTotal) : 0,
+                UsageRing(value: monitor.usageUpdatedAt == nil ? nil : monitor.cpu, title: AppLanguage.text("المعالج (CPU)", "Processor (CPU)"),
+                          detail: AppLanguage.text(AppLanguage.counted(ProcessInfo.processInfo.activeProcessorCount, one: "نواة واحدة", two: "نواتين", few: "أنوية", many: "نواة"), AppLanguage.plural(ProcessInfo.processInfo.activeProcessorCount, "core", "cores")), tint: Pane.monitor.tint)
+                UsageRing(value: monitor.memoryTotal > 0 && monitor.memoryUsed > 0 ? Double(monitor.memoryUsed) / Double(monitor.memoryTotal) : nil,
                           title: AppLanguage.text("الذاكرة (RAM)", "Memory (RAM)"),
-                          detail: AppLanguage.text("\(monitor.memoryUsed.bytes) من \(monitor.memoryTotal.bytes)", "\(monitor.memoryUsed.bytes) of \(monitor.memoryTotal.bytes)"), tint: Pane.duplicates.tint)
-                UsageRing(value: monitor.diskTotal > 0 ? Double(monitor.diskTotal - monitor.diskFree) / Double(monitor.diskTotal) : 0,
+                          detail: monitor.memoryUsed == 0 ? "…" : AppLanguage.text("\(monitor.memoryUsed.bytes) من \(monitor.memoryTotal.bytes)", "\(monitor.memoryUsed.bytes) of \(monitor.memoryTotal.bytes)"), tint: Pane.duplicates.tint)
+                UsageRing(value: monitor.diskTotal > 0 ? Double(monitor.diskTotal - monitor.diskFree) / Double(monitor.diskTotal) : nil,
                           title: AppLanguage.text("الديسك", "Disk"),
-                          detail: AppLanguage.text("\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", "\(monitor.diskFree.bytes) free of \(monitor.diskTotal.bytes)"), tint: Pane.large.tint)
+                          detail: monitor.diskTotal == 0 ? "…" : AppLanguage.text("\(monitor.diskFree.bytes) فاضي من \(monitor.diskTotal.bytes)", "\(monitor.diskFree.bytes) free of \(monitor.diskTotal.bytes)"), tint: Pane.large.tint)
             }
+            NetworkRow(speed: monitor.network)
+                .padding(.horizontal, 18).padding(.vertical, 13)
+                .glass(radius: 18)
         }
+    }
+}
+
+/// Download and upload right now, for the monitor screen and the menu bar panel.
+struct NetworkRow: View {
+    let speed: NetworkSpeed?
+    /// The menu bar panel is narrow, so the label gets one word there and never wraps.
+    var compact = false
+
+    var body: some View {
+        HStack(spacing: compact ? 8 : 14) {
+            Label(compact ? AppLanguage.text("النت", "Network") : AppLanguage.text("سرعة النت", "Network speed"), systemImage: "network")
+                .foregroundStyle(Theme.secondaryText).lineLimit(1).fixedSize()
+            Spacer(minLength: 0)
+            reading("arrow.down", AppLanguage.text("تحميل", "Download"), speed?.download)
+            reading("arrow.up", AppLanguage.text("رفع", "Upload"), speed?.upload)
+        }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func reading(_ symbol: String, _ name: String, _ value: Double?) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent).accessibilityLabel(name)
+            // A fixed width keeps the row still while the numbers change.
+            Text(value.map(NetworkSpeed.text) ?? "…").monospacedDigit().lineLimit(1).minimumScaleFactor(0.8).frame(width: 82, alignment: .leading)
+        }
+        .help(name)
     }
 }
 
@@ -555,7 +647,8 @@ private struct MonitorScrollUpdates: ViewModifier {
 }
 
 private struct UsageRing: View {
-    let value: Double
+    /// Nil until the first complete reading, because zero would be a claim.
+    let value: Double?
     let title: String
     let detail: String
     let tint: Color
@@ -565,12 +658,12 @@ private struct UsageRing: View {
             ZStack {
                 Circle().stroke(tint.opacity(0.15), lineWidth: 14)
                 Circle()
-                    .trim(from: 0, to: min(max(value, 0), 1))
+                    .trim(from: 0, to: min(max(value ?? 0, 0), 1))
                     .stroke(LinearGradient(colors: [tint.opacity(0.6), tint], startPoint: .top, endPoint: .bottom),
                             style: StrokeStyle(lineWidth: 14, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     // Live samples update directly; no repeated 0.6-second render animation.
-                Text("\(Int((value * 100).rounded()))%")
+                Text(value.map { "\(Int(($0 * 100).rounded()))%" } ?? "…")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
             }

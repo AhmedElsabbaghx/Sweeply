@@ -260,7 +260,7 @@ struct BrowserCacheView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(location.name).lineLimit(1).truncationMode(.middle).help(location.name)
+                Text(location.name).lineLimit(1).truncationMode(.middle).help(location.name).ownDirection(location.name)
                 Text(location.url.path).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).help(location.url.path)
                     .environment(\.layoutDirection, .leftToRight)

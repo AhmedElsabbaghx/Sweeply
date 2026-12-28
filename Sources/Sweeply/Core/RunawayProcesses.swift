@@ -241,7 +241,7 @@ enum RunawayClassifier {
                                       advice: monitor))
         }
         guard let uid = facts.uid, uid == facts.currentUID, uid != 0 else {
-            return (known, .explainOnly(reason: RunawayCopy("شغالة بصلاحيات النظام، وSweeply مش بيوقف حاجة بصلاحيات أعلى منه.",
+            return (known, .explainOnly(reason: RunawayCopy("شغالة بصلاحيات النظام، وبرنامج Sweeply مش بيوقف حاجة بصلاحيات أعلى منه.",
                                                               "It runs with system rights; Sweeply never stops anything above its own rights."),
                                         advice: RunawayCopy("غالبًا ريستارت للجهاز هيحلها.", "A restart usually fixes it.")))
         }
@@ -270,7 +270,7 @@ struct RunawayProcess: Identifiable, Sendable, Equatable {
     }
 
     var reason: String {
-        RunawayText.t("فضلت فوق \(Int(RunawayRules.cpuThreshold * 100))٪ من نواة معالج لمدة \(RunawayText.duration(duration)) من غير ما تهدى.",
+        RunawayText.t("فضلت فوق \(Int(RunawayRules.cpuThreshold * 100))% من نواة معالج لمدة \(RunawayText.duration(duration)) من غير ما تهدى.",
                       "Stayed above \(Int(RunawayRules.cpuThreshold * 100))% of one core for \(RunawayText.duration(duration)) without settling.")
     }
 }
@@ -460,7 +460,7 @@ enum RunawayStopper {
             return pid != target.pid || info.startSeconds != target.startSeconds || info.startMicroseconds != target.startMicroseconds
         }
         guard !relaunched.isEmpty else {
-            return .init(outcome: .gone, copy: RunawayCopy("macOS هيشغّلها تاني لوحده لما يحتاجها.",
+            return .init(outcome: .gone, copy: RunawayCopy("نظام macOS هيشغّلها تاني لوحده لما يحتاجها.",
                                                                  "macOS will start it again when it is needed."))
         }
         // Measure every relaunched copy over a short window; the busiest one decides.
@@ -490,11 +490,11 @@ enum RunawayStopper {
         }
         let percent = Int((busiest * 100).rounded())
         if busiest >= RunawayRules.cpuThreshold {
-            return .init(outcome: .stillBusy, copy: RunawayCopy("رجعت بتستهلك \(percent)٪ من نواة. اعمل ريستارت للجهاز.",
+            return .init(outcome: .stillBusy, copy: RunawayCopy("رجعت بتستهلك \(percent)% من نواة. اعمل ريستارت للجهاز.",
                                                                       "It came back using \(percent)% of a core. Restart the Mac."),
                          shareAfter: busiest)
         }
-        return .init(outcome: .calm, copy: RunawayCopy("رجعت باستهلاك \(percent)٪ من نواة.", "It came back using \(percent)% of a core."),
+        return .init(outcome: .calm, copy: RunawayCopy("رجعت باستهلاك \(percent)% من نواة.", "It came back using \(percent)% of a core."),
                      shareAfter: busiest)
     }
 
@@ -721,19 +721,11 @@ enum RunawayText {
     static func t(_ arabic: String, _ english: String) -> String { Self.english ? english : arabic }
 
     static func duration(_ seconds: TimeInterval) -> String {
-        let minutes = max(Int(seconds / 60), 0)
-        if minutes == 0 { return t("أقل من دقيقة", "under a minute") }
-        if minutes < 60 { return t("\(minutes) دقيقة", "\(minutes) min") }
-        let hours = minutes / 60
-        if hours < 48 { return t("\(hours) ساعة و\(minutes % 60) دقيقة", "\(hours) h \(minutes % 60) min") }
-        return t("\(hours / 24) يوم", "\(hours / 24) days")
+        AppLanguage.duration(minutes: Int(seconds / 60))
     }
 
     static func cpuTime(_ seconds: Double) -> String {
-        let total = max(Int(seconds), 0)
-        if total < 60 { return t("أقل من دقيقة", "under a minute") }
-        if total < 3600 { return t("\(total / 60) دقيقة", "\(total / 60) min") }
-        return t("\(total / 3600) ساعة و\((total % 3600) / 60) دقيقة", "\(total / 3600) h \((total % 3600) / 60) min")
+        AppLanguage.duration(minutes: Int(seconds / 60))
     }
 
     static func notify(title: String, body: String, id: String) {

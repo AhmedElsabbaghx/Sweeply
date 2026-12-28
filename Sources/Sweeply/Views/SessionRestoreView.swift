@@ -39,7 +39,7 @@ struct SessionRestoreReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(AppLanguage.text("راجع استرجاع الجلسة", "Review session restore")).font(.title2.bold())
-            Text(AppLanguage.text("متاح للمحاولة: \(plan.targets.count) عنصر · مش متاح للمحاولة: \(plan.omitted.count)", "Available to attempt: \(plan.targets.count) items · Unavailable: \(plan.omitted.count)"))
+            Text(AppLanguage.text("متاح للمحاولة: \(AppLanguage.items(plan.targets.count)) · مش متاح للمحاولة: \(plan.omitted.count)", "Available to attempt: \(AppLanguage.items(plan.targets.count)) · Unavailable: \(plan.omitted.count)"))
             Text(AppLanguage.text("هنراجع سجل وهوية كل ملف وقت التنفيذ. لو الاسم موجود، الملف العادي يرجع باسم مختلف من غير استبدال. رجوع ملف خدمة مش بيشغّلها تاني. تقدر توقف بدء الملفات التالية؛ الملف الجاري ممكن يكمّل.", "Each file's journal and identity are checked at execution. Ordinary files get a different name if the destination exists. Restoring a service file does not start the service. You can stop subsequent files; the current file may finish."))
                 .font(.callout).foregroundStyle(.secondary)
             if plan.unreadableRecords > 0 {
@@ -50,7 +50,7 @@ struct SessionRestoreReviewView: View {
                 Section(AppLanguage.text("العناصر اللي هنجرب نرجعها", "Files to attempt restoring")) {
                     ForEach(plan.targets) { target in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(target.url.lastPathComponent).font(.headline)
+                            Text(target.url.lastPathComponent).font(.headline).ownDirection(target.url.lastPathComponent)
                             Text(target.url.path).font(.caption).environment(\.layoutDirection, .leftToRight)
                                 .lineLimit(2).truncationMode(.middle).help(target.url.path)
                         }
@@ -60,7 +60,7 @@ struct SessionRestoreReviewView: View {
                     Section(AppLanguage.text("مش هتتحرك بالمحاولة الجماعية", "Excluded from batch restore")) {
                         ForEach(plan.omitted) { item in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(item.url.lastPathComponent).font(.headline)
+                                Text(item.url.lastPathComponent).font(.headline).ownDirection(item.url.lastPathComponent)
                                 Text(AppLanguage.localized(item.reason)).font(.callout)
                             }
                         }
@@ -120,7 +120,7 @@ private struct SessionRestoreReportView: View {
             List {
                 ForEach(report.outcomes) { item in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.url.lastPathComponent + " — " + item.title).font(.headline)
+                        Text(AppLanguage.isolated(item.url.lastPathComponent) + " — " + item.title).font(.headline)
                         Text(AppLanguage.localized(item.message)).font(.callout).textSelection(.enabled)
                         if let destination = item.destination {
                             Text(destination.path).font(.caption).environment(\.layoutDirection, .leftToRight)
@@ -130,7 +130,7 @@ private struct SessionRestoreReportView: View {
                 }
                 ForEach(report.omitted) { item in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.url.lastPathComponent).font(.headline)
+                        Text(item.url.lastPathComponent).font(.headline).ownDirection(item.url.lastPathComponent)
                         Text(AppLanguage.localized(item.reason)).font(.callout)
                     }
                 }

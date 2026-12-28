@@ -9,6 +9,11 @@ struct AppInfo: Identifiable, Hashable, Sendable {
     var size: Int64
     var snapshot: FileSnapshot? = nil
     var infoSnapshot: FileSnapshot? = nil
+    /// From Spotlight. Nil when macOS has no record, which is not the same as never opened.
+    var lastUsed: Date? = nil
+
+    /// Not opened for six months, by macOS's own record.
+    func isUnused(now: Date = Date()) -> Bool { lastUsed.map { now.timeIntervalSince($0) >= 182 * 86_400 } ?? false }
 
     var icon: NSImage { NSWorkspace.shared.icon(forFile: url.path) }
     var isRunning: Bool {
@@ -47,9 +52,14 @@ enum AppUninstaller {
             let size = FS.size(of: app.url, context: context)
             guard !context.isCancelled, app.snapshot.matches(app.url), app.infoSnapshot.matches(app.url.appendingPathComponent("Contents/Info.plist")) else { continue }
             result.append(.init(url: app.url, name: app.name, bundleID: app.bundleID, version: app.version,
-                                size: size, snapshot: app.snapshot, infoSnapshot: app.infoSnapshot))
+                                size: size, snapshot: app.snapshot, infoSnapshot: app.infoSnapshot, lastUsed: lastUsed(app.url)))
         }
         return result.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private static func lastUsed(_ url: URL) -> Date? {
+        guard let item = MDItemCreateWithURL(nil, url as CFURL) else { return nil }
+        return MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
     }
 
     static func match(_ filename: String, app: InstalledApplication, place: Place, ignoreCase: Bool = false) -> UninstallProof.Match? {

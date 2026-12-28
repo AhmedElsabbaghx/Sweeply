@@ -104,7 +104,7 @@ struct HostsComparisonView: View {
                     try HostsComparison.compare(before: before, after: after)
                 }.value
             } catch HostsComparison.ReadError.tooLarge {
-                errorMessage = AppLanguage.text("حجم إحدى النسختين أكبر من الحد المسموح للمقارنة (٦٤ كيلوبايت).", "A copy exceeds the comparison limit of 64 KB.")
+                errorMessage = AppLanguage.text("حجم إحدى النسختين أكبر من الحد المسموح للمقارنة (64 كيلوبايت).", "A copy exceeds the comparison limit of 64 KB.")
             } catch HostsComparison.ReadError.invalidText {
                 errorMessage = AppLanguage.text("إحدى النسختين فيها بيانات غير نصية أو ترميز غير مدعوم.", "A copy contains non-text data or an unsupported encoding.")
             } catch {

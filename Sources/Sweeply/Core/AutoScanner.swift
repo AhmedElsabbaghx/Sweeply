@@ -7,6 +7,8 @@ enum Prefs {
     static let autoScanHours = "autoScanHours"
     static let thresholdMB = "notifyThresholdMB"
     static let lastAutoScan = "lastAutoScan"
+    static let lastReminder = "lastJunkReminder"
+    static let lastReminderBytes = "lastJunkReminderBytes"
     static let healthWatch = "healthWatchEnabled"
     static let runawayAutoStop = RunawayRules.autoStopKey
     static let fanPercent = "fanPercent"
@@ -25,6 +27,8 @@ enum Prefs {
 @MainActor
 final class AutoScanner {
     static let shared = AutoScanner()
+    /// One name, so a new reminder replaces the old one in Notification Center.
+    static let reminderID = "cleanup-reminder"
     private var timer: Timer?
     private weak var model: AppModel?
 
@@ -34,9 +38,10 @@ final class AutoScanner {
         if UserDefaults.standard.bool(forKey: Prefs.autoScan) { Self.requestPermission() }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
-            Task { @MainActor in await AutoScanner.shared.runIfDue() }
+            Task(priority: .utility) { @MainActor in await AutoScanner.shared.runIfDue() }
         }
-        Task {
+        timer?.tolerance = 600
+        Task(priority: .utility) {
             try? await Task.sleep(for: .seconds(60))
             await runIfDue()
         }
@@ -48,22 +53,30 @@ final class AutoScanner {
         let now = Date().timeIntervalSince1970
         let interval = Double(defaults.integer(forKey: Prefs.autoScanHours)) * 3600
         guard now - defaults.double(forKey: Prefs.lastAutoScan) >= interval else { return }
+        // Nobody is waiting for this scan, so it stays out of the way of a hot or battery-saving Mac and tries again in an hour.
+        guard !ProcessInfo.processInfo.isLowPowerModeEnabled, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
         guard let model, !model.isScanningJunk else { return }
         await model.scanJunk()
         guard defaults.bool(forKey: Prefs.autoScan), let report = model.junkScan.report,
               !model.junkScan.isRestored, !model.junkScan.scopeChanged,
               report.outcome != .cancelled else { return }
         defaults.set(now, forKey: Prefs.lastAutoScan)
-        guard report.outcome == .completed else { return }
+        // Without Full Disk Access a few of Apple's private folders are unreadable on every scan. That must not silence the reminder:
+        // the total below counts only items that were measured in full.
         let cleanable = report.value.flatMap(\.items).filter(\.recommended).totalSize
-        guard cleanable >= Int64(defaults.integer(forKey: Prefs.thresholdMB)) * 1_000_000 else { return }
+        let last = defaults.object(forKey: Prefs.lastReminder) as? Date
+        guard cleanable >= Int64(defaults.integer(forKey: Prefs.thresholdMB)) * 1_000_000,
+              HealthRules.reminderDue(bytes: cleanable, lastBytes: Int64(defaults.integer(forKey: Prefs.lastReminderBytes)), last: last, now: Date()) else { return }
 
         let content = UNMutableNotificationContent()
         content.title = "Sweeply"
-        content.body = AppLanguage.text("فيه \(cleanable.bytes) ملفات مقترحة للمراجعة في آخر فحص مكتمل. افتح Sweeply وراجع تأثير إزالتها.", "The last completed scan found \(cleanable.bytes) files to review. Open Sweeply and review the effect of removing them.")
+        content.body = AppLanguage.text("فيه ملفات زايدة حجمها \(cleanable.bytes). دوس هنا علشان تراجعها.", "\(cleanable.bytes) of junk files are ready to review. Click to see them.")
         content.sound = .default
-        try? await UNUserNotificationCenter.current()
-            .add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        do {
+            try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.reminderID, content: content, trigger: nil))
+            defaults.set(Date(), forKey: Prefs.lastReminder)
+            defaults.set(Int(cleanable), forKey: Prefs.lastReminderBytes)
+        } catch {}
     }
 
     static func requestPermission() {

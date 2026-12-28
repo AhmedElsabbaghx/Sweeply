@@ -41,9 +41,12 @@ struct SmartScanView: View {
                         SummaryCard(pane: .junk,
                                     value: evidence.showsMeasuredBytes && model.junkScanned ? model.junkTotal.bytes : nil,
                                     caption: evidence.showsMeasuredBytes ? evidence.measurementLabel : AppLanguage.text("الكاش والسجلات وملفات التثبيت، مع سبب كل عنصر", "Cache, logs, and installers, with a reason for each item")) { model.pane = .junk }
+                        SummaryCard(pane: .trash, value: model.trashSize?.bytes, caption: trashCaption) { model.pane = .trash }
+                        SummaryCard(pane: .care, value: model.overview.protectionIssues.flatMap { $0 > 0 ? AppLanguage.number($0) : nil }, caption: careCaption) { model.pane = .care }
+                        SummaryCard(pane: .uninstaller, value: model.overview.unusedApps.flatMap { $0.count > 0 ? $0.bytes.bytes : nil }, caption: appsCaption) { model.pane = .uninstaller }
+                        SummaryCard(pane: .login, value: model.overview.brokenStartup.flatMap { $0 > 0 ? AppLanguage.number($0) : nil }, caption: startupCaption) { model.pane = .login }
                         SummaryCard(pane: .large, caption: AppLanguage.text("حدّد الحجم والعمر؛ الاختيار بإيدك", "Choose size and age. Selection is yours.")) { model.pane = .large }
                         SummaryCard(pane: .spaceLens, caption: AppLanguage.text("استكشف أحجام المجلدات خطوة بخطوة", "Explore folder sizes one level at a time")) { model.pane = .spaceLens }
-                        SummaryCard(pane: .uninstaller, caption: AppLanguage.text("التطبيق وبياناته، بحدود ملكية واضحة", "An app and its data, with clear ownership limits")) { model.pane = .uninstaller }
                         SummaryCard(pane: .advisor, caption: AppLanguage.text("يربط هدفك بالبيانات المتاحة، ويقولك إيه اللي لسه محتاج قياس", "Connects your goal to available evidence and identifies what still needs measuring")) { model.pane = .advisor }
                     }
                     .overlay(alignment: .leading) {
@@ -57,6 +60,8 @@ struct SmartScanView: View {
                 }
                 .padding(24)
             }
+            // This page scrolls as a whole. Without the clip it slides under the window buttons.
+            .clipped()
             if model.junkScan.isRestored && !model.isScanningJunk {
                 SavedResultActionBar { Task { await model.scanJunk(); refreshDisk() } }
             } else if model.junkScanned {
@@ -69,6 +74,42 @@ struct SmartScanView: View {
         .onAppear(perform: refreshDisk)
         .onReceive(NotificationCenter.default.publisher(for: TrashService.didMoveItemsNotification)) { _ in refreshDisk() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refreshDisk() } }
+    }
+
+    private var checking: String { AppLanguage.text("بيراجع دلوقتي…", "Checking…") }
+
+    private var trashCaption: String {
+        if model.trashScan.isRunning { return checking }
+        if model.trashChecked, model.trashSize == nil { return AppLanguage.text("النظام مش سامح لـ Sweeply يقرا حجم السلة", "macOS does not let Sweeply read the Trash size") }
+        return model.trashSize == 0 ? AppLanguage.text("السلة فاضية", "The Trash is empty") : AppLanguage.text("اللي في السلة لسه واخد مساحة لحد ما تفضّيها", "Items in the Trash use space until you empty it")
+    }
+
+    private var careCaption: String {
+        if model.overview.isReadingProtection { return checking }
+        guard let count = model.overview.protectionIssues else {
+            return AppLanguage.text("حماية الماك، وحلول لمشاكل شائعة", "What protects this Mac, and fixes for common problems")
+        }
+        if count == 0 { return AppLanguage.text("مفيش مشكلة ظاهرة في حماية الماك", "No protection problems found") }
+        return AppLanguage.text(AppLanguage.counted(count, one: "حاجة واحدة محتاجة مراجعة في حماية الماك", two: "حاجتين محتاجين مراجعة في حماية الماك", few: "حاجات محتاجة مراجعة في حماية الماك", many: "حاجة محتاجة مراجعة في حماية الماك"),
+                                count == 1 ? "1 protection setting to review" : "\(count) protection settings to review")
+    }
+
+    private var appsCaption: String {
+        guard let unused = model.overview.unusedApps else {
+            return model.overview.isReading ? checking : AppLanguage.text("التطبيق وبياناته، بحدود ملكية واضحة", "An app and its data, with clear ownership limits")
+        }
+        if unused.count == 0 { return AppLanguage.text("مفيش تطبيقات مهملة من 6 شهور", "No apps left unused for 6 months") }
+        return AppLanguage.text(AppLanguage.counted(unused.count, one: "تطبيق واحد مافتحتوش من 6 شهور", two: "تطبيقين مافتحتهمش من 6 شهور", few: "تطبيقات مافتحتهاش من 6 شهور", many: "تطبيق مافتحتهمش من 6 شهور"),
+                                unused.count == 1 ? "1 app not opened for 6 months" : "\(unused.count) apps not opened for 6 months")
+    }
+
+    private var startupCaption: String {
+        guard let broken = model.overview.brokenStartup else {
+            return model.overview.isReading ? checking : AppLanguage.text("الخدمات اللي بتشتغل لوحدها مع الماك", "Services that start with your Mac")
+        }
+        if broken == 0 { return AppLanguage.text("مفيش خدمة ناقصها برنامجها", "Every service still has its program") }
+        return AppLanguage.text(AppLanguage.counted(broken, one: "خدمة واحدة برنامجها مش موجود", two: "خدمتين برامجهم مش موجودة", few: "خدمات برامجها مش موجودة", many: "خدمة برامجها مش موجودة"),
+                                broken == 1 ? "1 service whose program is missing" : "\(broken) services whose programs are missing")
     }
 
     private var hero: some View {
@@ -100,7 +141,7 @@ struct SmartScanView: View {
             Text(AppLanguage.localized(evidence.message)).font(.callout).foregroundStyle(Theme.secondaryText)
             HStack(spacing: 12) {
                 Button {
-                    Task { await model.scanJunk(); refreshDisk() }
+                    Task { await model.smartScan(); refreshDisk() }
                 } label: {
                     Label(model.isScanningJunk ? AppLanguage.text("الفحص شغّال", "Scanning") : (model.junkScanned ? AppLanguage.text("افحص من جديد", "Scan again") : AppLanguage.text("ابدأ الفحص", "Start scan")),
                           systemImage: "magnifyingglass")
@@ -129,6 +170,8 @@ private struct SummaryCard: View {
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Offsets do not follow the reading direction by themselves.
+    private var forward: CGFloat { AppLanguage.english ? 1 : -1 }
 
     var body: some View {
         Button(action: action) {
@@ -144,8 +187,8 @@ private struct SummaryCard: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Theme.accent.opacity(hovered ? 0.24 : 0))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(hovered ? Theme.accent.opacity(0.6) : Theme.glassEdge))
-                    .overlay(Image(systemName: "arrow.left").font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                        .offset(x: hovered && !reduceMotion ? -3 : 0))
+                    .overlay(Image(systemName: "arrow.forward").font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .offset(x: hovered && !reduceMotion ? 3 * forward : 0))
                     .frame(width: 34, height: 34)
                     .accessibilityHidden(true)
             }
@@ -155,7 +198,7 @@ private struct SummaryCard: View {
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(hovered ? Theme.accent.opacity(0.5) : Theme.glassEdge.opacity(0.55)))
             .modifier(HoverSpotlight(radius: 16))
             .contentShape(RoundedRectangle(cornerRadius: 16))
-            .offset(x: hovered && !reduceMotion ? -4 : 0)
+            .offset(x: hovered && !reduceMotion ? 4 * forward : 0)
             .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.68), value: hovered)
         }
         .buttonStyle(.plain)
@@ -246,9 +289,9 @@ struct LargeFilesView: View {
             }
             HStack(spacing: 16) {
                 Picker(AppLanguage.text("الحجم", "Size"), selection: $minMB) {
-                    ForEach(sizes, id: \.self) { Text($0 >= 1000 ? "+\($0 / 1000) GB" : "+\($0) MB").tag($0) }
+                    ForEach(sizes, id: \.self) { Text(AppLanguage.text("أكبر من ", "Over ") + (Int64($0) * 1_000_000).bytes).tag($0) }
                 }
-                .frame(width: 150).disabled(scanning)
+                .frame(width: 190).disabled(scanning)
                 Picker(AppLanguage.text("آخر استخدام", "Last used"), selection: $age) {
                     ForEach(ages, id: \.0) { Text($0.1).tag($0.0) }
                 }
@@ -322,7 +365,7 @@ struct DuplicatesView: View {
                     ForEach(roots, id: \.self) { root in
                         HStack(spacing: 6) {
                             Image(systemName: "folder.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
-                            Text(root.lastPathComponent)
+                            Text(root.lastPathComponent).ownDirection(root.lastPathComponent)
                             Button { roots.removeAll { $0 == root } } label: { Image(systemName: "xmark.circle.fill") }
                                 .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(scanning)
                                 .accessibilityLabel(AppLanguage.text("شيل مجلد \(root.lastPathComponent) من الفحص", "Remove folder \(root.lastPathComponent) from the scan"))
@@ -407,7 +450,8 @@ struct TrashView: View {
             PaneHeader(pane: .trash) {
                 Button { Task { await model.refreshTrash() } } label: { Label(AppLanguage.text("تحديث", "Refresh"), systemImage: "arrow.clockwise") }.disabled(model.trashScan.isRunning)
             }
-            ScanStatusView(scan: model.trashScan)
+            // The message below explains the missing permission and has the button for it.
+            ScanStatusView(scan: model.trashScan, compact: true)
             VStack(spacing: 18) {
                 Image(systemName: "trash.circle.fill")
                     .font(.system(size: 96))
@@ -422,12 +466,10 @@ struct TrashView: View {
                     Text(AppLanguage.text("حجم سلة المهملات دلوقتي", "Current Trash size")).foregroundStyle(.secondary)
                 } else if model.trashChecked {
                     Text(AppLanguage.text("مش قادر أقرا حجم السلة", "Could not read Trash size")).font(.title3.bold())
-                    Text(AppLanguage.text("macOS بيحمي السلة. علشان نعرض حجمها، ادّي Sweeply صلاحية Full Disk Access من System Settings ← Privacy & Security. التفريغ بيشتغل من غيرها.", "macOS protects Trash. To display its size, grant Sweeply Full Disk Access in System Settings, then Privacy & Security. Emptying Trash works without it."))
+                    Text(AppLanguage.text("نظام macOS بيحمي السلة. علشان نعرض حجمها، فعّل Sweeply في صفحة Full Disk Access من إعدادات النظام. التفريغ بيشتغل من غيرها.", "macOS protects Trash. To display its size, grant Sweeply Full Disk Access in System Settings, then Privacy & Security. Emptying Trash works without it."))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 460)
                     Button(AppLanguage.text("افتح إعدادات الخصوصية", "Open privacy settings")) {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                            NSWorkspace.shared.open(url)
-                        }
+                        DiskAccess.openSettings()
                     }
                 } else {
                     ProgressView()

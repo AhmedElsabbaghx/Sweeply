@@ -46,7 +46,7 @@ private struct RunawayCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(process.name)
+                Text(process.name).ownDirection(process.name)
                     .font(.callout.weight(.semibold))
                     .lineLimit(2).truncationMode(.middle)
                     .help(process.path ?? process.name)
@@ -76,7 +76,7 @@ private struct RunawayCard: View {
     }
 
     @ViewBuilder private var facts: some View {
-        fact(RunawayText.t("المعالج", "CPU"), "\(Int((process.share * 100).rounded()))٪")
+        fact(RunawayText.t("المعالج", "CPU"), "\(Int((process.share * 100).rounded()))%")
         fact(RunawayText.t("مشغولة من", "Busy for"), RunawayText.duration(process.duration))
         fact(RunawayText.t("وقت المعالج الكلي", "Total CPU time"), RunawayText.cpuTime(process.totalCPUSeconds))
     }
@@ -140,7 +140,7 @@ struct RunawayHistoryList: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(record.name).lineLimit(1).truncationMode(.middle)
+                    Text(record.name).lineLimit(1).truncationMode(.middle).ownDirection(record.name)
                     Text(AppLanguage.localized(record.outcome.title)).foregroundStyle(.secondary).lineLimit(1)
                     if record.automatic {
                         Text(RunawayText.t("تلقائي", "Auto")).font(.caption2).foregroundStyle(.secondary)
@@ -167,9 +167,9 @@ struct RunawayPanelRow: View {
         if let first = monitor.processes.first {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(RunawayText.t("عملية عالقة: \(first.name)", "Stuck process: \(first.name)"))
+                    Text(RunawayText.t("عملية عالقة: \(AppLanguage.isolated(first.name))", "Stuck process: \(first.name)"))
                         .font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    Text(AppLanguage.text("\(Int((first.share * 100).rounded()))٪ · ", "\(Int((first.share * 100).rounded()))% · ") + RunawayText.duration(first.duration))
+                    Text(AppLanguage.text("\(Int((first.share * 100).rounded()))% · ", "\(Int((first.share * 100).rounded()))% · ") + RunawayText.duration(first.duration))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
@@ -211,7 +211,7 @@ struct HealthProcessStopControl: View {
 
     private var unavailableReason: String {
         if RunawayCatalog.entry(named: processName) == nil {
-            return text("العملية دي مش ضمن العمليات اللي سويبلي بيسمح بإيقافها.",
+            return text("العملية دي مش ضمن العمليات اللي Sweeply بيسمح بإيقافها.",
                         "Sweeply does not support stopping this process.")
         }
         return text("لسه مفيش قراءة بتأكد إن العملية مؤهلة للإيقاف.",

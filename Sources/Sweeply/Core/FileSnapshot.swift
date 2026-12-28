@@ -62,6 +62,9 @@ enum FileActionValidator {
         if let reason = identityReason(item) { return reason }
         if let reason = item.uninstallProof?.refusal(for: item) { return reason }
         if let reason = item.browserCacheProof?.refusal(for: item) { return reason }
+        if let owner = item.cacheOwner, let program = FolderUse.current().program(using: item.url, owner: owner) {
+            return AppLanguage.text("برنامج \(program) شغال دلوقتي وبيستخدم الملفات دي؛ اقفله وجرّب تاني.", "\(program) is running and uses these files. Quit it and try again.")
+        }
         guard let snapshot = item.snapshot else { return AppLanguage.text("تعذر التحقق من العنصر.", "Could not verify item.") }
         for child in selection where (child.duplicateProof != nil || child.uninstallProof != nil || child.browserCacheProof != nil) && child.url != item.url && covers(item.url, child.url) && !covers(child.url, item.url) {
             if let reason = Self.reason(child, selection: selection) { return reason }

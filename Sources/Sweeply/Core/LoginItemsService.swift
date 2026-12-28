@@ -19,10 +19,13 @@ struct LaunchItem: Identifiable, Sendable {
     var owner: String?
     /// launchd's own record, which wins over the file's Disabled key.
     var disabledByLaunchd: Bool?
+    var signer: ProgramSigner?
     /// Why the only direct action is unavailable. Nil means it can go to review.
     var blockReason: String?
 
     var editable: Bool { scope == .user && blockReason == nil }
+    /// Updaters leave such files behind when they replace themselves.
+    var startsNothing: Bool { program == LoginItemsService.noProgram }
 }
 
 struct StartupFileProblem: Identifiable, Sendable {
@@ -50,6 +53,7 @@ enum LoginItemsService {
     typealias Runner = @Sendable ([String]) -> LaunchctlResult?
     static let maxPlistBytes = 1024 * 1024
     static let maxFilesPerFolder = 2000
+    static let noProgram = "—"
 
     static func list(context: ScanContext = ScanContext(), roots: [(URL, LaunchItem.Scope)]? = nil) -> [LaunchItem] {
         inspect(context: context, roots: roots, runner: { _ in LaunchctlResult(status: 0, output: "") }).items
@@ -119,7 +123,7 @@ enum LoginItemsService {
         let program = dict["Program"] as? String
             ?? (dict["ProgramArguments"] as? [String])?.first
             ?? dict["BundleProgram"] as? String
-            ?? "—"
+            ?? noProgram
         var triggers: [String] = []
         if dict["StartInterval"] != nil || dict["StartCalendarInterval"] != nil { triggers.append(AppLanguage.text("بمواعيد", "On schedule")) }
         if dict["WatchPaths"] != nil || dict["QueueDirectories"] != nil { triggers.append(AppLanguage.text("لما ملف يتغير", "On file changes")) }
@@ -140,6 +144,7 @@ enum LoginItemsService {
             programState: programState(program),
             owner: owner(program: program, dict: dict),
             disabledByLaunchd: override,
+            signer: ProgramSigner.read(program),
             blockReason: reason)
     }
 
@@ -191,7 +196,7 @@ enum LoginItemsService {
         guard let check = runner(["print", domain + "/" + label]) else {
             return AppLanguage.text("مقدرناش نتأكد إن \(label) وقف؛ ممكن يفضل شغال لحد تسجيل الخروج.", "Could not confirm \(label) stopped. It may remain active until logout.")
         }
-        return check.status == 0 ? AppLanguage.text("\(label) لسه شغال بعد أمر الإيقاف؛ ممكن يفضل شغال لحد تسجيل الخروج.", "\(label) remains active after the stop command. It may persist until logout.") : nil
+        return check.status == 0 ? AppLanguage.text("خدمة \(label) لسه شغالة بعد أمر الإيقاف؛ ممكن تفضل شغالة لحد تسجيل الخروج.", "\(label) remains active after the stop command. It may persist until logout.") : nil
     }
 
     /// Bounded, so a stuck launchctl cannot hold a scan or a move forever.

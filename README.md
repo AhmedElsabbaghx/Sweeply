@@ -6,6 +6,8 @@ A native macOS utility that shows what is using your disk, cleans it up only aft
 
 <p align="center"><img src="docs/images/smart-scan.png" width="820" alt="Smart Scan screen"></p>
 
+<p align="center"><img src="docs/images/system-junk.png" width="820" alt="System Junk screen with sizes per category"></p>
+
 <p align="center">
   <img src="docs/images/panel-dark.png" width="260" alt="Menu bar panel in English, dark">
   <img src="docs/images/panel-alerts.png" width="260" alt="Menu bar panel with device alerts">
@@ -14,10 +16,13 @@ A native macOS utility that shows what is using your disk, cleans it up only aft
 
 ## What it does
 
-- **Clean up**: system junk, browser caches per profile, Premiere media cache, large and old files, and duplicates compared by content.
+- **Smart Scan**: one scan that sizes the junk and also checks protection settings, unused apps, startup services and the Trash.
+- **Clean up**: app and developer caches, logs, Xcode device files, leftovers of AI tools, browser caches per profile, Premiere media cache, large and old files, and duplicates compared by content.
+- **Maintenance and security**: shows whether macOS protections such as disk encryption and the firewall are on, and runs repairs like clearing the DNS cache or rebuilding the Spotlight index when you ask.
 - **Space map**: open the disk folder by folder, as a map or a list.
-- **Uninstall apps**: finds the files that belong to an app and leaves shared or unverified ones alone.
-- **Menu bar panel**: processor, memory, disk, battery, uptime and fans, with alerts when the Mac runs hot, short of memory or low on space.
+- **Uninstall apps**: finds the files that belong to an app and leaves shared or unverified ones alone. Sorts by size or last use, and lists apps not opened for six months.
+- **Startup items**: what starts with the Mac, who signed it, and services whose program is gone.
+- **Menu bar panel**: processor, memory, disk, network speed, battery, uptime and fans, with alerts when the Mac runs hot, short of memory or low on space.
 - **Fan control**: optional, through a small helper you install yourself. It returns the fans to macOS when the Mac gets hot or the app goes quiet.
 - **Slowdown measurements**: short before-and-after captures of processor, memory pressure and heat.
 - **History**: every cleanup is recorded, and files can be put back from the Trash.
@@ -39,7 +44,7 @@ Sweeply has no analytics and makes no network requests.
 | State | Processor, share of one core |
 | --- | --- |
 | Panel closed | under 1% |
-| Panel open | about 2% (about 13% before 0.18) |
+| Panel open | 2 to 5%, depending on what else is running (about 13% before 0.18) |
 
 Measured on an Apple silicon MacBook Pro. Live readings stop whenever their window cannot be seen.
 
@@ -74,8 +79,8 @@ The app is signed locally and not notarized by Apple. If you download a built co
 | `Sources/Sweeply/Views` | SwiftUI screens and the menu bar panel |
 | `Sources/Sweeply/App` | app lifecycle and navigation |
 | `Sources/FanCore`, `Sources/SweeplyFanHelper` | fan readings and the optional helper |
-| `Tests`, `Scripts/checks` | 26 check suites, plus opt-in native and long-run trials |
+| `Tests`, `Scripts/checks` | 28 check suites, plus opt-in native and long-run trials |
 
 ## Limits
 
-Sweeply is not an antivirus, and the troubleshooting assistant uses fixed local rules, not an AI model. Some folders can only be read after you grant Full Disk Access. Without it, results are marked as partial.
+Sweeply is not an antivirus, does not update other apps, and does not look for similar photos. The troubleshooting assistant uses fixed local rules, not an AI model. Some folders can only be read after you grant Full Disk Access. Without it, results are marked as partial.

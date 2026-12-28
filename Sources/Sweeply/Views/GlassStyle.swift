@@ -263,7 +263,7 @@ struct ScanCapsule: View {
             withAnimation(.easeInOut(duration: 6).repeatForever(autoreverses: true)) { drift = true }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(count.map { AppLanguage.text("الفحص شغّال، اتراجع \($0) عنصر", "Scanning, \($0) items inspected") } ?? AppLanguage.text("الشغل جاري", "Working"))
+        .accessibilityLabel(count.map { AppLanguage.text("الفحص شغّال، اتراجع ", "Scanning, inspected ") + AppLanguage.items($0) } ?? AppLanguage.text("الشغل جاري", "Working"))
     }
 }
 
@@ -276,7 +276,7 @@ struct GlassSidebar: View {
     @State private var hoveredPane: Pane?
 
     private let sections: [(String, [Pane])] = [
-        (AppLanguage.text("نظرة عامة", "Overview"), [.smart, .advisor, .monitor, .history]),
+        (AppLanguage.text("نظرة عامة", "Overview"), [.smart, .advisor, .care, .monitor, .history]),
         (AppLanguage.text("تنظيف", "Cleanup"), [.junk, .browserCache, .premiereCache, .large, .duplicates]),
         (AppLanguage.text("المساحة والتطبيقات", "Storage and Apps"), [.spaceLens, .trash, .uninstaller, .login])
     ]
@@ -318,7 +318,7 @@ struct GlassSidebar: View {
             LogoMark(size: 32).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Sweeply").font(.headline)
-                Text(AppLanguage.text("ماكك نضيف وخفيف", "Keep your Mac clean and light")).font(.caption).foregroundStyle(.secondary)
+                Text(AppLanguage.text("ماكك نضيف وخفيف", "A clean, light Mac")).font(.caption).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             Spacer()
@@ -351,7 +351,7 @@ struct GlassSidebar: View {
             .foregroundStyle(isOn || lit ? Color.primary : Theme.secondaryText)
             .offset(x: lit && !isOn && !reduceMotion ? -4 : 0)
             .padding(.horizontal, 7)
-            .frame(height: 40)
+            .frame(height: 37)
             .background {
                 if isOn {
                     Capsule().fill(Theme.glassFill)

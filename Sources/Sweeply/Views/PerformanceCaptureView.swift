@@ -33,7 +33,7 @@ struct PerformanceCaptureView: View {
                 if capture.running {
                     Button(AppLanguage.text("إلغاء القياس", "Cancel measurement")) { capture.cancel() }
                 } else {
-                    Button(AppLanguage.text("ابدأ قياس \(capture.selectedWindow.title)", "Start \(capture.selectedWindow.title) measurement")) { capture.start() }
+                    Button(AppLanguage.text("ابدأ قياس \(capture.selectedWindow.title)", "Start \(capture.selectedWindow.rawValue)-second measurement")) { capture.start() }
                 }
             }
             if capture.running {
@@ -69,7 +69,7 @@ struct PerformanceCaptureView: View {
                 }
                 Text(report.summary).font(.callout)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), alignment: .leading)], alignment: .leading, spacing: 6) {
-                    Text(AppLanguage.text("متوسط المعالج: \(report.isSufficient ? report.averageCPU.map { String(Int(($0 * 100).rounded())) + "٪" } ?? "غير متاح" : "غير متاح")", "Average CPU: \(report.isSufficient ? report.averageCPU.map { String(Int(($0 * 100).rounded())) + "٪" } ?? "غير متاح" : "غير متاح")"))
+                    Text(AppLanguage.text("متوسط المعالج: \(report.isSufficient ? report.averageCPU.map { String(Int(($0 * 100).rounded())) + "%" } ?? "غير متاح" : "غير متاح")", "Average CPU: \(report.isSufficient ? report.averageCPU.map { String(Int(($0 * 100).rounded())) + "%" } ?? "not available" : "not available")"))
                     Text(AppLanguage.text("التبديل: \(bytes(report.samples.last?.swapBytes))", "Swap: \(bytes(report.samples.last?.swapBytes))"))
                     Text(AppLanguage.text("المضغوط: \(bytes(report.samples.last?.compressedBytes))", "Compressed: \(bytes(report.samples.last?.compressedBytes))"))
                 }.font(.caption).monospacedDigit()

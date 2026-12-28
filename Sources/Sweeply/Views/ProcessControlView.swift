@@ -12,7 +12,7 @@ struct ProcessControlView: View {
                 HStack { title; Spacer(); tools }
                 VStack(alignment: .leading) { title; tools }
             }
-            Text(AppLanguage.text("القراءات بتتحدّث بعد ما توقف التمرير. نسبة 100٪ تعادل نواة منطقية واحدة؛ النسبة ممكن تعدّيها مع استخدام أكتر من نواة. ارتفاع الاستهلاك لوحده مش دليل إن العملية غير مهمة.", "Readings update when scrolling stops. 100% equals one logical CPU core. Usage may exceed it across multiple cores. High usage alone does not show that a process is unnecessary."))
+            Text(AppLanguage.text("القراءات بتتحدّث بعد ما توقف التمرير. نسبة 100% تعادل نواة منطقية واحدة؛ النسبة ممكن تعدّيها مع استخدام أكتر من نواة. ارتفاع الاستهلاك لوحده مش دليل إن العملية غير مهمة.", "Readings update when scrolling stops. 100% equals one logical CPU core. Usage may exceed it across multiple cores. High usage alone does not show that a process is unnecessary."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let error = monitor.processError {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Theme.warningText)
@@ -59,14 +59,14 @@ struct ProcessControlView: View {
     }
     private func identity(_ row: ManagedProcessRow, _ advice: ProcessGuidance?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(row.name).font(.callout.weight(.semibold)).lineLimit(2).help(row.name)
+            Text(row.name).font(.callout.weight(.semibold)).lineLimit(2).help(row.name).ownDirection(row.name)
             Text(AppLanguage.text("رقم العملية: \(row.usage.id) · ", "Process ID: \(row.usage.id) · ") + (advice?.badge ?? AppLanguage.text("الهوية غير مؤكدة", "Identity unverified")))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
     private func metrics(_ row: ManagedProcessRow) -> some View {
         VStack(alignment: .trailing, spacing: 3) {
-            Text(String(format: AppLanguage.text("المعالج: %.1f٪", "CPU: %.1f%"), row.usage.cpu)).monospacedDigit()
+            Text(String(format: AppLanguage.text("المعالج: %.1f%%", "CPU: %.1f%%"), row.usage.cpu)).monospacedDigit()
             Text(AppLanguage.text("الذاكرة: ", "Memory: ") + row.usage.memory.bytes).font(.caption).foregroundStyle(.secondary).monospacedDigit()
         }.fixedSize(horizontal: true, vertical: false)
     }
@@ -90,7 +90,7 @@ struct ProcessControlDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(row.name).font(.title3.bold()).textSelection(.enabled)
+            Text(row.name).font(.title3.bold()).textSelection(.enabled).ownDirection(row.name)
             Text(AppLanguage.text("رقم العملية: \(row.usage.id)", "Process ID: \(row.usage.id)")).font(.callout).monospacedDigit()
             if let p = row.snapshot {
                 Text(advice?.badge ?? AppLanguage.text("راجع العملية", "Review process")).font(.headline)
@@ -100,7 +100,7 @@ struct ProcessControlDetail: View {
                 Text(AppLanguage.text("المسار الفعلي", "Executable path")).font(.caption).foregroundStyle(.secondary)
                 Text(p.path).font(.caption).textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(AppLanguage.text("العملية الأب: \(p.parentName ?? "غير معروفة") — رقم \(p.parentPID)", "Parent process: \(p.parentName ?? "غير معروفة") — process ID \(p.parentPID)"))
+                Text(AppLanguage.text("العملية الأب: \(p.parentName.map(AppLanguage.isolated) ?? "غير معروفة") — رقم \(p.parentPID)", "Parent process: \(p.parentName ?? "unknown") — process ID \(p.parentPID)"))
                     .font(.caption).textSelection(.enabled)
                 Text(p.uid == getuid() ? AppLanguage.text("المالك: حسابك", "Owner: your account") : AppLanguage.text("المالك: النظام أو مستخدم آخر", "Owner: system or another user")).font(.caption)
             } else { Text(AppLanguage.text("مقدرناش نقرأ هوية كاملة للعملية؛ حدّث القائمة قبل أي طلب إغلاق.", "Could not read a complete process identity. Refresh before requesting a quit.")) }
@@ -133,7 +133,7 @@ struct ProcessControlDetail: View {
             }
             Button(AppLanguage.text("إلغاء", "Cancel"), role: .cancel) {}
         } message: {
-            Text(AppLanguage.text("\(row.name) — رقم \(row.usage.id)\n", "\(row.name) — process ID \(row.usage.id)\n") + (advice?.impact ?? AppLanguage.text("الإغلاق ممكن يقطع شغل جاري.", "Quitting may interrupt work in progress.")) + AppLanguage.text("\nهنعيد التحقق من الهوية قبل طلب عادي واحد. مفيش إغلاق بالقوة أو إغلاق لمجموعة عمليات.", "\nIdentity is checked again before one normal quit request. No forced quit or process-group quit is sent."))
+            Text(AppLanguage.text("العملية \(AppLanguage.isolated(row.name))، رقم \(row.usage.id)\n", "\(row.name) — process ID \(row.usage.id)\n") + (advice?.impact ?? AppLanguage.text("الإغلاق ممكن يقطع شغل جاري.", "Quitting may interrupt work in progress.")) + AppLanguage.text("\nهنعيد التحقق من الهوية قبل طلب عادي واحد. مفيش إغلاق بالقوة أو إغلاق لمجموعة عمليات.", "\nIdentity is checked again before one normal quit request. No forced quit or process-group quit is sent."))
         }
     }
 }

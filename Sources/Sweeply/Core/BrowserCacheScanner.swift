@@ -466,7 +466,7 @@ enum BrowserCacheScanner {
             if context.exclusions.excludes(target) { return result(.excluded) }
             // Taken before measuring, so any later replacement fails identity at the move.
             guard let snapshot = try? FileSnapshot.read(target) else { return result(.unreadable) }
-            context.setPhase(AppLanguage.text("بحسب ", "Measuring ") + browser.name + " — " + name)
+            context.setPhase(AppLanguage.text("بحسب ", "Measuring ") + browser.name + " — " + AppLanguage.isolated(name))
             let measure = measure(target)
             if context.isCancelled || measure.stopped { return result(.notMeasured, size: measure.size) }
             if measure.protectedName { return result(.unexpected, size: measure.size) }

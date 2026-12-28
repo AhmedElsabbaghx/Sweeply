@@ -20,6 +20,10 @@ enum SafetyGuard {
         "/Library/Developer/Xcode/Archives", "/Library/Developer/CoreSimulator",
         "/Library/Developer/CoreSimulator/Caches", "/Library/Application Support/MobileSync",
         "/Library/Application Support/MobileSync/Backup",
+        // Caches inside these are offered one by one; the folders also hold settings, sign-ins or chats.
+        "/Library/Developer/Xcode/iOS DeviceSupport", "/Library/Developer/Xcode/UserData", "/Library/iTunes", "/Library/pnpm",
+        "/.cache", "/.config", "/.local", "/.claude", "/.codex", "/.gemini", "/.cursor", "/.ollama", "/.lmstudio",
+        "/.cargo", "/.m2", "/.android", "/.swiftpm", "/.terraform.d", "/.docker", "/go",
     ]
 
     /// Things a person would be badly hurt to lose. No screen, selection or confirmation can move these.
@@ -29,6 +33,8 @@ enum SafetyGuard {
         "/Library/Photos", "/Library/Accounts", "/Library/Calendars", "/Library/Safari", "/Library/Passes",
         "/Library/Application Support/MobileSync/Backup", "/Library/Application Support/AddressBook",
         "/Library/Developer/Xcode/Archives", "/Library/Containers/com.apple.mail",
+        // Xcode shows the files of a connected iPhone or iPad here. They are on the device, not on this Mac.
+        "/Library/Developer/CoreDevice",
     ]
     static let criticalSystemPaths = ["/Applications/XAMPP/xamppfiles/var"]
     /// Whole libraries, password stores, private keys and wallets, wherever they live.
@@ -48,7 +54,13 @@ enum SafetyGuard {
     /// Rebuildable folders where a stray name inside means nothing.
     static let rebuildableHomePaths = [
         "/Library/Caches", "/Library/Logs", "/Library/Developer/Xcode/DerivedData", "/Library/Developer/CoreSimulator/Caches",
-        "/.npm", "/.cache", "/.gradle", "/.cocoapods", "/.pnpm-store",
+        "/.npm", "/.cache", "/.gradle", "/.cocoapods", "/.pnpm-store", "/Library/pnpm/store", "/.bun/install/cache",
+        "/.cargo/registry", "/go/pkg/mod/cache", "/.nuget/packages", "/.composer/cache", "/.pub-cache/hosted", "/.ivy2/cache", "/.m2/repository",
+        "/.android/cache", "/.electron-gyp", "/.node-gyp", "/.swiftpm/cache", "/.terraform.d/plugin-cache", "/.hex/packages",
+        "/.codex/cache", "/.codex/.tmp", "/.codex/log", "/.claude/cache", "/.claude/debug", "/.claude/telemetry",
+        "/Library/Developer/Xcode/iOS DeviceSupport", "/Library/Developer/Xcode/watchOS DeviceSupport", "/Library/Developer/Xcode/tvOS DeviceSupport",
+        "/Library/Developer/Xcode/visionOS DeviceSupport", "/Library/Developer/Xcode/macOS DeviceSupport",
+        "/Library/Developer/Xcode/UserData/Previews", "/Library/Developer/Xcode/DocumentationCache", "/Library/Developer/Xcode/iOS Device Logs",
     ]
     static let insideCheckLimit = 200_000
 
@@ -128,7 +140,7 @@ enum SafetyGuard {
             return AppLanguage.text("الـ Keychain محمي", "Keychain is protected")
         }
         let history = home + "/Library/Application Support/Sweeply"
-        if path == history || path.hasPrefix(history + "/") { return AppLanguage.text("سجل سويبلي وبيانات الاسترجاع محمية", "Sweeply history and recovery data are protected") }
+        if path == history || path.hasPrefix(history + "/") { return AppLanguage.text("سجل Sweeply وبيانات الاسترجاع محمية", "Sweeply history and recovery data are protected") }
         // Apple's own app data (Mail, Notes, Photos…) stays untouched; only caches and Mail downloads inside it are allowed.
         for dataDir in ["/Library/Containers/", "/Library/Group Containers/", "/Library/Application Support/", "/Library/Preferences/"] {
             let root = home + dataDir

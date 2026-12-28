@@ -4,14 +4,52 @@ import Foundation
 enum AppLanguage {
     static let preferenceKey = "runawayLanguage"
     static var english: Bool { UserDefaults.standard.string(forKey: preferenceKey) == "en" }
-    static var locale: Locale { Locale(identifier: english ? "en_US" : "ar_EG") }
+    static var locale: Locale { Locale(identifier: english ? "en_US" : "ar_EG@numbers=latn") }
 
     static func text(_ arabic: @autoclosure () -> String, _ english: @autoclosure () -> String) -> String {
         Self.english ? english() : arabic()
     }
 
-    /// Digits in the app's language, so one screen never mixes ٦ and 6.
+    /// Arabic uses the digits found in file names, sizes and versions, so one screen never mixes ٦ and 6.
     static func number(_ value: Int) -> String { value.formatted(.number.locale(locale)) }
+
+    /// A name inside an Arabic sentence keeps its own direction. Without this "_cacache" reads "cacache_".
+    static func isolated(_ name: String) -> String { "\u{2068}" + name + "\u{2069}" }
+
+    /// The direction of a name shown on its own, taken from its first letter.
+    static func readsRightToLeft(_ name: String) -> Bool {
+        guard let letter = name.unicodeScalars.first(where: \.properties.isAlphabetic) else { return false }
+        return (0x0590...0x08FF).contains(letter.value) || (0xFB1D...0xFEFC).contains(letter.value)
+    }
+
+    /// Arabic nouns change with the number: one, two, three to ten, then the rest. 103 follows 3.
+    static func counted(_ count: Int, one: String, two: String, few: String, many: String) -> String {
+        switch count {
+        case 1: one
+        case 2: two
+        default: number(count) + " " + ((3...10).contains(count % 100) ? few : many)
+        }
+    }
+
+    /// One word for one, another for the rest, as English needs.
+    static func plural(_ count: Int, _ one: String, _ many: String) -> String { number(count) + " " + (count == 1 ? one : many) }
+
+    static func items(_ count: Int) -> String {
+        text(counted(count, one: "عنصر واحد", two: "عنصرين", few: "عناصر", many: "عنصر"), plural(count, "item", "items"))
+    }
+
+    /// A length of time in whole minutes, hours or days.
+    static func duration(minutes: Int) -> String {
+        guard minutes > 0 else { return text("أقل من دقيقة", "under a minute") }
+        if minutes < 60 { return text(counted(minutes, one: "دقيقة", two: "دقيقتين", few: "دقايق", many: "دقيقة"), "\(minutes) min") }
+        if minutes < 48 * 60 {
+            let hours = minutes / 60, rest = minutes % 60
+            let whole = text(counted(hours, one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة"), "\(hours) h")
+            return rest == 0 ? whole : whole + text(" و", " ") + duration(minutes: rest)
+        }
+        let days = minutes / 1440
+        return text(counted(days, one: "يوم", two: "يومين", few: "أيام", many: "يوم"), plural(days, "day", "days"))
+    }
 
     static func date(_ date: Date) -> String {
         date.formatted(.dateTime.year().month().day().hour().minute().locale(locale))

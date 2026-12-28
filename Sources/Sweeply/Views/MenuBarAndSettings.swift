@@ -42,6 +42,10 @@ struct MenuBarView: View {
                 }
             }
             .panelReveal(1)
+            NetworkRow(speed: monitor.network, compact: true)
+                .padding(.horizontal, 12).padding(.vertical, 9)
+                .glass(radius: 14)
+                .panelReveal(2)
             HStack(spacing: 10) {
                 detailButton(.uptime) { PanelUptime(watcher: model.watcher) }
                 if let battery {
@@ -232,6 +236,9 @@ struct MenuBarView: View {
                 if let processName = issue.processName {
                     HealthProcessStopControl(processName: processName, monitor: watcher.runaway, english: statusEnglish)
                 }
+                if issue.kind == .cache || issue.kind == .disk {
+                    Button(AppLanguage.text("راجع الملفات", "Review files")) { open(issue.kind.pane) }
+                }
             }
         case .cpu:
             detailRow(AppLanguage.text("الاستخدام الحالي", "Current usage"), percent(monitor.cpu))
@@ -330,11 +337,19 @@ struct MenuBarView: View {
     }
 
     private func open(_ pane: Pane) {
-        model.pane = pane
-        NSApp.setActivationPolicy(.regular)
-        AppLifetime.shared.reopen()
-        NSApp.activate(ignoringOtherApps: true)
+        model.show(pane)
         MenuPanelController.shared.close()
+    }
+}
+
+extension HealthIssue.Kind {
+    /// The screen that helps with this problem.
+    var pane: Pane {
+        switch self {
+        case .cache: .junk
+        case .disk: .smart
+        case .thermal, .memory, .cpu, .fans, .heavyApp, .restart: .monitor
+        }
     }
 }
 
@@ -636,9 +651,7 @@ struct SettingsView: View {
                 Text(AppLanguage.text("اختياري. من غيره الفحص بيعدّي الأماكن المحمية ويقول إن النتيجة جزئية.", "Optional. Without it, scans skip protected locations and report partial results."))
                     .font(.caption).foregroundStyle(.secondary)
                 Button(AppLanguage.text("افتح صفحة الإذن في إعدادات النظام", "Open permission page in System Settings")) {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                        NSWorkspace.shared.open(url)
-                    }
+                    DiskAccess.openSettings()
                 }
             }
             Section(AppLanguage.text("الفحص التلقائي", "Automatic Scanning")) {
@@ -653,10 +666,10 @@ struct SettingsView: View {
                 }
                 .disabled(!autoScan)
                 Picker(AppLanguage.text("نبّهني لما توصل", "Notify when size reaches"), selection: $thresholdMB) {
-                    Text("500 MB").tag(500)
-                    Text("1 GB").tag(1000)
-                    Text("2 GB").tag(2000)
-                    Text("5 GB").tag(5000)
+                    Text(Int64(500_000_000).bytes).tag(500)
+                    Text(Int64(1_000_000_000).bytes).tag(1000)
+                    Text(Int64(2_000_000_000).bytes).tag(2000)
+                    Text(Int64(5_000_000_000).bytes).tag(5000)
                 }
                 .disabled(!autoScan)
                 Text(AppLanguage.text("الفحص التلقائي بيحسب بس. عمره ما بينقل أو يمسح حاجة لوحده، ولازم انت تراجع وتأكد.", "Automatic scans only measure. Review and confirm before any file move."))

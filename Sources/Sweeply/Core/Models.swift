@@ -14,9 +14,11 @@ struct CleanItem: Identifiable, Hashable, Sendable, Codable {
     var duplicateProof: DuplicateProof?
     var uninstallProof: UninstallProof?
     var browserCacheProof: BrowserCacheProof?
+    /// The app or tool folder this cache belongs to. Moving waits until nothing uses it.
+    var cacheOwner: String?
 
     init(url: URL, size: Int64, modified: Date? = nil, detail: String? = nil,
-         recommended: Bool = true, snapshot: FileSnapshot? = nil, captureIdentity: Bool = true, duplicateProof: DuplicateProof? = nil, uninstallProof: UninstallProof? = nil, browserCacheProof: BrowserCacheProof? = nil) {
+         recommended: Bool = true, snapshot: FileSnapshot? = nil, captureIdentity: Bool = true, duplicateProof: DuplicateProof? = nil, uninstallProof: UninstallProof? = nil, browserCacheProof: BrowserCacheProof? = nil, cacheOwner: String? = nil) {
         self.url = url
         self.size = size
         self.modified = modified
@@ -26,6 +28,7 @@ struct CleanItem: Identifiable, Hashable, Sendable, Codable {
         self.duplicateProof = duplicateProof
         self.uninstallProof = uninstallProof
         self.browserCacheProof = browserCacheProof
+        self.cacheOwner = cacheOwner
     }
 
     var name: String { url.lastPathComponent }

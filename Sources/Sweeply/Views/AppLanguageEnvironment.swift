@@ -4,6 +4,13 @@ extension AppLanguage {
     static var layoutDirection: LayoutDirection { english ? .leftToRight : .rightToLeft }
 }
 
+extension View {
+    /// For a file, app or process name shown on its own, whatever the language of the app around it.
+    func ownDirection(_ name: String) -> some View {
+        environment(\.layoutDirection, AppLanguage.readsRightToLeft(name) ? .rightToLeft : .leftToRight)
+    }
+}
+
 /// Rebuilds presentation when the language changes while preserving the shared app model.
 /// Open confirmations are dismissed so they are reviewed in the newly selected language.
 struct AppLanguageEnvironment: ViewModifier {

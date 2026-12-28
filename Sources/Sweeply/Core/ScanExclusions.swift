@@ -39,6 +39,32 @@ struct ExclusionPolicy: Codable, Sendable, Equatable {
     }
 }
 
+/// Same answers as ExclusionPolicy.excludes for entries reached without following links,
+/// without resolving every path. Each entry's canonical path is the canonical root plus its suffix.
+struct SpaceExclusionFilter: Sendable {
+    private let paths: [String]
+    private let lexicalRoot: String
+    private let canonicalRoot: String
+
+    init(policy: ExclusionPolicy, root: URL) {
+        paths = policy.paths
+        lexicalRoot = root.standardizedFileURL.path
+        canonicalRoot = root.resolvingSymlinksInPath().standardizedFileURL.path
+    }
+
+    func excludes(_ path: String) -> Bool {
+        guard !paths.isEmpty else { return false }
+        guard Self.covers(lexicalRoot, path) else { return true }
+        let suffix = path.dropFirst(lexicalRoot.count)
+        let canonical = canonicalRoot == "/" ? "/" + suffix.drop(while: { $0 == "/" }) : canonicalRoot + suffix
+        return paths.contains { Self.covers($0, path) || Self.covers($0, canonical) }
+    }
+
+    private static func covers(_ parent: String, _ child: String) -> Bool {
+        parent == child || (parent == "/" ? child.hasPrefix("/") : child.hasPrefix(parent + "/"))
+    }
+}
+
 @MainActor
 final class ScanExclusions: ObservableObject {
     static let shared = ScanExclusions()

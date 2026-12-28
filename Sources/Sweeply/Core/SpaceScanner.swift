@@ -58,32 +58,6 @@ struct SpaceListing: Sendable {
     var trashableIDs: Set<String> = []
 }
 
-/// Same answers as ExclusionPolicy.excludes for entries reached without following links,
-/// without resolving every path. Each entry's canonical path is the canonical root plus its suffix.
-struct SpaceExclusionFilter: Sendable {
-    private let paths: [String]
-    private let lexicalRoot: String
-    private let canonicalRoot: String
-
-    init(policy: ExclusionPolicy, root: URL) {
-        paths = policy.paths
-        lexicalRoot = root.standardizedFileURL.path
-        canonicalRoot = root.resolvingSymlinksInPath().standardizedFileURL.path
-    }
-
-    func excludes(_ path: String) -> Bool {
-        guard !paths.isEmpty else { return false }
-        guard Self.covers(lexicalRoot, path) else { return true }
-        let suffix = path.dropFirst(lexicalRoot.count)
-        let canonical = canonicalRoot == "/" ? "/" + suffix.drop(while: { $0 == "/" }) : canonicalRoot + suffix
-        return paths.contains { Self.covers($0, path) || Self.covers($0, canonical) }
-    }
-
-    private static func covers(_ parent: String, _ child: String) -> Bool {
-        parent == child || (parent == "/" ? child.hasPrefix("/") : child.hasPrefix(parent + "/"))
-    }
-}
-
 enum SpaceScanner {
     static func scan(_ directory: URL, context: ScanContext) -> [SpaceEntry] {
         scanListing(directory, context: context).entries
@@ -174,7 +148,7 @@ enum SpaceScanner {
     private static func measureFolder(_ path: String, device: dev_t, filter: SpaceExclusionFilter,
                                       context: ScanContext, shared: SharedState) {
         let url = URL(fileURLWithPath: path)
-        context.setPhase(AppLanguage.text("بحسب حجم ", "Measuring ") + url.lastPathComponent)
+        context.setPhase(AppLanguage.text("بحسب حجم ", "Measuring ") + AppLanguage.isolated(url.lastPathComponent))
         // Identity is captured before measuring, never manufactured at button-click time.
         let identity = try? FileSnapshot.read(url)
         guard let duplicated = strdup(path) else {
@@ -344,7 +318,7 @@ enum SpaceScanner {
                 previewCount += previews.count
             }
             finishedCount += 1
-            if finishedCount % 16 == 0 { context.setPhase(AppLanguage.text("خلصنا قياس \(finishedCount) عنصر مباشر", "Measured \(finishedCount) immediate items")) }
+            if finishedCount % 16 == 0 { context.setPhase(AppLanguage.text("خلصنا قياس ", "Measured ") + AppLanguage.items(finishedCount)) }
             if kept.count >= max(limits.keptEntries * 2, 2) { trim() }
         }
 
