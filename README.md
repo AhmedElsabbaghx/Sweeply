@@ -1,49 +1,81 @@
+<p align="center"><img src="docs/images/icon.png" width="112" alt="Sweeply icon"></p>
+
 # Sweeply
 
-An Arabic-first native macOS utility for inspecting storage, reviewing cleanup candidates, managing application leftovers and investigating slowdown with local measurements.
+A native macOS utility that shows what is using your disk, cleans it up only after you review it, and keeps an eye on the Mac from the menu bar. Arabic and English, right-to-left and left-to-right, light and dark. Written in Swift and SwiftUI with no third-party dependencies.
 
-Current development version: **0.13.4**. This is a development build, not a notarized release. Feature parity or superiority against commercial cleaners has not been established.
+<p align="center"><img src="docs/images/smart-scan.png" width="820" alt="Smart Scan screen"></p>
 
-## What is implemented
+<p align="center">
+  <img src="docs/images/panel-dark.png" width="260" alt="Menu bar panel in English, dark">
+  <img src="docs/images/panel-alerts.png" width="260" alt="Menu bar panel with device alerts">
+  <img src="docs/images/panel-arabic.png" width="260" alt="Menu bar panel in Arabic, light">
+</p>
 
-- Junk, large-file and content-verified duplicate scans with progress, cancellation, explicit partial-read errors and persistent exclusions.
-- Historical scan snapshots with dates and scope; restored reports are review-only until rescanned.
-- Bounded folder-space scanning with responsive drill-in, display-only previews, Quick Look, map/list views and explicit omitted/partial measurements.
-- Conservative application-leftover matching with manual data selection and execution-time ownership checks, plus launch-agent inspection.
-- Review before moving files to macOS Trash, execution-time identity/surviving-duplicate checks, a persistent operation journal and verified non-overwriting restore where available.
-- Short local performance captures with time-weighted CPU, interval-based process usage, thermal state, swap-size changes and OS memory-pressure notifications. Missing evidence stays unknown. Before/after comparisons do not claim causal improvement.
-- A local rules-based advisor linking the user's goal to available evidence and tools.
+## What it does
 
-Moving files to Trash does not immediately reclaim their space. Emptying Trash is a separately confirmed permanent action. The advisor is not a general-purpose AI model, malware engine, network diagnostic or boot repair tool.
+- **Clean up**: system junk, browser caches per profile, Premiere media cache, large and old files, and duplicates compared by content.
+- **Space map**: open the disk folder by folder, as a map or a list.
+- **Uninstall apps**: finds the files that belong to an app and leaves shared or unverified ones alone.
+- **Menu bar panel**: processor, memory, disk, battery, uptime and fans, with alerts when the Mac runs hot, short of memory or low on space.
+- **Fan control**: optional, through a small helper you install yourself. It returns the fans to macOS when the Mac gets hot or the app goes quiet.
+- **Slowdown measurements**: short before-and-after captures of processor, memory pressure and heat.
+- **History**: every cleanup is recorded, and files can be put back from the Trash.
 
-## Build and checks
+## Safety rules
 
-Requirements: macOS 14 or later and a compatible Swift toolchain. This machine uses Command Line Tools with the macOS 26.5 SDK because the installed 27 SDK requires unavailable SwiftUI macro plugins.
+Deleting files is the risky part of an app like this, so these rules are enforced in code and covered by the checks:
+
+1. Nothing moves until you select it and confirm. Files go to the Trash, and emptying the Trash is a separate, confirmed action.
+2. Every file is checked again just before it moves. If it changed since the scan, it is refused.
+3. Removing duplicates always leaves at least one verified copy.
+4. Credentials, cloud storage, backups, photo and music libraries, mail, messages and projects with Git history are never moved.
+5. A partial or saved scan says so, and never selects files for you.
+
+Sweeply has no analytics and makes no network requests.
+
+## Light on the Mac
+
+| State | Processor, share of one core |
+| --- | --- |
+| Panel closed | under 1% |
+| Panel open | about 2% (about 13% before 0.18) |
+
+Measured on an Apple silicon MacBook Pro. Live readings stop whenever their window cannot be seen.
+
+## Build
+
+Requires macOS 14 or later and a Swift 5.10 or newer toolchain. Tested on Apple silicon only.
 
 ```sh
-./test.sh
-./build.sh
+zsh build.sh
 open build/Sweeply.app
 ```
 
-The build script selects the compatible SDK when full Xcode is not available. Build output is ad hoc signed; it is not notarized.
-
-Optional live performance checks only read OS counters and generate a bounded CPU workload in the test process:
+Run every check, about a minute. They use their own fixtures and never touch your files:
 
 ```sh
-SWEEPLY_TEST_LIVE_PERFORMANCE=1 ./test.sh
+zsh test.sh
 ```
 
-The optional real-Trash test uses only an owned fixture and does not empty the user's Trash:
+Make a zip to share, in `output/`:
 
 ```sh
-SWEEPLY_TEST_REAL_TRASH=1 ./test.sh
+zsh Scripts/package.sh
 ```
+
+The app is signed locally and not notarized by Apple. If you download a built copy, macOS blocks the first launch: open System Settings, then Privacy & Security, and choose Open Anyway.
 
 ## Project layout
 
-- `Sources/Sweeply/Core`: scanners, safety, execution/restore, monitoring and diagnosis.
-- `Sources/Sweeply/Views`: SwiftUI screens and controls.
-- `Sources/Sweeply/App`: app lifecycle, shared model and navigation.
-- `Resources` and `Scripts`: bundle metadata and icon generation.
-- `Tests/SweeplyChecks`: standalone regression and optional live checks.
+| Path | Contents |
+| --- | --- |
+| `Sources/Sweeply/Core` | scanning, safety checks, moving and restoring, monitoring |
+| `Sources/Sweeply/Views` | SwiftUI screens and the menu bar panel |
+| `Sources/Sweeply/App` | app lifecycle and navigation |
+| `Sources/FanCore`, `Sources/SweeplyFanHelper` | fan readings and the optional helper |
+| `Tests`, `Scripts/checks` | 26 check suites, plus opt-in native and long-run trials |
+
+## Limits
+
+Sweeply is not an antivirus, and the troubleshooting assistant uses fixed local rules, not an AI model. Some folders can only be read after you grant Full Disk Access. Without it, results are marked as partial.

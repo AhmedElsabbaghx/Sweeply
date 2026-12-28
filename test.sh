@@ -1,99 +1,42 @@
 #!/bin/zsh
+# The whole regression suite: core safety checks here, then every suite in Scripts/checks side by side.
+# Checks work on their own fixtures. Nothing here empties the Trash or moves user files.
 set -euo pipefail
 cd "$(dirname "$0")"
-export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}"
+source Scripts/sdk.sh
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/check-module-cache"
+run_suite() {
+  if [[ $1 == core ]]; then .build/checks/safety-checks; else zsh Scripts/checks/test-$1.sh; fi > .build/check-logs/$1.log 2>&1
+  local code=$?
+  if (( code == 0 )); then echo "PASS $1  $(tail -1 .build/check-logs/$1.log)"
+  else echo "FAIL $1  see .build/check-logs/$1.log"; grep -E "^FAIL|error:" .build/check-logs/$1.log | head -5; fi
+  return $code
+}
+if [[ "${1:-}" == "--suite" ]]; then set +e; run_suite $2; exit $?; fi
+
+logs=.build/check-logs
+rm -rf $logs && mkdir -p $logs
+
+# The other suites read their source list from this command.
 mkdir -p .build/checks
 swiftc Sources/Sweeply/Core/AppLanguage.swift -sdk "$SDKROOT" -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
   Sources/Sweeply/Core/AdminTrash.swift Sources/Sweeply/Core/BrowserFileIO.swift Sources/Sweeply/Core/PremiereCacheScanner.swift Sources/Sweeply/Core/BrowserCacheScanner.swift Sources/Sweeply/Core/LoginItemsService.swift Sources/Sweeply/Core/SpaceScanner.swift Sources/Sweeply/Core/UninstallOwnership.swift Sources/Sweeply/Core/AppUninstaller.swift Sources/Sweeply/Core/AppRemovalPlan.swift Sources/Sweeply/Core/SystemServiceCapability.swift Sources/Sweeply/Core/ScanExclusions.swift Sources/Sweeply/Core/ScanCache.swift Sources/Sweeply/Core/PerformanceMemoryPressure.swift Sources/Sweeply/Core/PerformanceProcesses.swift Sources/Sweeply/Core/PerformanceCapture.swift Sources/Sweeply/Core/PerformanceEvidence.swift Sources/Sweeply/Core/FileSnapshot.swift Sources/Sweeply/Core/OperationJournal.swift Sources/Sweeply/Core/SessionRestore.swift Sources/Sweeply/Core/DiagnosisEngine.swift Sources/Sweeply/Core/TrashService.swift \
   Sources/Sweeply/Core/ScanSession.swift Sources/Sweeply/Core/FS.swift Sources/Sweeply/Core/Models.swift \
   Sources/Sweeply/Core/SafetyGuard.swift Sources/Sweeply/Core/Scanners.swift \
   Tests/SweeplyChecks/main.swift -o .build/checks/safety-checks
-.build/checks/safety-checks
 
-# Keep the independent map geometry checks in the standard validation path.
-zsh test-space-map.sh
-
-# Engine safety, bounded work and display-only cache regressions.
+suites=(space-map space-engine performance-capture browser-startup browser-io browser-review-ui visual-foundation
+  fan-health advisor-ui trash-result-presentation recovery checklist-expansion finder-fallback admin-trash
+  runaway-processes cache-health app-lifetime manual-processes trash-confirmation uninstall-services
+  system-service-capability hosts-comparison cleanup-sessions session-restore app-language)
 if [[ "${SWEEPLY_TEST_PRESERVE_PERMISSIONS:-0}" == "1" ]]; then
-  echo "SKIP Space engine suite: contains permission-changing fixtures (65 checks)."
-else
-  zsh test-space-engine.sh
+  echo "SKIP space-engine, browser-startup, browser-io: they change permissions on their own fixtures."
+  suites=(${suites:#(space-engine|browser-startup|browser-io)})
 fi
 
-# Performance capture windows, including cancel and restart.
-zsh test-performance-capture.sh
-
-# Browser cache discovery and startup items.
-if [[ "${SWEEPLY_TEST_PRESERVE_PERMISSIONS:-0}" == "1" ]]; then
-  echo "SKIP Browser/startup suite: contains permission-changing fixtures (145 checks)."
+# A few at a time: every suite compiles its own sources.
+if print -l core $suites | xargs -P ${SWEEPLY_TEST_JOBS:-4} -n 1 zsh test.sh --suite; then
+  echo "All $(( ${#suites} + 1 )) suites passed."
 else
-  zsh test-browser-startup.sh
+  echo "Some suites failed."; exit 1
 fi
-
-# Anchored browser metadata I/O, bounds, cancellation and replacement races.
-if [[ "${SWEEPLY_TEST_PRESERVE_PERMISSIONS:-0}" == "1" ]]; then
-  echo "SKIP Browser I/O suite: contains permission-changing fixtures (33 checks)."
-else
-  zsh test-browser-io.sh
-fi
-
-# Browser review presentation and selection rules.
-zsh test-browser-review-ui.sh
-
-# Adaptive palette contrast and dashboard evidence states.
-zsh test-visual-foundation.sh
-
-# Fan command limits and health alert rules.
-zsh test-fan-health.sh
-
-# Advisor presentation rules.
-zsh test-advisor-ui.sh
-
-# Accurate success, partial, refusal and permission-pending result titles.
-zsh test-trash-result-presentation.sh
-
-# Bounded killed-subprocess/restart recovery with fixture write confinement; no real Trash.
-zsh test-recovery.sh
-
-# Independent duplicate-group disclosure and stable refreshed group identity.
-zsh test-checklist-expansion.sh
-
-# External Finder replies can fail after the filesystem action.
-zsh test-finder-fallback.sh
-
-# One-shot administrator transfer: fixture-only exclusive rename and negative gates.
-zsh test-admin-trash.sh
-
-# Background process detection and stop gates; the real burner trial stays explicitly opt-in.
-zsh test-runaway-processes.sh
-
-# Fresh post-cleanup cache health evidence and stale-read ordering.
-zsh test-cache-health.sh
-
-# Resident app lifetime and explicit/system quit authorization.
-zsh test-app-lifetime.sh
-
-# Manual own-process identity, classification, action and outcome checks.
-zsh test-manual-processes.sh
-
-# Confirm actual Trash identity before reporting success or enabling History restore.
-zsh test-trash-confirmation.sh
-
-# Ownership-proven application services and fail-closed removal. Fixtures only.
-zsh test-uninstall-services.sh
-
-# Narrow root-owned third-party daemon capability; no real root actions.
-zsh test-system-service-capability.sh
-
-# Read-only comparison of synthetic hosts snapshots.
-zsh test-hosts-comparison.sh
-
-# Persistent per-operation summaries; isolated file moves and journal fixtures only.
-zsh test-cleanup-sessions.sh
-
-# Whole-session restore review, checkpoints, cancellation and partial outcomes. Fixtures only.
-zsh test-session-restore.sh
-
-# App-wide language switching and retained-message interpolation.
-zsh test-app-language.sh
