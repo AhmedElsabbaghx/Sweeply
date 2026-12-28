@@ -3,21 +3,12 @@ import AppKit
 
 // MARK: - Menu bar panel
 
-struct MenuBarLabel: View {
-    @ObservedObject var watcher: HealthWatcher
-    @AppStorage(RunawayText.languageKey) private var statusLanguage = "ar"
-
-    var body: some View {
-        Image(systemName: watcher.issues.isEmpty ? "sparkles" : "exclamationmark.triangle.fill")
-            .accessibilityLabel(watcher.issues.first?.localizedTitle(english: statusLanguage == "en") ?? "Sweeply")
-    }
-}
-
 struct MenuBarView: View {
+    static let width: CGFloat = 340
+
     @EnvironmentObject var model: AppModel
-    @StateObject private var monitor = SystemMonitor()
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
+    @ObservedObject var watcher: HealthWatcher
+    @StateObject private var monitor = SystemMonitor(diskReader: { DiskInfo.recent() })
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(RunawayText.languageKey) private var statusLanguage = "ar"
     @State private var detail: PanelDetail?
@@ -32,13 +23,11 @@ struct MenuBarView: View {
         item == .status && statusEnglish ? "Device status" : item.title
     }
 
-    private let batteryTicks = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
-
     var body: some View {
         VStack(spacing: 12) {
-            header
-            PanelIssues(watcher: model.watcher, english: statusEnglish) { showDetail(.status) }
-            RunawayPanelRow(monitor: model.watcher.runaway) { open(.monitor) }
+            header.panelReveal(0)
+            PanelIssues(watcher: watcher, english: statusEnglish) { showDetail(.status) }.panelReveal(1)
+            RunawayPanelRow(monitor: watcher.runaway) { open(.monitor) }.panelReveal(1)
             HStack(spacing: 10) {
                 detailButton(.cpu) {
                     RingTile(title: AppLanguage.text("المعالج", "CPU"), value: monitor.cpu, detail: AppLanguage.text("الحمل دلوقتي", "Current load"), tint: Pane.monitor.tint)
@@ -52,14 +41,16 @@ struct MenuBarView: View {
                              detail: AppLanguage.text("\(monitor.diskFree.bytes) فاضي", "\(monitor.diskFree.bytes) free"), tint: Pane.large.tint)
                 }
             }
+            .panelReveal(1)
             HStack(spacing: 10) {
                 detailButton(.uptime) { PanelUptime(watcher: model.watcher) }
                 if let battery {
                     detailButton(.battery) { PanelBattery(status: battery, health: batteryHealth) }
                 }
             }
-            FanTile(fans: model.fans) { showDetail(.fans) }
-            scanTile
+            .panelReveal(2)
+            FanTile(fans: model.fans) { showDetail(.fans) }.panelReveal(3)
+            scanTile.panelReveal(4)
             HStack(spacing: 8) {
                 Button(AppLanguage.text("افتح Sweeply", "Open Sweeply")) { open(.smart) }.buttonStyle(BrandButtonStyle())
                 Spacer()
@@ -67,11 +58,14 @@ struct MenuBarView: View {
                     .accessibilityLabel(AppLanguage.text("الإعدادات", "Settings")).help(AppLanguage.text("الإعدادات", "Settings"))
                 ExitSweeplyButton(compact: true)
             }
+            .panelReveal(5)
         }
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: watcher.issues.map(\.id))
         .padding(14)
-        .frame(width: 340)
+        .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .buttonStyle(GlassButtonStyle())
+        .environment(\.flatGlass, true)
         .background { GlassBackdrop().clipped() }
         .disabled(detail != nil)
         .allowsHitTesting(detail == nil)
@@ -80,7 +74,13 @@ struct MenuBarView: View {
             if let detail { detailOverlay(detail) }
         }
         .environment(\.layoutDirection, AppLanguage.layoutDirection)
-        .onReceive(batteryTicks) { _ in if panelVisible { battery = BatteryInfo.status() } }
+        .task(id: panelVisible) {
+            while panelVisible, !Task.isCancelled {
+                battery = BatteryInfo.status()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        .onChange(of: detail) { _, item in monitor.readsProcesses = item == .cpu }
         .task {
             guard battery != nil else { return }
             batteryHealth = await Task.detached(priority: .utility) { BatteryInfo.health() }.value
@@ -94,10 +94,16 @@ struct MenuBarView: View {
         guard panelVisible != visible else { return }
         panelVisible = visible
         if visible {
-            battery = BatteryInfo.status()
+            monitor.readsProcesses = detail == .cpu
             monitor.start()
             model.fans.startReading()
-            model.watcher.check()
+            // The full health check queries the disk, so it waits for the opening motion to finish.
+            Task {
+                try? await Task.sleep(for: .milliseconds(550))
+                guard panelVisible else { return }
+                watcher.check()
+                monitor.refreshNow()
+            }
         } else {
             detail = nil
             monitor.stop()
@@ -204,9 +210,9 @@ struct MenuBarView: View {
     }
 
     private var statusNeedsScrolling: Bool {
-        if model.watcher.issues.count > 1 { return true }
-        guard let name = model.watcher.issues.first?.processName else { return false }
-        return model.watcher.runaway.processes.filter { $0.name == name }.count > 1
+        if watcher.issues.count > 1 { return true }
+        guard let name = watcher.issues.first?.processName else { return false }
+        return watcher.runaway.processes.filter { $0.name == name }.count > 1
     }
 
     private func detailRows(_ item: PanelDetail) -> some View {
@@ -217,14 +223,14 @@ struct MenuBarView: View {
     @ViewBuilder private func detailContent(_ item: PanelDetail) -> some View {
         switch item {
         case .status:
-            if model.watcher.issues.isEmpty {
+            if watcher.issues.isEmpty {
                 Text(statusEnglish ? "No device alerts right now." : AppLanguage.text("متابعة الحالة مفيهاش تنبيهات دلوقتي.", "No device alerts right now.")).font(.callout)
             }
-            ForEach(model.watcher.issues) { issue in
+            ForEach(watcher.issues) { issue in
                 Text(issue.localizedTitle(english: statusEnglish)).font(.callout.weight(.semibold))
                 Text(issue.localizedDetail(english: statusEnglish)).font(.caption).foregroundStyle(.secondary)
                 if let processName = issue.processName {
-                    HealthProcessStopControl(processName: processName, monitor: model.watcher.runaway, english: statusEnglish)
+                    HealthProcessStopControl(processName: processName, monitor: watcher.runaway, english: statusEnglish)
                 }
             }
         case .cpu:
@@ -251,8 +257,8 @@ struct MenuBarView: View {
                 Text(AppLanguage.text("قراءة مساحة الديسك مش متاحة دلوقتي.", "Disk capacity reading is unavailable.")).font(.callout)
             }
         case .uptime:
-            detailRow(AppLanguage.text("مدة التشغيل", "Uptime"), HealthRules.uptimeText(days: model.watcher.uptimeDays))
-            if let issue = model.watcher.issues.first(where: { $0.kind == .restart }) {
+            detailRow(AppLanguage.text("مدة التشغيل", "Uptime"), HealthRules.uptimeText(days: watcher.uptimeDays))
+            if let issue = watcher.issues.first(where: { $0.kind == .restart }) {
                 Text(AppLanguage.localized(issue.detail)).font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(AppLanguage.text("متابعة الحالة مش مقترحة إعادة تشغيل دلوقتي.", "No restart is suggested by health watch right now.")).font(.caption).foregroundStyle(.secondary)
@@ -305,7 +311,8 @@ struct MenuBarView: View {
     private func showSettings() {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        openSettings()
+        AppLifetime.shared.openSettings()
+        MenuPanelController.shared.close()
         Task { @MainActor in
             for _ in 0..<5 {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -325,8 +332,9 @@ struct MenuBarView: View {
     private func open(_ pane: Pane) {
         model.pane = pane
         NSApp.setActivationPolicy(.regular)
-        openWindow(id: "main")
+        AppLifetime.shared.reopen()
         NSApp.activate(ignoringOtherApps: true)
+        MenuPanelController.shared.close()
     }
 }
 
@@ -412,8 +420,8 @@ private struct PanelBattery: View {
 
     private var healthLine: String {
         guard let capacity = health?.maximumCapacity else { return AppLanguage.text("الصحة مش معروفة", "Battery health unknown") }
-        if let cycles = health?.cycles { return AppLanguage.text("الصحة \(capacity)% و\(cycles) دورة", "Health \(capacity)%, \(cycles) cycles") }
-        return AppLanguage.text("الصحة \(capacity)%", "Health \(capacity)%")
+        if let cycles = health?.cycles { return AppLanguage.text("الصحة \(AppLanguage.number(capacity))% و\(AppLanguage.number(cycles)) دورة", "Health \(capacity)%, \(cycles) cycles") }
+        return AppLanguage.text("الصحة \(AppLanguage.number(capacity))%", "Health \(capacity)%")
     }
 }
 
@@ -440,29 +448,43 @@ private struct PanelIssues: View {
 
 private struct RingTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.panelRevealed) private var revealed
+    /// Nil until the panel opens, false while the gauge fills, then true.
+    @State private var settled: Bool?
     let title: String
     let value: Double
     let detail: String
     let tint: Color
 
     var body: some View {
-        let share = min(max(value, 0), 1)
+        // Whole percents, like the label, so a change nobody can see never redraws the gauge.
+        let share = (min(max(value, 0), 1) * 100).rounded() / 100
+        // Each opening draws the gauges from empty; later readings only nudge them.
+        let drawn = revealed && settled != nil ? share : 0
         VStack(spacing: 6) {
             ZStack {
                 Circle().stroke(tint.opacity(0.16), lineWidth: 6)
-                Circle().trim(from: 0, to: share)
+                Circle().trim(from: 0, to: drawn)
                     .stroke(tint.gradient, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: share)
+                    .animation(reduceMotion || !revealed ? nil : .easeOut(duration: settled == true ? 0.25 : 0.7), value: drawn)
                 Text("\(Int((share * 100).rounded()))%").font(.system(.callout, design: .rounded).weight(.semibold)).monospacedDigit()
             }
             .frame(width: 58, height: 58)
+            // Mirroring would start the gauge at the bottom and run it backwards.
+            .environment(\.layoutDirection, .leftToRight)
             Text(AppLanguage.localized(title)).font(.caption.weight(.medium))
             Text(AppLanguage.localized(detail)).font(.caption2).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10).padding(.horizontal, 4)
         .glass(radius: 14)
+        .task(id: revealed) {
+            guard revealed else { settled = nil; return }
+            settled = false
+            try? await Task.sleep(for: .seconds(1.4))
+            if !Task.isCancelled { settled = true }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(AppLanguage.text("\(Int((share * 100).rounded()))%، \(detail)", "\(Int((share * 100).rounded()))%, \(detail)"))
@@ -474,6 +496,7 @@ private struct FanTile: View {
     let showDetails: () -> Void
     @State private var manual = 50.0
     @State private var showsManual = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -484,9 +507,11 @@ private struct FanTile: View {
                     Spacer()
                     if fans.fans.isEmpty {
                         Text(AppLanguage.text("الجهاز ده من غير مراوح", "This Mac has no fans")).font(.caption).foregroundStyle(.secondary)
+                    } else if fans.fans.allSatisfy({ $0.rpm <= 0 }) {
+                        Text(AppLanguage.text("واقفة", "Stopped")).font(.caption).foregroundStyle(.secondary)
                     } else {
                         ForEach(fans.fans) { fan in
-                            Text(fan.rpm > 0 ? AppLanguage.text("\(Int(fan.rpm)) لفة", "\(Int(fan.rpm)) RPM") : AppLanguage.text("واقفة", "Stopped")).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text(fan.rpm > 0 ? AppLanguage.text("\(AppLanguage.number(Int(fan.rpm))) لفة", "\(AppLanguage.number(Int(fan.rpm))) RPM") : AppLanguage.text("واقفة", "Stopped")).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -511,7 +536,7 @@ private struct FanTile: View {
                 preset(AppLanguage.text("تلقائي", "Auto"), FanController.auto)
                 preset(AppLanguage.text("متوسط", "Mid"), 50)
                 preset(AppLanguage.text("أقصى", "Max"), 100)
-                Button(AppLanguage.text("يدوي", "Manual")) { showsManual.toggle() }
+                Button(AppLanguage.text("يدوي", "Manual")) { withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) { showsManual.toggle() } }
                     .buttonStyle(GlassButtonStyle(selected: showsManual || isCustom))
             }
             .disabled(fans.isBusy)

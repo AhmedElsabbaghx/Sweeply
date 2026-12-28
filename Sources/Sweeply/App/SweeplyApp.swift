@@ -14,34 +14,18 @@ enum SweeplyEntryPoint {
 
 struct SweeplyApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @StateObject private var model = AppModel()
-    @AppStorage(Prefs.menuBar) private var menuBarEnabled = true
+    @StateObject private var model = AppModel.shared
 
     var body: some Scene {
         Window("Sweeply", id: "main") {
             ContentView()
                 .modifier(ReopenWindowBridge(windowID: "main"))
                 .environmentObject(model)
-                .task {
-                    AutoScanner.shared.start(model: model)
-                    model.startBackgroundWork()
-                }
                 .modifier(AppLanguageEnvironment())
                 .frame(minWidth: 1000, minHeight: 660)
         }
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands { ResidentAppCommands() }
-
-        MenuBarExtra(isInserted: $menuBarEnabled) {
-            MenuBarView().environmentObject(model).modifier(AppLanguageEnvironment())
-        } label: {
-            MenuBarLabel(watcher: model.watcher)
-                .task {
-                    AutoScanner.shared.start(model: model)
-                    model.startBackgroundWork()
-                }
-        }
-        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView().environmentObject(model).modifier(AppLanguageEnvironment())
@@ -56,6 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        LoginLaunch.repairMovedApp()
+        // Neither depends on a window or the menu bar icon being shown.
+        MenuPanelController.shared.start(model: .shared)
+        AutoScanner.shared.start(model: .shared)
+        AppModel.shared.startBackgroundWork()
         guard LoginLaunch.startedInBackground else {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
@@ -99,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 @MainActor
 final class AppModel: ObservableObject {
+    static let shared = AppModel()
+
     @Published var pane: Pane? = .smart
     @Published var advisorQuery = ""
     @Published var advisorGoal: DiagnosisGoal = .general

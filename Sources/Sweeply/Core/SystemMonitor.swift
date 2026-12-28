@@ -37,6 +37,13 @@ final class SystemMonitor: ObservableObject {
     @Published private(set) var processError: String?
     @Published private(set) var processUpdatedAt: Date?
     @Published var processSort = ProcessSort.cpu { didSet { if oldValue != processSort { refreshProcessList() } } }
+    /// The process list costs a subprocess on every tick, so a view that shows only the gauges turns it off.
+    var readsProcesses = true {
+        didSet {
+            guard oldValue != readsProcesses else { return }
+            if readsProcesses { refreshProcessList() } else { processTask?.cancel(); processTask = nil; readGeneration &+= 1 }
+        }
+    }
     private var processTask: Task<Void, Never>?
     private var readGeneration: UInt64 = 0
     private var active = false
@@ -110,6 +117,12 @@ final class SystemMonitor: ObservableObject {
         if !value && active { refresh() }
     }
 
+    /// A second look shortly after opening: it completes the first processor reading, which needs two samples.
+    func refreshNow() {
+        diskReadAt = nil
+        refresh()
+    }
+
     func refresh() {
         guard active, !scrolling else { return }
         let cpuSample = cpuUsage()
@@ -134,7 +147,7 @@ final class SystemMonitor: ObservableObject {
     }
 
     private func requestProcessList() {
-        guard active, !scrolling, processTask == nil else { return }
+        guard readsProcesses, active, !scrolling, processTask == nil else { return }
         let generation = readGeneration
         let sort = processSort
         let reader = processReader

@@ -42,14 +42,7 @@ struct GlassBackdrop: View {
 extension View {
     /// A frosted card. Lists use `glassRowBackground`, which skips the material so long results stay light.
     func glass(radius: CGFloat = 18, tint: Color? = nil) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background {
-            shape.fill(.ultraThinMaterial)
-                .overlay(shape.fill(LinearGradient(colors: [Theme.glassFill, .clear], startPoint: .top, endPoint: .bottom)))
-                .overlay { if let tint { shape.fill(tint.opacity(0.06)) } }
-        }
-        .overlay(shape.strokeBorder(tint?.opacity(0.42) ?? Theme.glassEdge))
-        .modifier(HoverSpotlight(radius: radius))
+        modifier(GlassCard(radius: radius, tint: tint))
     }
 
     /// The bright inner edge of the main panel.
@@ -72,6 +65,34 @@ extension View {
 
     func glassRowBackground(selected: Bool = false) -> some View {
         modifier(GlassRow(selected: selected))
+    }
+}
+
+private struct FlatGlassKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Cards on the plain backdrop have nothing to blur. A flat fill looks the same there and spares
+    /// a live blur per card every time a gauge moves.
+    var flatGlass: Bool {
+        get { self[FlatGlassKey.self] }
+        set { self[FlatGlassKey.self] = newValue }
+    }
+}
+
+private struct GlassCard: ViewModifier {
+    let radius: CGFloat
+    let tint: Color?
+    @Environment(\.flatGlass) private var flat
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content.background {
+            shape.fill(flat ? AnyShapeStyle(Theme.glassFill) : AnyShapeStyle(.ultraThinMaterial))
+                .overlay(shape.fill(LinearGradient(colors: [Theme.glassFill, .clear], startPoint: .top, endPoint: .bottom)))
+                .overlay { if let tint { shape.fill(tint.opacity(0.06)) } }
+        }
+        .overlay(shape.strokeBorder(tint?.opacity(0.42) ?? Theme.glassEdge))
+        .modifier(HoverSpotlight(radius: radius))
     }
 }
 

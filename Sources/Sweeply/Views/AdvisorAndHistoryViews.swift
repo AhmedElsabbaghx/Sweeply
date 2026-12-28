@@ -54,7 +54,7 @@ struct AdvisorView: View {
                 Text(AppLanguage.text("إيه اللي عايز تحسّنه؟", "What would you like to improve?")).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 12) {
                     TextField(AppLanguage.text("مثال: المساحة بتخلص، أو الماك بطيء", "For example: running out of space, or a slow Mac"), text: $model.advisorQuery)
-                        .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+                        .textFieldStyle(.roundedBorder).multilineTextAlignment(AppLanguage.english ? .leading : .trailing)
                         .environment(\.layoutDirection, .leftToRight).onSubmit { analyze() }
                         .accessibilityLabel(AppLanguage.text("اوصف المشكلة", "Describe the problem"))
                     Button(AppLanguage.text("حلّل المشكلة", "Analyze problem")) { analyze() }.buttonStyle(BrandButtonStyle())

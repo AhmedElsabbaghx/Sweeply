@@ -12,6 +12,10 @@ final class AppLifetime {
     func registerReopen(_ action: @escaping @MainActor () -> Void) { reopenAction = action }
     func reopen() { reopenAction?() }
 
+    private var settingsAction: (@MainActor () -> Void)?
+    func registerSettings(_ action: @escaping @MainActor () -> Void) { settingsAction = action }
+    func openSettings() { settingsAction?() }
+
     func requestExit(terminate: @MainActor () -> Void = { NSApplication.shared.terminate(nil) }) {
         explicitExitRequested = true
         terminate()
@@ -67,8 +71,14 @@ struct ReopenWindowBridge: ViewModifier {
 
 struct ResidentAppCommands: Commands {
     @AppStorage(AppLanguage.preferenceKey) private var language = "ar"
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     var body: some Commands {
         let _ = language
+        // The menu exists even when the app starts in the background and no window ever appears,
+        // so the menu bar panel can always reach the scenes.
+        let _ = AppLifetime.shared.registerReopen { openWindow(id: "main") }
+        let _ = AppLifetime.shared.registerSettings { openSettings() }
         CommandGroup(replacing: .appTermination) {
             Button(AppLanguage.text("إخفاء Sweeply والاستمرار في الخلفية", "Hide Sweeply and continue in background")) { AppLifetime.hideToBackground() }
                 .keyboardShortcut("q", modifiers: .command)

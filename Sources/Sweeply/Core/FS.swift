@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum FS {
     static let fm = FileManager.default
@@ -64,6 +65,17 @@ enum FS {
 enum DiskInfo {
     static func current() -> (total: Int64, free: Int64) {
         let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
-        return (Int64(v?.volumeTotalCapacity ?? 0), v?.volumeAvailableCapacityForImportantUsage ?? 0)
+        let reading = (total: Int64(v?.volumeTotalCapacity ?? 0), free: v?.volumeAvailableCapacityForImportantUsage ?? 0)
+        if reading.total > 0 { last.withLock { $0 = (reading.total, reading.free, ProcessInfo.processInfo.systemUptime) } }
+        return reading
     }
+
+    /// The query above can take tens of milliseconds, long enough to stutter an animation.
+    /// The health watch already repeats it every minute, so a glance can reuse that answer.
+    static func recent(maxAge: TimeInterval = 90) -> (total: Int64, free: Int64) {
+        if let saved = last.withLock({ $0 }), ProcessInfo.processInfo.systemUptime - saved.at < maxAge { return (saved.total, saved.free) }
+        return current()
+    }
+
+    private static let last = OSAllocatedUnfairLock<(total: Int64, free: Int64, at: TimeInterval)?>(uncheckedState: nil)
 }

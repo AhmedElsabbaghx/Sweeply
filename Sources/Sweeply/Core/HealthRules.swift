@@ -122,8 +122,8 @@ enum HealthRules {
         case ..<1: return AppLanguage.text("أقل من يوم", "Less than a day")
         case 1: return AppLanguage.text("يوم", "One day")
         case 2: return AppLanguage.text("يومين", "Two days")
-        case 3...10: return AppLanguage.text("\(whole) أيام", "\(whole) days")
-        default: return AppLanguage.text("\(whole) يوم", "\(whole) days")
+        case 3...10: return AppLanguage.text("\(AppLanguage.number(whole)) أيام", "\(whole) days")
+        default: return AppLanguage.text("\(AppLanguage.number(whole)) يوم", "\(whole) days")
         }
     }
 

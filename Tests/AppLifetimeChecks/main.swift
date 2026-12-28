@@ -49,6 +49,13 @@ struct Checks {
         fresh.registerReopen { reopens += 10 }
         fresh.reopen()
         check(reopens == 11, "latest scene bridge replaces rather than duplicates the callback")
+        var settings = 0
+        fresh.openSettings()
+        fresh.registerSettings { settings += 1 }
+        fresh.openSettings()
+        check(settings == 1 && reopens == 11, "settings use their own scene action")
+        check(LoginLaunch.needsRepair(recorded: "/gone/Sweeply", exists: { _ in false }), "a login agent for a moved app is repaired")
+        check(!LoginLaunch.needsRepair(recorded: "/kept/Sweeply", exists: { _ in true }), "a login agent for an existing copy is left alone")
         let agent = LoginLaunch.agent(executable: "/owned/test/Sweeply")
         check(agent["KeepAlive"] == nil, "no keepalive daemon can respawn the app after explicit/forced exit")
         print("\(count) checks, \(failures) failures")

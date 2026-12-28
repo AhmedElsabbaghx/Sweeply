@@ -17,6 +17,18 @@ enum LoginLaunch {
         ["Label": label, "ProgramArguments": [executable, backgroundArgument], "RunAtLoad": true, "ProcessType": "Interactive"]
     }
 
+    /// Moving the app leaves the agent pointing at nothing, and it would silently stop starting with the Mac.
+    /// An agent whose app still exists is left alone, so running a second copy never takes it over.
+    static func repairMovedApp() {
+        guard let data = try? Data(contentsOf: agentURL),
+              let agent = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let recorded = (agent["ProgramArguments"] as? [String])?.first,
+              needsRepair(recorded: recorded, exists: FileManager.default.fileExists(atPath:)) else { return }
+        set(enabled: true)
+    }
+
+    static func needsRepair(recorded: String, exists: (String) -> Bool) -> Bool { !exists(recorded) }
+
     @discardableResult
     static func set(enabled: Bool) -> Bool {
         guard enabled else {

@@ -10,6 +10,9 @@ enum AppLanguage {
         Self.english ? english() : arabic()
     }
 
+    /// Digits in the app's language, so one screen never mixes ٦ and 6.
+    static func number(_ value: Int) -> String { value.formatted(.number.locale(locale)) }
+
     static func date(_ date: Date) -> String {
         date.formatted(.dateTime.year().month().day().hour().minute().locale(locale))
     }

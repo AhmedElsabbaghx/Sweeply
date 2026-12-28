@@ -108,7 +108,7 @@ check(HealthRules.heavyStreak(previous: "X", current: "X", cpu: 50).confirmed ==
 check(HealthRules.heavyStreak(previous: "kernel_task", current: "kernel_task", cpu: 300).confirmed == nil, "system process ignored")
 check(HealthRules.uptimeText(days: 0.4) == "أقل من يوم", "under a day")
 check(HealthRules.uptimeText(days: 2.2) == "يومين", "two days")
-check(HealthRules.uptimeText(days: 12) == "12 يوم", "many days")
+check(HealthRules.uptimeText(days: 12) == "١٢ يوم", "many days, in the digits of the app language")
 check(!HealthRules.shouldNotify(lastNotified: now.addingTimeInterval(-7 * 3600), now: now, kind: .restart), "restart repeats daily only")
 
 // Battery report

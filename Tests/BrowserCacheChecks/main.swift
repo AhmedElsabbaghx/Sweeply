@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 // Compiled with the Core sources by test-browser-startup.sh. Works only inside its own fixture folder,
@@ -262,7 +263,9 @@ let routeItems = run(routeHome).report.items
 let routeJournal = OperationJournal(directory: base.appendingPathComponent("RouteHistory"))
 var movedPaths: [String] = []
 let routed = TrashService.moveToTrash(routeItems, journal: routeJournal, move: { movedPaths.append($0.path); return nil })
-expect(routed.failed.count == 3 && routed.trashed.isEmpty && movedPaths.count == 3, "Selected folders reach the validated mover but unchanged sources never imply success")
+// The real route also refuses while Chrome is open on the machine running these checks.
+let chromeOpen = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == "com.google.Chrome" }
+expect(routed.failed.count == 3 && routed.trashed.isEmpty && movedPaths.count == (chromeOpen ? 0 : 3), "Selected folders reach the validated mover only with their browser closed, and unchanged sources never imply success")
 expect(routed.trashed.allSatisfy { $0.path.contains("Cache") }, "Only cache folders were handed to the mover")
 expect(fm.fileExists(atPath: routeHome.appendingPathComponent("\(support)/Google/Chrome/Default/Cookies").path), "Personal data beside them is untouched")
 

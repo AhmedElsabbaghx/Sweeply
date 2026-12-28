@@ -501,7 +501,7 @@ struct MonitorView: View {
                             }
                         }
                         .pickerStyle(.segmented)
-                        .frame(maxWidth: 380)
+                        .fixedSize()
                         Spacer(minLength: 0)
                     }
                     PerformanceCaptureView(capture: model.performance)

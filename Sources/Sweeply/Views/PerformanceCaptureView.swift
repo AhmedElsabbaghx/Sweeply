@@ -27,7 +27,7 @@ struct PerformanceCaptureView: View {
                     ForEach(PerformanceWindow.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 300)
+                .fixedSize()
                 .disabled(capture.running)
                 Spacer(minLength: 8)
                 if capture.running {
