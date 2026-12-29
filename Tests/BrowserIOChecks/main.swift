@@ -137,5 +137,7 @@ let descriptorsBefore = fdCount()
 for _ in 0..<60 { _ = read(normal); _ = read(link); _ = BrowserFileIO.enumerate(dense, home: home, budget: .init(1), context: .init(), visit: { _ in }) }
 expect(fdCount() <= descriptorsBefore + 1, "Repeated success and early failure close all descriptors")
 
+// exit() skips the defer above.
+try? fm.removeItem(at: home)
 print("\(checks) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

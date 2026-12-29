@@ -7,6 +7,11 @@ import Foundation
 enum AppLanguage {
     static let preferenceKey = "runawayLanguage"
     static var english: Bool { UserDefaults.standard.string(forKey: preferenceKey) == "en" }
+    /// Until someone picks a language in Settings, the app follows the Mac: Arabic where Arabic comes first, English everywhere else.
+    static func forMac(_ preferred: [String] = Locale.preferredLanguages) -> String {
+        guard let first = preferred.first, Locale(identifier: first).language.languageCode?.identifier == "ar" else { return "en" }
+        return "ar"
+    }
     static var locale: Locale { Locale(identifier: english ? "en_US" : "ar_EG@numbers=latn") }
 
     static func text(_ arabic: @autoclosure () -> String, _ english: @autoclosure () -> String) -> String {

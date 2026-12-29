@@ -2,7 +2,7 @@
 
 # Sweeply
 
-A native macOS utility that shows what is using your disk, cleans it up only after you review it, and keeps an eye on the Mac from the menu bar. Arabic and English, right-to-left and left-to-right, light and dark. Written in Swift and SwiftUI with no third-party dependencies.
+A native macOS utility that shows what is using your disk, cleans it up only after you review it, and keeps an eye on the Mac from the menu bar. It opens in the language of the Mac, Arabic or English, right-to-left or left-to-right, light or dark. Written in Swift and SwiftUI with no third-party dependencies.
 
 <p align="center"><img src="docs/images/smart-scan.png" width="820" alt="Smart Scan screen"></p>
 
@@ -52,7 +52,7 @@ Measured on an Apple silicon MacBook Pro. Live readings stop whenever their wind
 
 ## Build
 
-Requires macOS 14 or later and a Swift 5.10 or newer toolchain. Tested on Apple silicon only.
+Requires macOS 14 or later and a Swift 5.10 or newer toolchain. Built and tested on macOS 27 with Apple silicon.
 
 ```sh
 zsh build.sh

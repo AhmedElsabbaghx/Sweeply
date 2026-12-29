@@ -38,6 +38,9 @@ language("en")
 let began = Date()
 for _ in 0..<1000 { _ = AppLanguage.localized(reason) }
 check(Date().timeIntervalSince(began) < 1, "repeated descriptions use bounded cached translation")
+for (languages, expected) in [(["ar-EG", "en"], "ar"), (["ar"], "ar"), (["en-EG", "ar-EG"], "en"), (["fr-FR", "ar"], "en"), (["arn-CL"], "en"), ([], "en")] {
+    check(AppLanguage.forMac(languages) == expected, "a first launch follows the Mac's language: \(languages)")
+}
 let data = try Data(contentsOf: URL(fileURLWithPath: "Resources/AppTranslations.plist"))
 let catalog = try PropertyListDecoder().decode([String: String].self, from: data)
 check(catalog.count > 1200, "full product translation catalog is packaged")

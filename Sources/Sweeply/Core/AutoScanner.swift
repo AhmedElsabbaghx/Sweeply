@@ -21,6 +21,7 @@ enum Prefs {
     static func register() {
         UserDefaults.standard.register(defaults: [
             menuBar: true, autoScan: true, autoScanHours: 24, thresholdMB: 1000, healthWatch: true, fanPercent: -1, runawayAutoStop: false,
+            AppLanguage.preferenceKey: AppLanguage.forMac(),
         ])
     }
 }

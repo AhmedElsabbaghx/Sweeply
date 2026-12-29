@@ -11,6 +11,8 @@ enum SweeplyEntryPoint {
         if AdminTrash.runWorkerIfRequested() { return }
         // Never create the normal GUI or background services in a root process.
         guard geteuid() != 0 else { return }
+        // Before any screen is built, so the first one already speaks the right language.
+        Prefs.register()
         SweeplyApp.main()
     }
 }

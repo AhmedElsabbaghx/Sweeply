@@ -9,6 +9,7 @@ Sweeply has been in development since October 2026. 0.19.0 is the first version 
 - Uninstaller: sort by size or last use, and find apps not opened for six months.
 - Startup items show who signed them.
 - Network speed in the menu bar panel.
+- The first launch follows the language of the Mac. Another one can be chosen in Settings.
 - Every sentence stays in one language, Arabic or English, with numbers and arrows that follow it.
 - The cache alert leaves as soon as you clean or review the cache, and returns only after real growth.
 - System Junk no longer lists cache folders of tools it does not know, and the edit history of HyperFrames projects can never be moved.
