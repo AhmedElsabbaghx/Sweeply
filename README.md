@@ -8,6 +8,8 @@ A native macOS utility that shows what is using your disk, cleans it up only aft
 
 <p align="center"><img src="docs/images/system-junk.png" width="820" alt="System Junk screen with sizes per category"></p>
 
+<p align="center"><img src="docs/images/panel-opening.gif" width="440" alt="The menu bar panel opening from its icon"></p>
+
 <p align="center">
   <img src="docs/images/panel-dark.png" width="260" alt="Menu bar panel in English, dark">
   <img src="docs/images/panel-alerts.png" width="260" alt="Menu bar panel with device alerts">
