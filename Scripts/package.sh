@@ -7,6 +7,9 @@ version=$(plutil -extract CFBundleShortVersionString raw build/Sweeply.bundle/Co
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 ditto build/Sweeply.bundle "$stage/Sweeply.app"
+# Debug entries name the folders of the Mac that built the app. A download does not need them.
+strip -S "$stage/Sweeply.app/Contents/MacOS/Sweeply" "$stage/Sweeply.app/Contents/Resources/SweeplyFanHelper" 2>/dev/null
+codesign --force --deep --sign - "$stage/Sweeply.app"
 codesign --verify --deep --strict "$stage/Sweeply.app"
 mkdir -p output
 zip="output/Sweeply-$version-AppleSilicon.zip"
