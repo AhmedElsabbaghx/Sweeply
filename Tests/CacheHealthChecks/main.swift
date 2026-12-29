@@ -37,7 +37,7 @@ struct Checks {
             if !ok { failures += 1; print("FAIL \(label)") }
         }
         let domain = "app.sweeply.cache-health-checks.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: domain)!
+        let defaults = MemoryDefaults.named(domain)
         defer { remove(defaults, domain) }
         defaults.set(Int64(1_000_000_000), forKey: CacheHealthRefresh.baselineKey)
         let reader = Reader(4_000_000_000)
@@ -89,7 +89,7 @@ struct Checks {
         check(oldValue == nil, "late pre-cleanup read cannot resurrect the warning")
         check(await cancellation.observed, "superseded read receives cancellation instead of merely discarding output")
         check(defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 100, "stale read cannot overwrite newest baseline")
-        let emptyDefaults = UserDefaults(suiteName: domain + ".empty")!
+        let emptyDefaults = MemoryDefaults.named(domain + ".empty")
         defer { remove(emptyDefaults, domain + ".empty") }
         let first = CacheHealthRefresh(defaults: emptyDefaults) { 2_500_000_000 }
         let firstValue = await first.measure()
@@ -150,10 +150,29 @@ struct Checks {
         return failures
     }
 
-    /// Clearing a settings domain leaves an empty file in ~/Library/Preferences.
-    static func remove(_ defaults: UserDefaults, _ domain: String) {
-        defaults.removePersistentDomain(forName: domain)
-        CFPreferencesAppSynchronize(domain as CFString)
-        try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences/\(domain).plist"))
+    static func remove(_ defaults: UserDefaults, _ domain: String) { MemoryDefaults.stores[domain] = nil }
+}
+
+/// Settings held in memory. A real settings domain leaves a file in ~/Library/Preferences even after it is cleared.
+final class MemoryDefaults: UserDefaults, @unchecked Sendable {
+    nonisolated(unsafe) static var stores: [String: MemoryDefaults] = [:]
+    private var values: [String: Any] = [:]
+
+    static func named(_ name: String) -> MemoryDefaults {
+        if let store = stores[name] { return store }
+        let store = MemoryDefaults(suiteName: nil)!
+        stores[name] = store
+        return store
     }
+
+    override func object(forKey name: String) -> Any? { values[name] }
+    override func string(forKey name: String) -> String? { values[name] as? String }
+    override func integer(forKey name: String) -> Int { (values[name] as? NSNumber)?.intValue ?? 0 }
+    override func double(forKey name: String) -> Double { (values[name] as? NSNumber)?.doubleValue ?? 0 }
+    override func bool(forKey name: String) -> Bool { (values[name] as? NSNumber)?.boolValue ?? false }
+    override func set(_ value: Any?, forKey name: String) { values[name] = value }
+    override func set(_ value: Int, forKey name: String) { values[name] = value }
+    override func set(_ value: Double, forKey name: String) { values[name] = value }
+    override func set(_ value: Bool, forKey name: String) { values[name] = value }
+    override func removeObject(forKey name: String) { values[name] = nil }
 }
