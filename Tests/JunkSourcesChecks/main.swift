@@ -123,7 +123,16 @@ expect(item(found, ".npm/_npx")?.recommended == true && item(found, "Library/pnp
 expect(item(found, ".cache/uv")?.recommended == true, "A known tool's cache is suggested")
 expect(item(found, ".cache/mystery") == nil, "An unknown tool's folder may hold the only copy of something, so it is not listed")
 expect(item(found, ".m2/repository")?.recommended == false, "Maven's folder may hold local builds, so it is not suggested")
-expect(!found.flatMap(\.items).contains { item in ["whisper", "huggingface", ".ollama", "hyperframes"].contains { item.url.path.contains($0) } }, "AI models and edit history are never listed")
+let models = [".cache/whisper.cpp/model.bin", ".cache/huggingface/hub/models--a--b", ".ollama/models"].map { item(found, $0) }
+expect(models.allSatisfy { $0?.recommended == false }, "AI models are listed and never suggested")
+expect(item(found, ".cache/whisper.cpp") == nil && item(found, ".cache/huggingface") == nil, "A model is not listed a second time as a tool cache")
+expect(!found.flatMap(\.items).contains { $0.url.path.contains("hyperframes") }, "Edit history kept in a cache folder is never listed")
+let mine = scan(exclusions: [".cache/whisper.cpp", ".cache/huggingface"].map { home.appendingPathComponent($0) }).groups
+expect(item(mine, ".ollama/models") != nil && !mine.flatMap(\.items).contains { item in ["whisper", "huggingface"].contains { item.url.path.contains($0) } },
+       "A person who excludes their models stops seeing them, and only them")
+file(".cache/huggingface/hub/blobs/shared", bytes: 6_000_000)
+found = scan().groups
+expect(item(found, ".cache/huggingface/hub") != nil && item(found, ".cache/huggingface/hub/models--a--b") == nil, "Models sharing one store are offered together")
 expect(item(found, ".codex/cache")?.recommended == false && item(found, ".claude/debug")?.recommended == false, "AI tool files are listed and never suggested")
 let names = found.flatMap(\.items).map(\.url.path)
 expect(!names.contains { $0.contains("sessions") || $0.contains("projects") || $0.contains("credentials") || $0.contains("settings.xml") || $0.hasSuffix(".npmrc") }, "Chats, sign-ins and settings are never listed")

@@ -191,7 +191,7 @@ enum DeveloperCaches {
     }
 
     /// ~/.cache is where command-line tools keep files they can do without. Some also keep the only copy of something there,
-    /// such as edit history or a downloaded model, so only tools known to rebuild theirs are listed.
+    /// such as edit history, so only tools known to rebuild theirs are listed.
     static func others(home: URL, collector: JunkCollector) -> [CleanItem] {
         collector.folders(home.appendingPathComponent(".cache")).compactMap { folder in
             let name = folder.lastPathComponent
@@ -216,6 +216,45 @@ enum AIToolJunk {
             guard !collector.context.isCancelled, collector.exists(url) else { return nil }
             return collector.item(url, detail: folder.note, recommended: false, owner: folder.tool, minimum: 100_000)
         }
+    }
+}
+
+/// Downloaded AI models. They are large and replaceable, but only their owner knows which are still needed.
+enum LocalModels {
+    /// `perItem` lists each model on its own; otherwise the tool's folder only makes sense as a whole.
+    static var folders: [(path: String, tool: String, depth: Int)] {
+        [(".ollama/models", "Ollama", 0), (".lmstudio/models", "LM Studio", 2), (".cache/lm-studio/models", "LM Studio", 2),
+         (".cache/whisper.cpp", "whisper.cpp", 1), (".cache/whisper", "Whisper", 1), (".cache/torch", "PyTorch", 0),
+         (".cache/gpt4all", "GPT4All", 1), (".cache/clip", "CLIP", 1), ("Library/Application Support/nomic.ai/GPT4All", "GPT4All", 1),
+         (".cache/huggingface/xet", "Hugging Face", 0), (".cache/huggingface/datasets", "Hugging Face", 1)]
+    }
+
+    static func items(home: URL, collector: JunkCollector) -> [CleanItem] {
+        func note(_ tool: String) -> String {
+            AppLanguage.text("موديل \(tool)؛ هيحتاج تنزيل من جديد لو استخدمته", "\(tool) model. It must be downloaded again if you use it")
+        }
+        func models(_ folder: URL, depth: Int) -> [URL] {
+            guard depth > 0 else { return [folder] }
+            let children = FS.children(folder, context: collector.context, optional: true).filter { !$0.lastPathComponent.hasPrefix(".") }
+            return depth == 1 ? children : children.flatMap { models($0, depth: depth - 1) }
+        }
+        var items: [CleanItem] = []
+        for folder in folders {
+            let url = home.appendingPathComponent(folder.path)
+            guard !collector.context.isCancelled, collector.exists(url) else { continue }
+            items += models(url, depth: folder.depth).compactMap {
+                collector.item($0, detail: note(folder.tool), recommended: false, owner: folder.tool, minimum: 5_000_000)
+            }
+        }
+        // Hugging Face links each model to files that may sit in one shared store, so then only the whole folder is meaningful.
+        let hub = home.appendingPathComponent(".cache/huggingface/hub")
+        if collector.exists(hub) {
+            let shared = FS.fm.fileExists(atPath: hub.appendingPathComponent("blobs").path)
+            items += (shared ? [hub] : collector.folders(hub).filter { $0.lastPathComponent.contains("--") }).compactMap {
+                collector.item($0, detail: note("Hugging Face"), recommended: false, owner: "huggingface", minimum: 5_000_000)
+            }
+        }
+        return items
     }
 }
 

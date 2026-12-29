@@ -11,7 +11,7 @@ Sweeply has been in development since October 2026. 0.19.0 is the first version 
 - Network speed in the menu bar panel.
 - Every sentence stays in one language, Arabic or English, with numbers and arrows that follow it.
 - The cache alert leaves as soon as you clean or review the cache, and returns only after real growth.
-- System Junk no longer lists downloaded AI models or folders of unknown tools, and the edit history of HyperFrames projects can never be moved.
+- System Junk no longer lists cache folders of tools it does not know, and the edit history of HyperFrames projects can never be moved.
 - Fixed: the cache growth alert, the scan reminder without Full Disk Access, and clicks on notifications while no window is open.
 
 ## 0.18.0, December 2026
