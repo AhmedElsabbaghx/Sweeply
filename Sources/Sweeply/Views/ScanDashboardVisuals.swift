@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// Actual disk allocation, not a health or cleanup score. No idle timer/animation.

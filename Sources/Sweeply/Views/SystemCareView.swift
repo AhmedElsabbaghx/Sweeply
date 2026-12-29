@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// What protects this Mac, and a few repairs for named problems.

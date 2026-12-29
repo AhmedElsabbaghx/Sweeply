@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// Replaces inert cleanup controls only for restored review-only results.

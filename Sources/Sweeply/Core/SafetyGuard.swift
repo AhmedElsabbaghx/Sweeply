@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// The single gate every trash operation passes through.

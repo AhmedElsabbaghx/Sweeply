@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Serial-numbered reads: an older scan cannot resurrect a resolved cache warning.

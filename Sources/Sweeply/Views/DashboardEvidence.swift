@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Presentation-only evidence priority. A saved result or a changed scope is never labelled current.

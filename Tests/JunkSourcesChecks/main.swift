@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 // Compiled with the Core sources by test-junk-sources.sh. Works only inside its own temporary fixture folder.

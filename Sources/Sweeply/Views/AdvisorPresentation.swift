@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Reading order for one advisor plan: goal, evidence, next step. It adds no claim the engine did not make.

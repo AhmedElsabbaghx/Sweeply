@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 import Darwin
 struct Sample: Codable { let iteration: Int; let elapsed: Double; let visited: Int; let groups: Int; let scanSeconds: Double }

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import AppKit
 
 // Test host only: record AppKit sheet ownership and visibility, without driving UI.

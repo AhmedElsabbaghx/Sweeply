@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 var checks = 0, failures = 0
 func expect(_ condition: Bool, _ name: String) { checks += 1; print(condition ? "PASS" : "FAIL", name); if !condition { failures += 1 } }

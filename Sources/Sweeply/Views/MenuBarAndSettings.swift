@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 import AppKit
 
@@ -674,6 +677,10 @@ struct SettingsView: View {
                 .disabled(!autoScan)
                 Text(AppLanguage.text("الفحص التلقائي بيحسب بس. عمره ما بينقل أو يمسح حاجة لوحده، ولازم انت تراجع وتأكد.", "Automatic scans only measure. Review and confirm before any file move."))
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Text(AppLanguage.text("تصميم وتطوير Ahmed Elsabbagh", "Made by Ahmed Elsabbagh"))
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             }
         }
         .formStyle(.grouped)

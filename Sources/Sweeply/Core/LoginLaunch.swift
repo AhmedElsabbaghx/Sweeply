@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Starts Sweeply quietly when the user logs in. A per-user launch agent, removable from Settings.

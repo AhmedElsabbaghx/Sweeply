@@ -84,3 +84,13 @@ The app is signed locally and not notarized by Apple. If you download a built co
 ## Limits
 
 Sweeply is not an antivirus, does not update other apps, and does not look for similar photos. The troubleshooting assistant uses fixed local rules, not an AI model. Some folders can only be read after you grant Full Disk Access. Without it, results are marked as partial.
+
+## Developer
+
+Designed and developed by [Ahmed Elsabbagh](https://github.com/AhmedElsabbaghx). See the [changelog](CHANGELOG.md) for what each version added.
+
+## License
+
+Copyright © 2026 Ahmed Elsabbagh.
+
+Sweeply is free software under the [GNU General Public License](LICENSE), version 3 or later. You may use, study, change and share it. If you share a changed version, it has to stay under the same license with its source code available. It comes with no warranty.

@@ -1474,6 +1474,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Embedded registration must be unregistered through its original app. The system service database is not edited.</string>
 	<key>تشفير القرص</key>
 	<string>Disk encryption</string>
+	<key>تصميم وتطوير Ahmed Elsabbagh</key>
+	<string>Made by Ahmed Elsabbagh</string>
 	<key>تطابق اسم الملف وحده مش دليل كافي للملكية؛ العنصر للمعلومة فقط.</key>
 	<string>A filename match alone does not prove ownership. This item is informational only.</string>
 	<key>تطابق اسم فقط — تأكد بنفسك من الملكية</key>

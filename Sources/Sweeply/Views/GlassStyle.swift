@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Ahmed Elsabbagh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 // Shared glass surfaces and motion. Presentation only. Nothing here animates while the app is idle:
