@@ -926,6 +926,13 @@ final class SafetyChecks {
         }
         expectEqual(SafetyGuard.reason(URL(fileURLWithPath: "/Applications/XAMPP/xamppfiles/var/mysql/db_university")), SafetyGuard.criticalMessage)
         expectEqual(SafetyGuard.reason(URL(fileURLWithPath: "/Applications/XAMPP")), SafetyGuard.criticalMessage)
+        // Edit history that lives under a cache name never moves, but a trashed copy can go back.
+        for path in [".cache/hyperframes", ".cache/hyperframes/history/a"] {
+            expectEqual(SafetyGuard.reason(FS.home.appendingPathComponent(path)), SafetyGuard.criticalMessage)
+            expectNil(SafetyGuard.reason(FS.home.appendingPathComponent(path), restoring: true), path)
+        }
+        expectNil(SafetyGuard.reason(FS.home.appendingPathComponent(".cache/hyperframes-other")))
+        expectNotNil(SafetyGuard.reason(FS.home.appendingPathComponent(".ssh/id_rsa"), restoring: true))
         expectEqual(SafetyGuard.reason(FS.home.appendingPathComponent("Library/Mobile Documents/..")), SafetyGuard.reason(FS.home.appendingPathComponent("Library")))
         for path in ["Library/Caches/net.example", "Library/Logs/net.example", "Downloads/fixture.dmg", "Documents/report.pdf", "Desktop/photo.jpg"] {
             expectNil(SafetyGuard.criticalReason(FS.home.appendingPathComponent(path)), path)
@@ -1337,7 +1344,10 @@ final class SafetyChecks {
 
     func testExecutorMovesParentOnlyOnceAndRecordsDestination() throws {
         let notifications = InvocationCounter()
-        let token = NotificationCenter.default.addObserver(forName: TrashService.didMoveItemsNotification, object: nil, queue: nil) { _ in notifications.increment() }
+        let token = NotificationCenter.default.addObserver(forName: TrashService.didMoveItemsNotification, object: nil, queue: nil) { note in
+            // The health watch tells a cache cleanup from any other move by these places.
+            if (note.userInfo?[TrashService.movedItemsKey] as? [URL])?.isEmpty == false { notifications.increment() }
+        }
         defer { NotificationCenter.default.removeObserver(token) }
 
         let child = try fixtureFile("data/file")

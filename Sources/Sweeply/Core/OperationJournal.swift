@@ -496,7 +496,7 @@ final class OperationJournal: @unchecked Sendable {
                     let sourceItem = CleanItem(url: source, size: entry.size, snapshot: snapshot, uninstallProof: proof)
                     return SystemServiceCapability.restoreReason(item: sourceItem, destination: destination, contentDigest: entry.serviceContentDigest)
                 }
-                return SafetyGuard.reason(destination)
+                return SafetyGuard.reason(destination, restoring: true)
             }
             if let reason = restorationPolicy(entry.originalURL) { throw JournalError(text: reason) }
             let parent = entry.originalURL.deletingLastPathComponent().standardizedFileURL

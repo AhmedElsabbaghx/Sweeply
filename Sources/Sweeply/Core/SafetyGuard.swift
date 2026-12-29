@@ -39,6 +39,9 @@ enum SafetyGuard {
         // Xcode shows the files of a connected iPhone or iPad here. They are on the device, not on this Mac.
         "/Library/Developer/CoreDevice",
     ]
+    /// Named like a cache, but holding work that exists nowhere else: HyperFrames keeps every project's edit history here.
+    /// Never moved, yet a copy already in the Trash can still go back.
+    static let keptHomePaths = ["/.cache/hyperframes"]
     static let criticalSystemPaths = ["/Applications/XAMPP/xamppfiles/var"]
     /// Whole libraries, password stores, private keys and wallets, wherever they live.
     static let criticalExtensions: Set<String> = [
@@ -88,6 +91,12 @@ enum SafetyGuard {
         return nil
     }
 
+    static func isKept(_ url: URL) -> Bool {
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        let home = FS.home.standardizedFileURL.resolvingSymlinksInPath().path
+        return keptHomePaths.contains { path == home + $0 || path.hasPrefix(home + $0 + "/") }
+    }
+
     /// Looks inside a folder before it moves, so a project with its history or a folder holding a Photos library stays put.
     /// Runs on the move itself, not during scans, because it walks the folder.
     static func criticalInsideReason(_ url: URL) -> String? {
@@ -127,8 +136,9 @@ enum SafetyGuard {
     }
 
     /// Returns why a path is refused, or nil when it is safe to move to the Trash.
-    static func reason(_ url: URL) -> String? {
+    static func reason(_ url: URL, restoring: Bool = false) -> String? {
         if let critical = criticalReason(url) { return critical }
+        if !restoring, isKept(url) { return criticalMessage }
         if ExclusionPolicy.current.blocksAction(url) { return AppLanguage.text("عنصر مستثنى أو مجلد يحتوي على استثناء", "Excluded item or a folder containing an exclusion") }
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
         let home = FS.home.standardizedFileURL.resolvingSymlinksInPath().path

@@ -73,7 +73,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         let identifier = response.notification.request.identifier
-        await MainActor.run { AppModel.shared.show(Self.pane(forNotification: identifier)) }
+        await MainActor.run {
+            AppModel.shared.show(Self.pane(forNotification: identifier))
+            if identifier == "health-\(HealthIssue.Kind.cache.rawValue)" { AppModel.shared.watcher.cacheHandled() }
+        }
     }
 
     static func pane(forNotification identifier: String) -> Pane {
@@ -107,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 final class AppModel: ObservableObject {
     static let shared = AppModel()
     /// Changes with the places the scan covers, so a result saved for a smaller scope is not shown as current.
-    static let junkConfiguration = "junk-v3"
+    static let junkConfiguration = "junk-v4"
 
     @Published var pane: Pane? = .smart
     @Published var advisorQuery = ""

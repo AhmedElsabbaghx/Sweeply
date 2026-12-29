@@ -1016,8 +1016,8 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>The measurement does not confirm sustained high CPU load. Repeat during slowdown and review memory and process-data limits.</string>
 	<key>الكاش زاد</key>
 	<string>Cache has grown</string>
-	<key>الكاش زاد عن آخر مرة. افتح Sweeply وراجعه.</key>
-	<string>Cache has grown since the previous reading. Open Sweeply to review it.</string>
+	<key>الكاش زاد 2 جيجا أو أكتر عن حجمه المعتاد. افتح Sweeply وراجعه.</key>
+	<string>The cache is at least 2 GB larger than usual. Open Sweeply to review it.</string>
 	<key>الكاش والسجلات وملفات التثبيت، مع سبب كل عنصر</key>
 	<string>Cache, logs, and installers, with a reason for each item</string>
 	<key>اللغة</key>
@@ -1654,8 +1654,6 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Size in previous result</string>
 	<key>حجمه صفر: </key>
 	<string>Zero bytes: </string>
-	<key>حجمها كبير؛ انت اللي تعرف محتاج إيه منها</key>
-	<string>Large downloads. Only you know which ones you still need</string>
 	<key>حدود الفحص</key>
 	<string>Scan Limits</string>
 	<key>حدود النتيجة</key>
@@ -2190,8 +2188,6 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Measuring the chosen folder's contents.</string>
 	<key>كاش</key>
 	<string>Cache</string>
-	<key>كاش أداة؛ ممكن تنزّل ملفاتها تاني لما تحتاجها</key>
-	<string>A tool's cache. It may download these files again when needed</string>
 	<key>كاش أدوات المطورين</key>
 	<string>Developer tool cache</string>
 	<key>كاش أدوات تانية</key>
@@ -2854,10 +2850,6 @@ Stopping may interrupt an update, download, or sync. Identity, path, and owner a
 	<string>Measured process: {0}, averaging {1} percent of one core. This is evidence to review, not proof of the slowdown's cause.</string>
 	<key>موجود في مكانه المسجل بالسلة؛ هنراجع هويته تاني قبل الاسترجاع.</key>
 	<string>Present at the recorded Trash location. Identity is checked again before restoration.</string>
-	<key>موديل {0}؛ هيحتاج تنزيل من جديد لو استخدمته</key>
-	<string>{0} model. It must be downloaded again if you use it</string>
-	<key>موديلات ذكاء اصطناعي</key>
-	<string>AI models</string>
 	<key>موقّع من Apple</key>
 	<string>Signed by Apple</string>
 	<key>موقّع من {0}</key>

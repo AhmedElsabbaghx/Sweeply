@@ -116,19 +116,14 @@ expect(!found.flatMap(\.items).contains { $0.url.path.contains("KeyBindings") ||
 file(".npm/_npx/tool"); file(".npmrc", bytes: 10); file("Library/pnpm/store/v3/x"); file(".cargo/registry/cache/x"); file(".cargo/credentials.toml", bytes: 10)
 file(".cache/uv/wheel", bytes: 2_000_000); file(".cache/mystery/thing", bytes: 2_000_000); file(".m2/repository/jar"); file(".m2/settings.xml", bytes: 10)
 file(".cache/whisper.cpp/model.bin", bytes: 6_000_000); file(".cache/huggingface/hub/models--a--b/blobs/x", bytes: 6_000_000)
-file(".ollama/models/blobs/x", bytes: 6_000_000); file(".ollama/id_ed25519", bytes: 10)
+file(".cache/hyperframes/history/p/blobs/x", bytes: 6_000_000); file(".ollama/models/blobs/x", bytes: 6_000_000); file(".ollama/id_ed25519", bytes: 10)
 file(".codex/cache/catalog", bytes: 200_000); file(".codex/sessions/chat.jsonl"); file(".claude/projects/chat.jsonl"); file(".claude/debug/log", bytes: 200_000)
 found = scan().groups
 expect(item(found, ".npm/_npx")?.recommended == true && item(found, "Library/pnpm/store")?.recommended == true, "Package manager caches are suggested")
 expect(item(found, ".cache/uv")?.recommended == true, "A known tool's cache is suggested")
-expect(item(found, ".cache/mystery")?.recommended == false, "An unknown tool's cache is listed but not suggested")
+expect(item(found, ".cache/mystery") == nil, "An unknown tool's folder may hold the only copy of something, so it is not listed")
 expect(item(found, ".m2/repository")?.recommended == false, "Maven's folder may hold local builds, so it is not suggested")
-let models = [".cache/whisper.cpp/model.bin", ".cache/huggingface/hub/models--a--b", ".ollama/models"].map { item(found, $0) }
-expect(models.allSatisfy { $0?.recommended == false }, "AI models are listed and never suggested")
-expect(item(found, ".cache/whisper.cpp") == nil && item(found, ".cache/huggingface") == nil, "A model is not listed a second time as a tool cache")
-file(".cache/huggingface/hub/blobs/shared", bytes: 6_000_000)
-found = scan().groups
-expect(item(found, ".cache/huggingface/hub") != nil && item(found, ".cache/huggingface/hub/models--a--b") == nil, "Models sharing one store are offered together")
+expect(!found.flatMap(\.items).contains { item in ["whisper", "huggingface", ".ollama", "hyperframes"].contains { item.url.path.contains($0) } }, "AI models and edit history are never listed")
 expect(item(found, ".codex/cache")?.recommended == false && item(found, ".claude/debug")?.recommended == false, "AI tool files are listed and never suggested")
 let names = found.flatMap(\.items).map(\.url.path)
 expect(!names.contains { $0.contains("sessions") || $0.contains("projects") || $0.contains("credentials") || $0.contains("settings.xml") || $0.hasSuffix(".npmrc") }, "Chats, sign-ins and settings are never listed")

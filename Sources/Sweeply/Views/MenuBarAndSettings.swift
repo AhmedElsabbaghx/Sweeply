@@ -240,7 +240,10 @@ struct MenuBarView: View {
                     HealthProcessStopControl(processName: processName, monitor: watcher.runaway, english: statusEnglish)
                 }
                 if issue.kind == .cache || issue.kind == .disk {
-                    Button(AppLanguage.text("راجع الملفات", "Review files")) { open(issue.kind.pane) }
+                    Button(AppLanguage.text("راجع الملفات", "Review files")) {
+                        open(issue.kind.pane)
+                        if issue.kind == .cache { watcher.cacheHandled() }
+                    }
                 }
             }
         case .cpu:

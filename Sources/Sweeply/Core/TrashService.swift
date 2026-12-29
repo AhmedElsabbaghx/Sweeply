@@ -28,6 +28,8 @@ struct TrashResult {
 enum TrashService {
     /// Confirmed moves trigger a read-only health refresh, including partial batches and admin retries.
     static let didMoveItemsNotification = Notification.Name("Sweeply.didMoveItemsToTrash")
+    /// The original places of the moved items, as [URL].
+    static let movedItemsKey = "moved"
 
     static var trashURL: URL { FS.home.appendingPathComponent(".Trash") }
 
@@ -42,7 +44,7 @@ enum TrashService {
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
-                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil)
+                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil, userInfo: [movedItemsKey: result.trashed])
             }
         }
         let selection = FileActionValidator.normalized(items)
@@ -145,7 +147,7 @@ enum TrashService {
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
-                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil)
+                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil, userInfo: [movedItemsKey: result.trashed])
             }
         }
         let selection = FileActionValidator.normalized(items)
@@ -226,7 +228,7 @@ enum TrashService {
         var result = TrashResult()
         defer {
             if !result.trashed.isEmpty {
-                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil)
+                NotificationCenter.default.post(name: didMoveItemsNotification, object: nil, userInfo: [movedItemsKey: result.trashed])
             }
         }
         for item in FileActionValidator.normalized(items) {

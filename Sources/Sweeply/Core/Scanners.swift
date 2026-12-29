@@ -7,7 +7,7 @@ import CryptoKit
 // MARK: - System junk
 
 enum JunkScanner {
-    // Only rebuildable data. Device backups, archives and mail attachments are the user's, so they are never offered here.
+    // Only rebuildable data. Device backups, archives, mail attachments and downloaded AI models are the user's, so they are never offered here.
     static func rules(library lib: URL) -> [(String, String, String, URL, Bool)] {
         [
             (AppLanguage.text("كاش التطبيقات", "App cache"), AppLanguage.text("نسخ مؤقتة؛ راجع تأثير إزالتها قبل الاختيار", "Temporary copies. Review the effect of removal before selecting."), "shippingbox", lib.appendingPathComponent("Caches"), true),
@@ -64,9 +64,6 @@ enum JunkScanner {
         }
         add(AppLanguage.text("مؤقتات أدوات الذكاء الاصطناعي", "AI tool temporary files"), AppLanguage.text("كاش وسجلات بس؛ المحادثات والإعدادات مش بتظهر هنا", "Caches and logs only. Chats and settings are never listed"), "sparkles") {
             AIToolJunk.items(home: home, collector: collector)
-        }
-        add(AppLanguage.text("موديلات ذكاء اصطناعي", "AI models"), AppLanguage.text("حجمها كبير؛ انت اللي تعرف محتاج إيه منها", "Large downloads. Only you know which ones you still need"), "brain") {
-            LocalModels.items(home: home, collector: collector)
         }
         add(AppLanguage.text("ملفات التثبيت والتنزيلات", "Installers and downloads"), AppLanguage.text("ملفات تثبيت وتنزيلات وقفت قبل ما تكمل", "Installers, and downloads that stopped before finishing"), "arrow.down.app") {
             DownloadLeftovers.items(home: home, now: environment.now(), collector: collector)

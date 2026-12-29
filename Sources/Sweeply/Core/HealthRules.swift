@@ -47,6 +47,7 @@ enum HealthRules {
     static let heavySwapBytes: Int64 = 6_000_000_000
     static let restartSwapBytes: Int64 = 4_000_000_000
     static let cacheGrowthBytes: Int64 = 2_000_000_000
+    static let cacheSettlingDays = 7.0
     static let heavyMemoryShare = 0.25
     static let restartDays = 7.0
     static let earlyRestartDays = 3.0
@@ -103,8 +104,8 @@ enum HealthRules {
 
     static func cacheIssue(growth: Int64) -> HealthIssue? {
         guard growth >= cacheGrowthBytes else { return nil }
-        return .init(kind: .cache, title: "الكاش زاد", detail: "الكاش زاد عن آخر مرة. افتح Sweeply وراجعه.",
-                               englishTitle: "Cache has grown", englishDetail: "Cache size has increased since the last reading. Open Sweeply to review it.")
+        return .init(kind: .cache, title: "الكاش زاد", detail: "الكاش زاد 2 جيجا أو أكتر عن حجمه المعتاد. افتح Sweeply وراجعه.",
+                               englishTitle: "Cache has grown", englishDetail: "The cache is at least 2 GB larger than usual. Open Sweeply to review it.")
     }
 
     /// Replace only cache evidence; a cache cleanup must never dismiss unrelated warnings.
@@ -137,9 +138,15 @@ enum HealthRules {
     }
 
     /// The baseline follows confirmed cache sizes down; merely notifying is not resolution.
-    static func cacheBaseline(saved: Int64?, current: Int64) -> Int64 {
-        guard let saved else { return current }
+    static func cacheBaseline(saved: Int64?, current: Int64, settling: Bool = false) -> Int64 {
+        guard let saved, !settling else { return current }
         return min(saved, current)
+    }
+
+    /// Apps fill their caches again within days of a cleanup. That is their normal size, not growth, so the baseline follows it for a week.
+    static func cacheSettling(handled: Date?, now: Date) -> Bool {
+        guard let handled, handled <= now else { return false }
+        return now.timeIntervalSince(handled) < cacheSettlingDays * 86_400
     }
 
     /// The scan can run every day; its reminder waits a week, or until the amount has doubled.

@@ -149,6 +149,45 @@ struct Checks {
         await Task.yield(); caller.cancel()
         let callerResult = await caller.value
         check(callerResult == nil && defaults.object(forKey: CacheHealthRefresh.baselineKey) as? Int64 == 100, "cancelled caller cannot lower baseline")
+        // Dealing with the warning ends it, even when most of the cache is still in use.
+        let handledDefaults = MemoryDefaults.named(domain + ".handled")
+        defer { remove(handledDefaults, domain + ".handled") }
+        handledDefaults.set(Int64(866_570_240), forKey: CacheHealthRefresh.baselineKey)
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        let size = Reader(3_600_000_000)
+        let calm = CacheHealthRefresh(defaults: handledDefaults, now: { clock }) { await size.read() }
+        func warns() async -> Bool { HealthRules.cacheIssue(growth: await calm.measure() ?? 0) != nil }
+        check(await warns(), "growth warns before anything is cleaned")
+        calm.markHandled()
+        check(!(await warns()), "what is left after a cleanup is the new starting point")
+        await size.set(1_000_000_000)
+        _ = await calm.measure()
+        clock += 3 * 86_400
+        await size.set(4_000_000_000)
+        check(!(await warns()), "apps refilling their caches in the first week is not growth")
+        clock += 5 * 86_400
+        await size.set(5_500_000_000)
+        check(!(await warns()), "less than 2 GB above the settled size stays quiet")
+        await size.set(6_000_000_000)
+        check(await warns(), "real growth after the first week still warns")
+        await size.set(nil)
+        calm.markHandled()
+        check(await calm.measure() == nil && handledDefaults.object(forKey: CacheHealthRefresh.baselineKey) == nil, "an unreadable cache sets no starting point")
+        await size.set(6_000_000_000)
+        check(!(await warns()), "the next complete reading becomes the starting point")
+        let late = PendingReads()
+        let crossing = CacheHealthRefresh(defaults: handledDefaults, now: { clock }) { await late.read() }
+        let running = Task { await crossing.measure() }
+        while await late.calls < 1 { await Task.yield() }
+        crossing.markHandled()
+        await late.finish(1, 9_000_000_000)
+        check(await running.value == nil, "a reading that began before the cleanup cannot bring the warning back")
+        check(HealthRules.cacheSettling(handled: clock, now: clock) && !HealthRules.cacheSettling(handled: nil, now: clock)
+            && !HealthRules.cacheSettling(handled: clock, now: clock + 7 * 86_400) && !HealthRules.cacheSettling(handled: clock + 60, now: clock), "the quiet week has clear limits")
+        let folder = URL(fileURLWithPath: "/fixture/Library/Caches")
+        check(CacheHealthRefresh.isCleanup(moved: [URL(fileURLWithPath: "/fixture/a.jpg"), folder.appendingPathComponent("net.example")], cache: folder), "moving a cache counts as a cleanup")
+        check(!CacheHealthRefresh.isCleanup(moved: [URL(fileURLWithPath: "/fixture/a.jpg"), URL(fileURLWithPath: "/fixture/Library/Caches-old/a")], cache: folder)
+            && !CacheHealthRefresh.isCleanup(moved: [], cache: folder), "moving other files does not")
         print("\(count) checks, \(failures) failures")
         return failures
     }

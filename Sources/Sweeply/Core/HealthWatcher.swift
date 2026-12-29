@@ -33,8 +33,12 @@ final class HealthWatcher: ObservableObject {
         self.cacheRefresh = cacheRefresh ?? CacheHealthRefresh(defaults: .standard) {
             await Self.readCompleteCacheSize()
         }
-        cleanupUpdates = notifications.publisher(for: TrashService.didMoveItemsNotification).sink { [weak self] _ in
-            Task { @MainActor [weak self] in await self?.measureCache() }
+        cleanupUpdates = notifications.publisher(for: TrashService.didMoveItemsNotification).sink { [weak self] notification in
+            let moved = notification.userInfo?[TrashService.movedItemsKey] as? [URL] ?? []
+            let cleaned = CacheHealthRefresh.isCleanup(moved: moved, cache: Self.cacheFolder)
+            Task { @MainActor [weak self] in
+                if cleaned { self?.cacheHandled() } else { await self?.measureCache() }
+            }
         }
     }
 
@@ -156,6 +160,14 @@ final class HealthWatcher: ObservableObject {
             .map { HeavyProcess(name: $0.name, memory: $0.memory) }
     }
 
+    /// The person dealt with the warning, so it leaves at once and stays away until the cache really grows again.
+    func cacheHandled() {
+        cacheRefresh.markHandled()
+        cacheGrowth = 0
+        issues = HealthRules.replacingCacheIssue(in: issues, growth: 0)
+        Task { await measureCache() }
+    }
+
     /// Only adds up sizes. It never moves or deletes anything.
     func measureCache() async {
         guard UserDefaults.standard.bool(forKey: Prefs.healthWatch) else { return }
@@ -166,9 +178,11 @@ final class HealthWatcher: ObservableObject {
         issues = HealthRules.replacingCacheIssue(in: issues, growth: growth)
     }
 
+    nonisolated private static var cacheFolder: URL { FS.home.appendingPathComponent("Library/Caches") }
+
     nonisolated private static func readCompleteCacheSize() async -> Int64? {
         let worker = Task.detached(priority: .utility) {
-            await BackgroundCacheSizer.read(FS.home.appendingPathComponent("Library/Caches"))
+            await BackgroundCacheSizer.read(cacheFolder)
         }
         return await withTaskCancellationHandler {
             await worker.value
